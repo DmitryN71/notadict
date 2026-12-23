@@ -25,3 +25,6 @@ tempfile = "3"
 
 [[example]]
 name = "dictcli"
+
+[[example]]
+name = "check"
