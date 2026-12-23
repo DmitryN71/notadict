@@ -3,12 +3,14 @@
   import { backend } from './backend';
   import { t } from './i18n';
   import Icon from './Icon.svelte';
+  import { play } from './sound';
 
   export type FrameMessage =
     | { type: 'lookup'; word: string }
     | { type: 'open'; url: string }
     | { type: 'select'; text: string }
-    | { type: 'scroll'; top: number };
+    | { type: 'scroll'; top: number }
+    | { type: 'voice'; id: string; name: string };
 
   let { id, name, word, dark, eager, open = $bindable(), onmessage, onsize }: {
     id: string;
@@ -55,19 +57,18 @@
     if (m.type === 'size') {
       height = m.height;
       onsize();
-    } else if (m.type === 'ready') ready = true;
+    } else if (m.type === 'ready') {
+      ready = true;
+      if (m.sound) onmessage({ type: 'voice', id, name: m.sound });
+    }
     else if (m.type === 'scroll') onmessage({ type: 'scroll', top: frame.getBoundingClientRect().top + m.y });
-    else if (m.type === 'sound') void play(m.name);
+    else if (m.type === 'sound') void sound(m.name);
     else if (m.type === 'lookup' || m.type === 'open' || m.type === 'select') onmessage(m);
   }
 
-  let audio: HTMLAudioElement | undefined;
-  async function play(file: string) {
+  async function sound(file: string) {
     try {
-      const s = await backend.call('media', { id, name: file });
-      audio?.pause();
-      audio = new Audio(`data:${s.mime};base64,${s.data}`);
-      await audio.play();
+      await play(id, file);
     } catch {
       error = t('noSound');
       setTimeout(() => (error = ''), 3000);

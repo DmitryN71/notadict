@@ -102,6 +102,8 @@
     if (dark) adapt();
     new ResizeObserver(size).observe(root);
     size();
-    post({ type: 'ready' });
+    // The first recording, so that the app can play it without a tap in here.
+    const sound = document.querySelector('a[href^="sound:"]');
+    post({ type: 'ready', sound: sound && sound.getAttribute('href') });
   });
 })();

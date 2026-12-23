@@ -5,6 +5,7 @@
   import Dicts from './lib/Dicts.svelte';
   import { t } from './lib/i18n';
   import Icon from './lib/Icon.svelte';
+  import { play } from './lib/sound';
 
   // Every screen is a history entry, so the system back button just works.
   type Screen = { at: 'home' } | { at: 'search' } | { at: 'dicts' } | { at: 'word'; word: string };
@@ -50,6 +51,8 @@
   let main = $state<HTMLElement>()!;
   let chips = $state<HTMLElement>();
   let wantScroll = 0;
+  /** The first recording of each dictionary for the word on screen. */
+  let voices: Record<string, string> = {};
 
   // ---- navigation
 
@@ -123,6 +126,7 @@
     const r = await backend.call('lookup', { word }).catch(fail);
     if (!r || asked !== word) return;
     found = r;
+    voices = {};
     current = r.dicts[0]?.id ?? '';
     if (r.dicts.length) {
       recent = [word, ...recent.filter((w) => w !== word)].slice(0, 60);
@@ -136,6 +140,7 @@
     if (m.type === 'lookup') open(m.word);
     else if (m.type === 'open') backend.open(m.url);
     else if (m.type === 'select') selection = m.text;
+    else if (m.type === 'voice') voices[m.id] = m.name;
     else main.scrollBy({ top: m.top - main.getBoundingClientRect().top - 60, behavior: 'smooth' });
   }
   // Frames report their heights one by one; keep trying until the place exists.
@@ -169,6 +174,9 @@
   }
 
   async function speak() {
+    // A real recording first: from the dictionary being read, then from any other.
+    const id = voices[current] ? current : found?.dicts.find((d) => voices[d.id])?.id;
+    if (id && (await play(id, voices[id]).then(() => true, () => false))) return;
     const word = found?.word ?? query;
     const cyrillic = /[а-яё]/i.test(word);
     const from = dicts.find((d) => d.id === current)?.from.toLowerCase() ?? '';
