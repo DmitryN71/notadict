@@ -106,11 +106,15 @@
     if (screen.at === 'word' && screen.word === word) return;
     go({ at: 'word', word }, screen.at === 'search');
   }
-  function onsubmit(e: Event) {
+  async function onsubmit(e: Event) {
     e.preventDefault();
-    const best = suggestions.words[0]?.word;
-    // Enter opens what was typed, or the only sensible guess.
-    open(suggestions.similar && best ? best : query);
+    const typed = query.trim();
+    if (!typed) return;
+    // Ask again: the list on screen may still belong to the previous letters.
+    const r = await backend.call('suggest', { query: typed, limit: 20 }).catch(fail);
+    if (query.trim() !== typed) return;
+    // Enter opens what was typed, or the best guess when there is no such word.
+    open((r?.similar && r.words[0]?.word) || typed);
   }
 
   async function lookup(word: string) {
