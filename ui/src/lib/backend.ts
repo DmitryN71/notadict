@@ -41,7 +41,8 @@ export interface Backend {
   call<M extends keyof Methods>(method: M, args: Methods[M][0]): Promise<Methods[M][1]>;
   /** Lets the user choose dictionaries. False when nothing was chosen. */
   add(files?: File[], progress?: (name: string, part: number) => void): Promise<boolean>;
-  remove(paths: string[]): Promise<void>;
+  /** Browser only: the copy is ours to delete, the user's folder is not. */
+  remove(path: string): Promise<void>;
   speak(text: string, lang: string): Promise<void>;
   open(url: string): void;
   /** Tells the system what colour surrounds the page. */

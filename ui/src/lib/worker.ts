@@ -106,9 +106,14 @@ const extra: Record<string, (args: any, progress: (name: string, part: number) =
     }
     if (filesDir) await openAll(filesDir, files);
   },
-  async remove(paths: string[]) {
-    for (const p of paths) {
-      files.get(p)?.close();
+  /** Deletes a dictionary with everything that belongs to it. */
+  async remove(main: string) {
+    const stem = main.replace(/(\.dsl)?\.[^./]+$/i, '').toLowerCase();
+    const companion = /^(\.\d+)?\.(mdx|mdd|lsd|ifo|idx|syn|dict|dsl|dsl\.files\.zip)(\.dz|\.gz)?$/;
+    for (const p of [...files.keys()]) {
+      const low = p.toLowerCase();
+      if (!low.startsWith(stem) || !companion.test(low.slice(stem.length))) continue;
+      files.get(p)!.close();
       files.delete(p);
       await filesDir?.removeEntry(encode(p));
     }

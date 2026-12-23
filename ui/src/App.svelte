@@ -211,10 +211,7 @@
   }
   async function remove(d: Dict) {
     if (!confirm(t('removeAsk', d.name))) return;
-    // Companions share the name up to the extension.
-    const stem = d.path.replace(/(\.dsl)?\.[^.]+$/i, '');
-    const all = d.path.toLowerCase().endsWith('.dz') ? [d.path] : [d.path, ...['mdd', 'idx', 'dict.dz', 'dict', 'syn'].map((e) => `${stem}.${e}`)];
-    for (const p of all) await backend.remove([p]).catch(() => {});
+    await backend.remove(d.path).catch(fail);
     await refresh();
   }
   function ondrop(e: DragEvent) {
