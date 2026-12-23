@@ -1,21 +1,37 @@
 <script lang="ts">
-  import { backend, type Dict } from './backend';
+  import { backend, type Dict, type Folder } from './backend';
   import { t } from './i18n';
   import Icon from './Icon.svelte';
+  import { pairName } from './lang';
 
-  let { dicts = $bindable(), working, busy, onadd, onremove }: {
+  let { dicts = $bindable(), working, busy, onadd, oninfo, onfolders }: {
     dicts: Dict[];
     /** Id of the dictionary being indexed. */
     working: string;
     busy: string;
     onadd: (files?: File[]) => void;
-    onremove: (d: Dict) => void;
+    oninfo: (d: Dict) => void;
+    /** A folder is no longer used. */
+    onfolders: () => void;
   } = $props();
 
   let folderInput = $state<HTMLInputElement>();
   let fileInput = $state<HTMLInputElement>();
   let list = $state<HTMLElement>();
   let dragged = $state('');
+  let folders = $state<Folder[]>([]);
+  let morphology = $state<string[]>([]);
+  $effect(() => {
+    // Whenever the list changes.
+    void dicts.length;
+    void backend.folders().then((f) => (folders = f), () => {});
+    void backend.call('morphology', {}).then((m) => (morphology = m), () => {});
+  });
+  async function forget(f: Folder) {
+    if (!confirm(t('forgetAsk', f.name))) return;
+    await backend.forgetFolder(f.id);
+    onfolders();
+  }
 
   const save = () =>
     backend.call('arrange', { order: dicts.map((d) => d.id), off: dicts.filter((d) => !d.enabled).map((d) => d.id) });
@@ -69,14 +85,11 @@
         <button
           class="grip" aria-label={t('drag')} onpointerdown={(e) => drag(e, d.id)} onpointermove={move}
           onpointerup={drop} onpointercancel={drop} onkeydown={(e) => shift(e, i)}><Icon name="drag" /></button>
-        <div class="text">
+        <button class="text" onclick={() => oninfo(d)}>
           <b>{d.name}</b>
-          <small class={{ bad: d.state === 'error' }}><em>{d.format}</em> {status(d)}</small>
-          {#if d.id === working}<div class="bar"></div>{/if}
-        </div>
-        {#if backend.copies}
-          <button class="icon" aria-label={t('remove')} onclick={() => onremove(d)}><Icon name="trash" /></button>
-        {/if}
+          <small class={{ bad: d.state === 'error' }}><em>{d.format}{#if d.from || d.to}&ensp;{pairName(d.from, d.to, '?')}{/if}</em>&ensp;{status(d)}</small>
+          {#if d.id === working}<span class="bar"></span>{/if}
+        </button>
         <input type="checkbox" role="switch" aria-label={d.name} bind:checked={d.enabled} onchange={save} />
       </li>
     {/each}
@@ -96,7 +109,39 @@
   {/if}
 </div>
 
+{#if folders.length || morphology.length}
+  <div class="extra">
+    {#each folders as f (f.id)}
+      <p><Icon name="folder" /><span>{f.name}</span>
+        <button class="icon" aria-label={t('forget', f.name)} onclick={() => forget(f)}><Icon name="close" /></button></p>
+    {/each}
+    {#if morphology.length}<p class="morph">{t('morphology', morphology.map((m) => m.split('/').pop()!.replace(/\.aff$/i, '')).join(', '))}</p>{/if}
+  </div>
+{/if}
+
 <style>
+  .extra {
+    margin: 4px 12px 24px;
+    padding: 4px 4px 4px 16px;
+    border-radius: 18px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+  }
+  .extra p {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 0;
+    min-height: 52px;
+    color: var(--dim);
+    font-size: 15px;
+  }
+  .extra span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--fg);
+  }
   .welcome {
     text-align: center;
     padding: 12vh 32px 8px;
@@ -156,6 +201,7 @@
     flex: 1;
     min-width: 0;
     padding: 10px 8px 10px 0;
+    text-align: left;
   }
   b {
     display: block;
@@ -176,6 +222,7 @@
     color: var(--bad);
   }
   .bar {
+    display: block;
     height: 3px;
     border-radius: 2px;
     margin-top: 6px;

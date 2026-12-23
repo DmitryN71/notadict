@@ -6,7 +6,7 @@
 use super::{
     base_name,
     bits::{bit_len, BitReader, Huffman},
-    dsl, resource_key, Article, Dictionary, Meta, Sink,
+    dsl, resource_key, Abbreviations, Article, Dictionary, Meta, Sink,
 };
 use crate::{bad, engine::Vfs, io::read_vec, Error, Result, Source};
 use std::{collections::HashMap, io::Read, sync::OnceLock};
@@ -33,6 +33,7 @@ pub struct Lsd {
     entries: u32,
     files: HashMap<String, (u64, u32)>,
     tables: OnceLock<Tables>,
+    abbr: Abbreviations,
 }
 
 struct Tables {
@@ -48,6 +49,26 @@ struct Tables {
 
 impl Lsd {
     pub fn open(vfs: &dyn Vfs, path: &str) -> Result<Self> {
+        let mut lsd = Self::open_file(vfs, path)?;
+        if let Ok(a) = Self::open_file(vfs, &format!("{}_abrv.lsd", &path[..path.len() - 4])) {
+            lsd.abbr = a.as_abbreviations().unwrap_or_default();
+        }
+        Ok(lsd)
+    }
+
+    fn as_abbreviations(&self) -> Result<Abbreviations> {
+        let mut cards = Vec::new();
+        self.headings(&mut |h, reference| cards.push((h, reference)))?;
+        let mut out = Abbreviations::new();
+        for (heading, reference) in cards {
+            let text = self.text(reference as u64)?;
+            let full = dsl::plain(&text.lines().map(|l| format!(" {l}\n")).collect::<String>());
+            dsl::Heading::parse(&heading, None).forms.into_iter().for_each(|f| drop(out.insert(f, full.clone())));
+        }
+        Ok(out)
+    }
+
+    fn open_file(vfs: &dyn Vfs, path: &str) -> Result<Self> {
         let src = vfs.open(path)?;
         let mut r = BitReader::new(&*src, 0);
         if r.bytes(8)? != b"LingVo\0\0" {
@@ -105,7 +126,7 @@ impl Lsd {
             from: language(from),
             to: language(to),
         };
-        Ok(Lsd { src, meta, kind, tables_at, articles_at, pages_at, pages, entries, files, tables: OnceLock::new() })
+        Ok(Lsd { src, meta, kind, tables_at, articles_at, pages_at, pages, entries, files, tables: OnceLock::new(), abbr: Abbreviations::new() })
     }
 
     fn reader(&self, pos: u64) -> BitReader<'_> {
@@ -304,7 +325,7 @@ impl Dictionary for Lsd {
     }
 
     fn article(&self, word: &str, loc: (u64, u64)) -> Result<Article> {
-        Ok(Article::Html(dsl::heads_html(&[word]) + &dsl::to_html(&self.text(loc.0)?, word)))
+        Ok(Article::Html(dsl::heads_html(&[word]) + &dsl::to_html(&self.text(loc.0)?, word, &self.abbr)))
     }
 
     fn resource(&self, name: &str) -> Result<Option<Vec<u8>>> {

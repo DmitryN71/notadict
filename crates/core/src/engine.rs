@@ -3,14 +3,16 @@ use crate::{
     fold::{base_forms, fold},
     formats::{self, resource_key, Article, Dictionary, Meta, Sink},
     index::{Entry, Index, IndexBuilder},
-    io, render, Error, Result, Source,
+    io, lang,
+    morph::Morph,
+    render, Error, Result, Source,
 };
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
-    sync::{Arc, Mutex, RwLock},
+    sync::{Arc, Mutex, OnceLock, RwLock},
 };
 
 /// The files the user gave us. Paths use `/` and are relative.
@@ -23,6 +25,7 @@ pub trait Vfs: Send + Sync {
 pub trait Store: Send + Sync {
     fn get(&self, name: &str) -> Option<Source>;
     fn put(&self, name: &str, data: &[u8]) -> Result<()>;
+    fn remove(&self, name: &str);
 }
 
 /// Lets formats find companions whatever the letter case of their names.
@@ -59,6 +62,8 @@ struct Info {
     #[serde(flatten)]
     meta: Meta,
     words: u32,
+    /// What the dictionary itself says, when the user chose other languages.
+    own: Option<(String, String)>,
     enabled: bool,
     state: State,
     error: String,
@@ -72,6 +77,8 @@ struct Slot {
 struct Live {
     dict: Box<dyn Dictionary>,
     words: Index,
+    /// Phrases by their second, third and further words.
+    inner: Option<Index>,
     resources: Option<Index>,
     /// Folders to look for loose files in, most specific first.
     dirs: Vec<String>,
@@ -81,7 +88,14 @@ struct Live {
 struct Settings {
     order: Vec<String>,
     off: HashSet<String>,
+    /// Languages chosen by the user instead of the ones found.
+    #[serde(default)]
+    langs: HashMap<String, (String, String)>,
 }
+
+/// Hunspell dictionaries among the user's files, opened when first needed.
+#[derive(Default)]
+struct Morphs(Vec<(String, OnceLock<Option<Morph>>)>);
 
 pub struct Engine {
     vfs: Arc<dyn Vfs>,
@@ -89,16 +103,28 @@ pub struct Engine {
     files: RwLock<Arc<Files>>,
     slots: RwLock<Vec<Slot>>,
     settings: Mutex<Settings>,
+    morphs: RwLock<Arc<Morphs>>,
 }
+
+/// Words inside a phrase that can lead to it.
+const DEEPEST: usize = 9;
 
 struct Builders {
     words: IndexBuilder,
+    inner: IndexBuilder,
     resources: IndexBuilder,
     has_resources: bool,
 }
 impl Sink for Builders {
     fn word(&mut self, word: &str, loc: (u64, u64)) {
-        self.words.add(word, loc)
+        let key = fold(word);
+        self.words.add_as(&key, word, loc);
+        let mut rest = key.as_str();
+        for n in 1..=DEEPEST as u64 {
+            let Some((_, tail)) = rest.split_once(' ') else { break };
+            self.inner.add_as(tail, word, (n, 0));
+            rest = tail;
+        }
     }
     fn resource(&mut self, path: &str, loc: (u64, u64)) {
         self.has_resources = true;
@@ -120,7 +146,7 @@ impl Engine {
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
         let files = Files { vfs: vfs.clone(), real: HashMap::new() };
-        Engine { vfs, store, files: RwLock::new(Arc::new(files)), slots: RwLock::default(), settings: Mutex::new(settings) }
+        Engine { vfs, store, files: RwLock::new(Arc::new(files)), slots: RwLock::default(), settings: Mutex::new(settings), morphs: RwLock::default() }
     }
 
     /// One entry point for every host. Errors come back as text for the user.
@@ -131,8 +157,29 @@ impl Engine {
             "dicts" => Ok(self.dicts()),
             "index" => self.index(s("id")),
             "arrange" => self.arrange(args),
-            "suggest" => self.suggest(s("query"), args["limit"].as_u64().unwrap_or(50) as usize),
-            "lookup" => self.lookup(s("word")),
+            "codes" => Ok(json!(lang::codes().collect::<Vec<_>>())),
+            "morphology" => Ok(json!(self.morphs.read().unwrap().0.iter().map(|m| &m.0).collect::<Vec<_>>())),
+            // Loads what the first search would otherwise wait for.
+            "warm" => {
+                self.stems("");
+                Ok(Value::Null)
+            }
+            "forget" => {
+                let slots = self.slots.read().unwrap();
+                if let Some(slot) = slots.iter().find(|x| x.info.id == s("id")) {
+                    ["words", "inner", "files"].iter().for_each(|k| self.store.remove(&Self::cache_name(&slot.info, k)));
+                }
+                Ok(Value::Null)
+            }
+            "files" => self.belongings(s("id")),
+            "languages" => self.languages(s("id"), args),
+            "suggest" => self.suggest(
+                s("query"),
+                args["limit"].as_u64().unwrap_or(50) as usize,
+                args["deep"].as_u64().unwrap_or(1),
+                &Pair::of(args),
+            ),
+            "lookup" => self.lookup(s("word"), &Pair::of(args)),
             "article" => self.article(s("id"), s("word"), serde_json::from_value(args["look"].clone()).unwrap_or_default()),
             "media" => self.media(s("id"), s("name")),
             _ => bad(format!("unknown method {method}")),
@@ -149,6 +196,9 @@ impl Engine {
         let list = self.vfs.list();
         let mut paths: Vec<_> = list.iter().filter(|f| formats::is_main_file(&f.0)).cloned().collect();
         paths.sort();
+        let mut affs: Vec<_> = list.iter().filter(|f| f.0.to_lowercase().ends_with(".aff")).map(|f| (f.0.clone(), OnceLock::new())).collect();
+        affs.sort_by(|a, b| a.0.cmp(&b.0));
+        *self.morphs.write().unwrap() = Arc::new(Morphs(affs));
         let real = list.into_iter().map(|f| (f.0.to_lowercase(), f)).collect();
         let files = Arc::new(Files { vfs: self.vfs.clone(), real });
         *self.files.write().unwrap() = files.clone();
@@ -167,6 +217,7 @@ impl Engine {
                 size,
                 meta: Meta::default(),
                 words: 0,
+                own: None,
                 enabled: true,
                 state: State::New,
                 error: String::new(),
@@ -200,17 +251,26 @@ impl Engine {
             }
         };
         info.meta = dict.meta().clone();
+        let code = |s: &str| lang::code(s).to_string();
+        (info.meta.from, info.meta.to) = (code(&info.meta.from), code(&info.meta.to));
+        if info.meta.from.is_empty() || info.meta.to.is_empty() {
+            let file = info.path.rsplit('/').next().unwrap_or("");
+            if let Some((from, to)) = lang::guess(&info.meta.name).or_else(|| lang::guess(file.split('.').next().unwrap_or(file))) {
+                (info.meta.from, info.meta.to) = (from.into(), to.into());
+            }
+        }
         let Some(words) = self.store.get(&Self::cache_name(info, "words")).and_then(|s| Index::open(s).ok()) else {
             return Ok(None);
         };
-        let resources = self.store.get(&Self::cache_name(info, "files")).and_then(|s| Index::open(s).ok());
+        let more = |kind| self.store.get(&Self::cache_name(info, kind)).and_then(|s| Index::open(s).ok());
+        let (inner, resources) = (more("inner"), more("files"));
         info.words = words.count;
         info.state = State::Ready;
         info.error.clear();
         let dir = info.path.rsplit_once('/').map_or(String::new(), |d| format!("{}/", d.0));
         let stem = info.path.strip_suffix(".dz").unwrap_or(&info.path);
         let dirs = vec![format!("{stem}.files/"), format!("{dir}res/"), dir];
-        Ok(Some(Arc::new(Live { dict, words, resources, dirs })))
+        Ok(Some(Arc::new(Live { dict, words, inner, resources, dirs })))
     }
 
     /// Builds the index of one dictionary. Long: up to a minute on a phone.
@@ -221,11 +281,12 @@ impl Engine {
         let files = self.files.read().unwrap().clone();
         let mut run = || -> Result<Option<Arc<Live>>> {
             let dict = formats::open(&*files, &info.path)?;
-            let mut b = Builders { words: Default::default(), resources: Default::default(), has_resources: false };
+            let mut b = Builders { words: Default::default(), inner: Default::default(), resources: Default::default(), has_resources: false };
             dict.scan(&mut b)?;
             if b.has_resources {
                 self.store.put(&Self::cache_name(&info, "files"), &b.resources.build())?;
             }
+            self.store.put(&Self::cache_name(&info, "inner"), &b.inner.build())?;
             // Written last: its presence means the index is complete.
             self.store.put(&Self::cache_name(&info, "words"), &b.words.build())?;
             self.open_indexed(&files, &mut info)
@@ -241,9 +302,41 @@ impl Engine {
         let mut slots = self.slots.write().unwrap();
         if let Some(slot) = slots.iter_mut().find(|s| s.info.id == id) {
             info.enabled = slot.info.enabled;
+            if let Some(chosen) = self.settings.lock().unwrap().langs.get(id) {
+                info.own = Some((info.meta.from.clone(), info.meta.to.clone()));
+                (info.meta.from, info.meta.to) = chosen.clone();
+            }
             *slot = Slot { info: info.clone(), live };
         }
         Ok(json!(info))
+    }
+
+    /// Every file of a dictionary, the main one first.
+    fn belongings(&self, id: &str) -> Result<Value> {
+        let slots = self.slots.read().unwrap();
+        let Some(slot) = slots.iter().find(|s| s.info.id == id) else { return bad("no such dictionary") };
+        let main = &slot.info.path;
+        let stem = formats::stem(main).to_lowercase();
+        let mut out = vec![main.clone()];
+        let mut rest: Vec<_> = self.files.read().unwrap().real.values().map(|f| f.0.clone()).collect();
+        rest.retain(|p| p != main && p.to_lowercase().strip_prefix(&stem).is_some_and(|tail| formats::is_companion(main, tail)));
+        rest.sort();
+        out.extend(rest);
+        Ok(json!(out))
+    }
+
+    /// Sets languages of a dictionary; without them goes back to its own.
+    fn languages(&self, id: &str, args: &Value) -> Result<Value> {
+        {
+            let mut s = self.settings.lock().unwrap();
+            match (args["from"].as_str(), args["to"].as_str()) {
+                (Some(from), Some(to)) => s.langs.insert(id.into(), (from.into(), to.into())),
+                _ => s.langs.remove(id),
+            };
+            self.store.put("settings.json", &serde_json::to_vec(&*s).unwrap())?;
+        }
+        self.apply_settings();
+        Ok(self.dicts())
     }
 
     fn arrange(&self, args: &Value) -> Result<Value> {
@@ -264,6 +357,13 @@ impl Engine {
         slots.sort_by_key(|x| place.get(x.info.id.as_str()).copied().unwrap_or(usize::MAX));
         for x in slots.iter_mut() {
             x.info.enabled = !s.off.contains(&x.info.id);
+            if let Some((from, to)) = x.info.own.take() {
+                (x.info.meta.from, x.info.meta.to) = (from, to);
+            }
+            if let Some(chosen) = s.langs.get(&x.info.id) {
+                x.info.own = Some((x.info.meta.from.clone(), x.info.meta.to.clone()));
+                (x.info.meta.from, x.info.meta.to) = chosen.clone();
+            }
         }
     }
 
@@ -272,50 +372,117 @@ impl Engine {
         slots.iter().filter(|s| s.info.enabled).filter_map(|s| Some((s.info.clone(), s.live.clone()?))).collect()
     }
 
-    fn suggest(&self, query: &str, limit: usize) -> Result<Value> {
-        let key = fold(query);
-        let dicts = self.active();
-        let mut similar = false;
-        let mut words = collect(&dicts, &key, limit)?;
-        if words.is_empty() && !key.is_empty() {
-            similar = true;
-            for form in base_forms(query) {
-                for d in &dicts {
-                    for e in d.1.words.exact(&form)? {
-                        *words.entry((e.fold, e.word)).or_default() += 1;
-                    }
-                }
-            }
-            // Drop letters from the end until something matches.
-            let mut short = key.as_str();
-            while words.is_empty() && short.chars().count() > 2 {
-                short = &short[..short.char_indices().next_back().unwrap().0];
-                words = collect(&dicts, short, limit.min(20))?;
-            }
+    /// Dictionaries for a pair of languages, and the pair that was used: it is
+    /// turned around when the word is written in the other language's letters.
+    fn matching(&self, word: &str, pair: &Pair) -> (Vec<(Info, Arc<Live>)>, Pair) {
+        let mut p = pair.clone();
+        let fits = |l: &str| l.is_empty() || lang::fits(word, l);
+        if p.swap && !fits(&p.from) && !p.to.is_empty() && fits(&p.to) {
+            std::mem::swap(&mut p.from, &mut p.to);
         }
-        let list: Vec<_> =
-            words.into_iter().take(limit).map(|((_, word), n)| json!({ "word": word, "dicts": n })).collect();
-        Ok(json!({ "words": list, "similar": similar }))
+        let mut dicts = self.active();
+        dicts.retain(|(i, _)| (p.from.is_empty() || i.meta.from == p.from) && (p.to.is_empty() || i.meta.to == p.to));
+        (dicts, p)
     }
 
-    /// Which dictionaries have the word. Falls back to its base form.
-    fn lookup(&self, word: &str) -> Result<Value> {
-        let dicts = self.active();
+    fn stems(&self, word: &str) -> Vec<String> {
+        let morphs = self.morphs.read().unwrap().clone();
+        let files = self.files.read().unwrap().clone();
+        let mut out: Vec<String> = Vec::new();
+        for (path, cell) in &morphs.0 {
+            let Some(m) = cell.get_or_init(|| Morph::open(&*files, path).ok()) else { continue };
+            for s in m.stems(word).iter().map(|s| fold(s)) {
+                if !out.contains(&s) {
+                    out.push(s);
+                }
+            }
+        }
+        out
+    }
+
+    fn suggest(&self, query: &str, limit: usize, deep: u64, pair: &Pair) -> Result<Value> {
+        let key = fold(query);
+        let (dicts, pair) = self.matching(query, pair);
+        let words = collect(&dicts, &key, limit)?;
+        let mut inner = if deep > 0 { collect_inner(&dicts, &key, limit, deep)? } else { vec![] };
+        inner.retain(|w| !words.contains_key(&(fold(&w.0), w.0.clone())));
+        let mut similar = false;
+        let mut list = Vec::new();
+        if words.is_empty() && inner.is_empty() && !key.is_empty() {
+            similar = true;
+            list = self.similar(query, &key, &dicts, limit.min(20))?;
+        }
+        let row = |word: &str, n: usize, inner: bool| json!({ "word": word, "dicts": n, "inner": inner });
+        // Phrases always get some room, however many words begin with the query.
+        let room = limit - inner.len().min(limit / 4);
+        words.iter().take(room).for_each(|((_, w), n)| list.push(row(w, *n, false)));
+        let left = limit.saturating_sub(list.len());
+        inner.iter().take(left).for_each(|(w, n)| list.push(row(w, *n, true)));
+        Ok(json!({ "words": list, "similar": similar, "from": pair.from, "to": pair.to }))
+    }
+
+    /// Guesses for a word that is not in any dictionary, best first.
+    fn similar(&self, query: &str, key: &str, dicts: &[(Info, Arc<Live>)], limit: usize) -> Result<Vec<Value>> {
+        let exact = |forms: Vec<String>| -> Result<Vec<(String, usize)>> {
+            let mut out: Vec<(String, usize)> = Vec::new();
+            for form in forms {
+                let mut found: BTreeMap<String, usize> = BTreeMap::new();
+                for d in dicts {
+                    let words: HashSet<String> = d.1.words.exact(&form)?.into_iter().map(|e| e.word).collect();
+                    words.into_iter().for_each(|w| *found.entry(w).or_default() += 1);
+                }
+                out.extend(found);
+            }
+            Ok(out)
+        };
+        let mut forms = self.stems(query);
+        forms.extend(base_forms(query));
+        let mut words = exact(forms)?;
+        // A typing mistake.
+        let mut typos = exact(edits(key))?;
+        typos.sort_by_key(|w| std::cmp::Reverse(w.1));
+        words.extend(typos);
+        if words.is_empty() && key.chars().count() >= 5 {
+            words = two_mistakes(dicts, key)?;
+        }
+        // Drop letters from the end until something matches.
+        let mut short = key;
+        while words.is_empty() && short.chars().count() > 2 {
+            short = &short[..short.char_indices().next_back().unwrap().0];
+            words = collect(dicts, short, limit)?.into_iter().map(|((_, w), n)| (w, n)).collect();
+        }
+        let mut seen = HashSet::new();
+        words.retain(|w| seen.insert(w.0.clone()));
+        Ok(words.into_iter().take(limit).map(|(w, n)| json!({ "word": w, "dicts": n, "inner": false })).collect())
+    }
+
+    /// Which dictionaries have the word, or its base form.
+    fn lookup(&self, word: &str, pair: &Pair) -> Result<Value> {
+        let (dicts, pair) = self.matching(word, pair);
+        let stems = self.stems(word);
         let mut forms = vec![fold(word)];
-        forms.extend(base_forms(word));
-        for (i, form) in forms.iter().enumerate() {
-            let mut found = Vec::new();
+        forms.extend(stems);
+        let mut found = Vec::new();
+        for guesses in [false, true] {
+            if guesses {
+                // Rules of thumb may be wrong ("news" is not "new"), so they are the last resort.
+                forms = base_forms(word);
+            }
             for (info, live) in &dicts {
-                if !live.words.exact(form)?.is_empty() {
-                    found.push(json!({ "id": info.id, "name": info.meta.name, "format": info.meta.format }));
+                for (i, form) in forms.iter().enumerate() {
+                    let Some(entry) = live.words.exact(form)?.into_iter().next() else { continue };
+                    let word = if i == 0 && !guesses { word } else { &entry.word };
+                    found.push(json!({ "id": info.id, "name": info.meta.name, "format": info.meta.format, "word": word }));
+                    break;
                 }
             }
             if !found.is_empty() {
-                let word = if i == 0 { word } else { form };
-                return Ok(json!({ "word": word, "dicts": found }));
+                break;
             }
         }
-        Ok(json!({ "word": word, "dicts": [] }))
+        // The word itself when any dictionary has it.
+        let shown = if found.iter().any(|f| f["word"] == word) { word } else { found.first().and_then(|f| f["word"].as_str()).unwrap_or(word) };
+        Ok(json!({ "word": shown, "dicts": found, "from": pair.from, "to": pair.to }))
     }
 
     fn live(&self, id: &str) -> Result<(Info, Arc<Live>)> {
@@ -351,6 +518,20 @@ impl Engine {
     }
 }
 
+/// Languages to search in; empty means any.
+#[derive(Clone)]
+struct Pair {
+    from: String,
+    to: String,
+    swap: bool,
+}
+impl Pair {
+    fn of(args: &Value) -> Self {
+        let s = |k: &str| args[k].as_str().unwrap_or("").to_string();
+        Pair { from: s("from"), to: s("to"), swap: args["swap"].as_bool().unwrap_or(false) }
+    }
+}
+
 type Found = BTreeMap<(String, String), usize>;
 
 /// Words starting with `key` and how many dictionaries have them. The map is
@@ -371,6 +552,108 @@ fn collect(dicts: &[(Info, Arc<Live>)], key: &str, limit: usize) -> Result<Found
         }
     }
     Ok(out)
+}
+
+/// Phrases with a word starting with `key` that has at most `deep` words before it.
+fn collect_inner(dicts: &[(Info, Arc<Live>)], key: &str, limit: usize, deep: u64) -> Result<Vec<(String, usize)>> {
+    if key.chars().count() < 2 {
+        return Ok(vec![]);
+    }
+    // By word: how well it fits (whole words first, then closer to the start), dictionaries.
+    let mut out: BTreeMap<String, ((bool, u64), usize)> = BTreeMap::new();
+    for (_, live) in dicts {
+        let Some(inner) = &live.inner else { continue };
+        let mut mine: BTreeMap<String, (bool, u64)> = BTreeMap::new();
+        let mut looked = 0;
+        inner.prefix(key, |e| {
+            if e.loc.0 <= deep {
+                let part = e.fold[key.len()..].chars().next().is_some_and(|c| c != ' ');
+                let rank = (part, e.loc.0);
+                mine.entry(e.word).and_modify(|r| *r = rank.min(*r)).or_insert(rank);
+            }
+            looked += 1;
+            mine.len() < limit && looked < 5000
+        })?;
+        for (w, rank) in mine {
+            let x = out.entry(w).or_insert((rank, 0));
+            *x = (x.0.min(rank), x.1 + 1);
+        }
+    }
+    let mut list: Vec<_> = out.into_iter().collect();
+    list.sort_by_key(|w| w.1 .0);
+    Ok(list.into_iter().map(|(w, (_, n))| (w, n)).collect())
+}
+
+/// Everything one typing mistake away: a letter lost, added, replaced or two
+/// neighbours swapped.
+fn edits(key: &str) -> Vec<String> {
+    let w: Vec<char> = key.chars().collect();
+    if w.len() < 3 || w.len() > 24 {
+        return vec![];
+    }
+    let letters: Vec<char> = match lang::script_of(key) {
+        Some(lang::Script::Latin) => ('a'..='z').collect(),
+        Some(lang::Script::Cyrillic) => ('а'..='я').chain("іґєў".chars()).filter(|c| *c != 'й').collect(),
+        Some(lang::Script::Greek) => ('α'..='ω').collect(),
+        _ => vec![],
+    };
+    let mut out = Vec::new();
+    let mut put = |parts: &[&[char]]| out.push(parts.concat().into_iter().collect::<String>().trim().to_string());
+    for i in 0..=w.len() {
+        let (a, b) = w.split_at(i);
+        if let [x, rest @ ..] = b {
+            put(&[a, rest]);
+            if let [y, rest @ ..] = rest {
+                if x != y {
+                    put(&[a, &[*y, *x], rest]);
+                }
+            }
+        }
+        for &c in &letters {
+            if let [x, rest @ ..] = b {
+                if *x != c {
+                    put(&[a, &[c], rest]);
+                }
+            }
+            put(&[a, &[c], b]);
+        }
+    }
+    let mut seen = HashSet::new();
+    out.retain(|s| seen.insert(s.clone()));
+    out
+}
+
+/// Words two mistakes away that begin the same way.
+fn two_mistakes(dicts: &[(Info, Arc<Live>)], key: &str) -> Result<Vec<(String, usize)>> {
+    let want: Vec<char> = key.chars().collect();
+    let start = want[0].to_string();
+    let mut found: BTreeMap<String, usize> = BTreeMap::new();
+    for (_, live) in dicts {
+        let mut mine = HashSet::new();
+        live.words.prefix(&start, |e| {
+            if e.fold.chars().count().abs_diff(want.len()) <= 2 && distance(&want, &e.fold) <= 2 {
+                mine.insert(e.word);
+            }
+            true
+        })?;
+        mine.into_iter().for_each(|w| *found.entry(w).or_default() += 1);
+    }
+    let mut out: Vec<_> = found.into_iter().collect();
+    out.sort_by_key(|w| std::cmp::Reverse(w.1));
+    Ok(out)
+}
+
+fn distance(a: &[char], b: &str) -> usize {
+    let mut row: Vec<usize> = (0..=a.len()).collect();
+    for (j, c) in b.chars().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = j + 1;
+        for i in 0..a.len() {
+            let next = (diagonal + (a[i] != c) as usize).min(row[i] + 1).min(row[i + 1] + 1);
+            diagonal = std::mem::replace(&mut row[i + 1], next);
+        }
+    }
+    row[a.len()]
 }
 
 impl Live {

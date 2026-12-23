@@ -12,7 +12,7 @@
 
 use crate::{bad, fold, io::read_vec, Result, Source};
 
-const MAGIC: &[u8; 8] = b"DICTIX01";
+const MAGIC: &[u8; 8] = b"DICTIX02";
 const HEAD: usize = 24;
 const BLOCK: usize = 64;
 

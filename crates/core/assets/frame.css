@@ -31,3 +31,6 @@ mark{background:#ffe08a;color:#1d1b20;border-radius:2px}
 mark.on{background:#ff9d3c}
 a.snd{display:inline-flex;width:30px;height:30px;margin:0 4px;border-radius:50%;background:#7f8c9c33;background:color-mix(in srgb,var(--link) 14%,transparent);vertical-align:middle}
 a.snd::before{content:"";margin:auto;width:16px;height:16px;background:var(--link);clip-path:polygon(0 32%,28% 32%,62% 4%,62% 96%,28% 68%,0 68%)}
+.p[title],abbr[title]{text-decoration:underline dotted;text-decoration-color:var(--dim);text-underline-offset:3px}
+.tip{position:absolute;z-index:9;max-width:80vw;padding:8px 12px;border-radius:10px;background:var(--fg);color:var(--bg,#fff);font:14px/1.4 system-ui,sans-serif;box-shadow:0 3px 12px #0005}
+[data-theme=dark] .tip{color:#1d1b20}

@@ -25,7 +25,9 @@ export function browser(): Backend {
       await send('import', files, progress);
       return true;
     },
-    remove: (path) => send('remove', path),
+    remove: (paths) => send('remove', paths),
+    folders: async () => [],
+    forgetFolder: async () => {},
     speak: async (text, lang) => {
       if (!('speechSynthesis' in window)) throw 'no speech';
       const u = new SpeechSynthesisUtterance(text);

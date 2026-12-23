@@ -9,6 +9,8 @@ mod fold;
 pub mod formats;
 mod index;
 mod io;
+mod lang;
+mod morph;
 mod render;
 
 pub use engine::{Engine, Store, Vfs};

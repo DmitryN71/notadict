@@ -34,6 +34,13 @@ const defaults = {
   hideBars: false,
   historySize: 500,
   matches: 50,
+  /** How many words may stand before the query in a phrase. */
+  deep: 1,
+  swap: true,
+  from: '',
+  to: '',
+  /** Recent language pairs. */
+  pairs: [] as [string, string][],
   cssLight: '',
   cssDark: '',
   light: {} as Palette,

@@ -19,6 +19,8 @@ extern "C" {
     fn read(this: &Host, own: bool, path: &str, pos: f64, buf: &mut [u8]) -> bool;
     #[wasm_bindgen(method)]
     fn write(this: &Host, path: &str, data: &[u8]);
+    #[wasm_bindgen(method)]
+    fn erase(this: &Host, path: &str);
 }
 
 struct Shared(Host);
@@ -70,6 +72,9 @@ impl Store for Files {
     fn put(&self, name: &str, data: &[u8]) -> Result<()> {
         self.0 .0.write(name, data);
         Ok(())
+    }
+    fn remove(&self, name: &str) {
+        self.0 .0.erase(name);
     }
 }
 

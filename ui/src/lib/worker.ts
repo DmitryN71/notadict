@@ -37,6 +37,7 @@ class Loose implements Blob_ {
 const files = new Map<string, Blob_>();
 const own = new Map<string, Blob_>();
 const unsaved = new Map<string, Uint8Array>();
+const erased: string[] = [];
 let filesDir: FileSystemDirectoryHandle | undefined;
 let ownDir: FileSystemDirectoryHandle | undefined;
 
@@ -50,6 +51,12 @@ const host = {
     own.get(path)?.close();
     own.set(path, new Loose(new Blob([copy])));
     unsaved.set(path, copy);
+  },
+  erase(path: string) {
+    own.get(path)?.close();
+    own.delete(path);
+    unsaved.delete(path);
+    erased.push(path);
   },
 };
 
@@ -106,14 +113,9 @@ const extra: Record<string, (args: any, progress: (name: string, part: number) =
     }
     if (filesDir) await openAll(filesDir, files);
   },
-  /** Deletes a dictionary with everything that belongs to it. */
-  async remove(main: string) {
-    const stem = main.replace(/(\.dsl)?\.[^./]+$/i, '').toLowerCase();
-    const companion = /^(\.\d+)?\.(mdx|mdd|lsd|ifo|idx|syn|dict|dsl|dsl\.files\.zip)(\.dz|\.gz)?$/;
-    for (const p of [...files.keys()]) {
-      const low = p.toLowerCase();
-      if (!low.startsWith(stem) || !companion.test(low.slice(stem.length))) continue;
-      files.get(p)!.close();
+  async remove(paths: string[]) {
+    for (const p of paths) {
+      files.get(p)?.close();
       files.delete(p);
       await filesDir?.removeEntry(encode(p));
     }
@@ -132,6 +134,7 @@ onmessage = ({ data: { id, method, args } }) => {
       if (ownDir) {
         for (const [path, data] of unsaved) await save(ownDir, path, new Blob([data as BlobPart]));
         unsaved.clear();
+        for (const path of erased.splice(0)) await ownDir.removeEntry(encode(path)).catch(() => {});
       }
       postMessage({ id, result });
     } catch (e) {

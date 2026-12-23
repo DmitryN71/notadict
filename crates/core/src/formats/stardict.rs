@@ -1,6 +1,6 @@
 //! StarDict: `.ifo` + `.idx[.gz]` + `.dict[.dz]` + optional `.syn`, files in `res/`.
 
-use super::{base_name, dsl::{escape, heads_html, url_encode}, Article, Dictionary, Meta, Sink};
+use super::{base_name, dsl::{escape, heads_html, url_encode}, Abbreviations, Article, Dictionary, Meta, Sink};
 use crate::{bad, engine::Vfs, io, Result, Source};
 use std::collections::HashMap;
 
@@ -11,10 +11,31 @@ pub struct StarDict {
     types: String,
     wide: bool,
     meta: Meta,
+    abbr: Abbreviations,
 }
 
 impl StarDict {
     pub fn open(vfs: &dyn Vfs, path: &str) -> Result<Self> {
+        let mut sd = Self::open_file(vfs, path)?;
+        if let Ok(a) = Self::open_file(vfs, &format!("{}_abrv.ifo", &path[..path.len() - 4])) {
+            sd.abbr = a.as_abbreviations().unwrap_or_default();
+        }
+        Ok(sd)
+    }
+
+    fn as_abbreviations(&self) -> Result<Abbreviations> {
+        let data = io::read_all(&*self.idx)?;
+        let n = if self.wide { 8 } else { 4 };
+        let mut out = Abbreviations::new();
+        let mut rest = &data[..];
+        while let Some((word, nums)) = record(&mut rest, n + 4) {
+            let text = io::read_vec(&*self.dict, be(&nums[..n]), be(&nums[n..]))?;
+            out.insert(String::from_utf8_lossy(word).into(), String::from_utf8_lossy(&text).trim_matches(['\0', '\n']).into());
+        }
+        Ok(out)
+    }
+
+    fn open_file(vfs: &dyn Vfs, path: &str) -> Result<Self> {
         let text = String::from_utf8_lossy(&io::read_all(&*vfs.open(path)?)?).into_owned();
         if !text.trim_start_matches('\u{feff}').starts_with("StarDict's dict ifo file") {
             return bad("not a StarDict .ifo file");
@@ -41,6 +62,7 @@ impl StarDict {
                 format: "StarDict".into(),
                 ..Meta::default()
             },
+            abbr: Abbreviations::new(),
         })
     }
 }
@@ -118,7 +140,7 @@ impl Dictionary for StarDict {
             let text = text.trim_end_matches('\0');
             match kind {
                 'h' => html.push_str(text),
-                'x' => xdxf(&mut html, text),
+                'x' => xdxf(&mut html, text, &self.abbr),
                 'g' => html.push_str(&format!("<div class=\"pre\">{text}</div>")),
                 't' => {
                     html.push_str("<div class=\"t\">[");
@@ -149,7 +171,7 @@ impl Dictionary for StarDict {
 }
 
 /// XDXF is close to HTML; only its own tags need replacing.
-fn xdxf(out: &mut String, text: &str) {
+fn xdxf(out: &mut String, text: &str, abbr: &Abbreviations) {
     out.push_str("<div class=\"pre\">");
     let mut rest = text;
     while let Some(at) = rest.find('<') {
@@ -167,7 +189,15 @@ fn xdxf(out: &mut String, text: &str) {
             ("kref" | "iref", true) => out.push_str("</a>"),
             ("k", false) => out.push_str("<b class=\"k\">"),
             ("k", true) => out.push_str("</b>"),
-            ("abr" | "abbr", false) => out.push_str("<span class=\"p\">"),
+            ("abr" | "abbr", false) => {
+                out.push_str("<span class=\"p\"");
+                if let Some(full) = abbr.get(rest.split('<').next().unwrap_or("").trim()) {
+                    out.push_str(" title=\"");
+                    escape(out, full);
+                    out.push('"');
+                }
+                out.push('>');
+            }
             ("tr", false) => out.push_str("<span class=\"t\">"),
             ("ex", false) => out.push_str("<span class=\"ex opt\">"),
             ("co", false) => out.push_str("<span class=\"com\">"),
@@ -226,7 +256,7 @@ mod tests {
     #[test]
     fn xdxf_tags() {
         let mut s = String::new();
-        xdxf(&mut s, "<k>a</k> <kref>b c</kref><br/><c c=\"red\">d</c>");
+        xdxf(&mut s, "<k>a</k> <kref>b c</kref><br/><c c=\"red\">d</c>", &Abbreviations::new());
         assert_eq!(s, "<div class=\"pre\"><b class=\"k\">a</b> <a href=\"entry://b%20c\">b c</a><br/><font color=\"red\">d</font></div>");
     }
 }

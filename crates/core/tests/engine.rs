@@ -32,6 +32,9 @@ impl Store for Mem {
         self.0.lock().unwrap().insert(name.into(), data.into());
         Ok(())
     }
+    fn remove(&self, name: &str) {
+        self.0.lock().unwrap().remove(name);
+    }
 }
 
 fn engine(store: Arc<Mem>) -> (Engine, HashMap<String, String>) {
@@ -78,7 +81,7 @@ fn search_order_and_settings() {
     let store = Arc::new(Mem::default());
     let (e, ids) = engine(store.clone());
     let s = e.call("suggest", &json!({ "query": "word00", "limit": 5 })).unwrap();
-    assert_eq!(s["words"][0], json!({ "word": "word0000", "dicts": 4 }));
+    assert_eq!(s["words"][0], json!({ "word": "word0000", "dicts": 4, "inner": false }));
     assert_eq!(s["words"].as_array().unwrap().len(), 5);
 
     // Inflected and unknown words.
@@ -107,4 +110,76 @@ fn a_lingvo_dictionary_from_file_to_page() {
     assert!(h.contains("abcd <img src=\"data:image/bmp;base64,Qk0"), "{}", &h[..200]);
     let s = e.call("suggest", &json!({ "query": "bipolar affective" })).unwrap();
     assert_eq!(s["words"][0]["word"], "bipolar affective disorder");
+}
+
+struct Texts(Vec<(&'static str, &'static str)>);
+impl Vfs for Texts {
+    fn list(&self) -> Vec<(String, u64)> {
+        self.0.iter().map(|f| (f.0.into(), f.1.len() as u64)).collect()
+    }
+    fn open(&self, path: &str) -> Result<Source> {
+        let f = self.0.iter().find(|f| f.0 == path).ok_or(Error::Io(std::io::ErrorKind::NotFound.into()))?;
+        Ok(Arc::new(f.1.as_bytes().to_vec()))
+    }
+}
+
+#[test]
+fn languages_phrases_typos_and_forms() {
+    let files = vec![
+        ("d/enru.dsl", "#NAME \"One (En-Ru)\"\n#INDEX_LANGUAGE \"English\"\n#CONTENTS_LANGUAGE \"Russian\"\n\ndog\n\tсобака\nhot dog\n\tхот-дог\nin the dog house\n\tв немилости\ncats\n\tмюзикл\n"),
+        ("d/enru_abrv.dsl", "#NAME \"a\"\n\nn\n\tnoun\n"),
+        ("d/enru.dsl.files/a.png", "x"),
+        ("d/enru2.dsl", "#NAME \"Two En-Ru\"\n\ncat\n\tкошка\n"),
+        ("d/Rus-Eng.dsl", "#NAME \"Three\"\n\nсобака\n\tdog\n"),
+        ("ru.aff", "SET UTF-8\nSFX K Y 1\nSFX K а и [гкх]а\n"),
+        ("ru.dic", "1\nсобака/K\n"),
+        ("en.aff", "SET UTF-8\nSFX S Y 1\nSFX S 0 s .\n"),
+        ("en.dic", "1\ncat/S\n"),
+    ];
+    let store = Arc::new(Mem::default());
+    let e = Engine::new(Arc::new(Texts(files)), store);
+    let call = |m: &str, a: Value| e.call(m, &a).unwrap();
+    let mut ids = HashMap::new();
+    for d in call("refresh", json!({})).as_array().unwrap() {
+        let d = call("index", json!({ "id": d["id"] }));
+        ids.insert(d["path"].as_str().unwrap().to_string(), d["id"].clone());
+    }
+    let all = call("dicts", json!({}));
+    let langs: Vec<_> = all.as_array().unwrap().iter().map(|d| (d["from"].as_str().unwrap(), d["to"].as_str().unwrap())).collect();
+    assert_eq!(langs, [("ru", "en"), ("en", "ru"), ("en", "ru")]);
+
+    let words = |a: Value| -> Vec<String> {
+        call("suggest", a)["words"].as_array().unwrap().iter().map(|w| format!("{}{}", if w["inner"] == true { "+" } else { "" }, w["word"].as_str().unwrap())).collect()
+    };
+    assert_eq!(words(json!({ "query": "dog", "deep": 0 })), ["dog"]);
+    assert_eq!(words(json!({ "query": "dog", "deep": 1 })), ["dog", "+hot dog"]);
+    assert_eq!(words(json!({ "query": "dog", "deep": 2 })), ["dog", "+hot dog", "+in the dog house"]);
+    assert_eq!(words(json!({ "query": "dgo" })), ["dog"]);
+    assert_eq!(words(json!({ "query": "собкаа", "deep": 0 })), ["собака"]);
+    assert_eq!(words(json!({ "query": "сабако" })), ["собака"]);
+
+    // The other language turns the pair around, unless that is switched off.
+    let pair = |w: &str, swap: bool| call("lookup", json!({ "word": w, "from": "en", "to": "ru", "swap": swap }));
+    let r = pair("собака", true);
+    assert_eq!((r["from"].as_str(), r["dicts"].as_array().unwrap().len()), (Some("ru"), 1));
+    assert_eq!(pair("собака", false)["dicts"], json!([]));
+    assert_eq!(pair("dog", true)["from"], "en");
+
+    // "cats" is a word in one dictionary and a form in the other.
+    let r = call("lookup", json!({ "word": "cats" }));
+    let got: Vec<_> = r["dicts"].as_array().unwrap().iter().map(|d| d["word"].as_str().unwrap()).collect();
+    assert_eq!((got, r["word"].as_str()), (vec!["cats", "cat"], Some("cats")));
+    assert_eq!(call("lookup", json!({ "word": "собаки" }))["word"], "собака");
+
+    // Own languages can be replaced and come back.
+    let one = &ids["d/enru.dsl"];
+    call("languages", json!({ "id": one, "from": "de", "to": "" }));
+    let get = || call("dicts", json!({})).as_array().unwrap().iter().find(|d| d["id"] == *one).unwrap().clone();
+    assert_eq!((get()["from"].as_str(), get()["own"].clone()), (Some("de"), json!(["en", "ru"])));
+    call("refresh", json!({}));
+    assert_eq!(get()["from"], "de");
+    call("languages", json!({ "id": one }));
+    assert_eq!((get()["from"].as_str(), get()["own"].clone()), (Some("en"), Value::Null));
+
+    assert_eq!(call("files", json!({ "id": one })), json!(["d/enru.dsl", "d/enru.dsl.files/a.png", "d/enru_abrv.dsl"]));
 }

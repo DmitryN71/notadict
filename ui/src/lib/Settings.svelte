@@ -5,6 +5,7 @@
   let { history, onsave, onclear }: { history: number; onsave: () => void; onclear: () => void } = $props();
 
   type Of<T> = { [K in keyof Prefs]: Prefs[K] extends T ? K : never }[keyof Prefs];
+  const deep = [[0, t('no')], ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, String(n)] as const), [9, '9']] as const;
   const few = [1, 2, 3, 5, 7, 10, 15, 20].map((n) => [n, String(n)] as const);
 </script>
 
@@ -57,6 +58,8 @@
 
   <h2>{t('setSearch')}</h2>
   <section>
+    {@render toggle('swap', 'setSwap', 'setSwapAbout')}
+    {@render choose('deep', 'setDeep', deep, 'setDeepAbout')}
     {@render choose('matches', 'setMatches', [20, 50, 100, 200, 500].map((n) => [n, String(n)] as const))}
     {@render choose('historySize', 'setHistory', [[0, t('off')], ...[50, 100, 250, 500, 1000].map((n) => [n, String(n)] as const)])}
     <div class="row">

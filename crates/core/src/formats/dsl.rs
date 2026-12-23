@@ -1,7 +1,7 @@
 //! Lingvo DSL sources: `.dsl`, `.dsl.dz`, with files in `.files.zip`, in a
 //! `.files` folder or next to the dictionary.
 
-use super::{base_name, resource_key, zip::Zip, Article, Dictionary, Meta, Sink};
+use super::{base_name, resource_key, zip::Zip, Abbreviations, Article, Dictionary, Meta, Sink};
 use crate::{bad, engine::Vfs, fold::fold, io, Result, Source};
 use encoding_rs::{Encoding, UTF_16BE, UTF_16LE, UTF_8, WINDOWS_1250, WINDOWS_1251, WINDOWS_1252};
 
@@ -12,10 +12,41 @@ pub struct Dsl {
     body: u64,
     meta: Meta,
     zip: Option<Zip>,
+    abbr: Abbreviations,
 }
 
 impl Dsl {
     pub fn open(vfs: &dyn Vfs, path: &str) -> Result<Self> {
+        let mut dsl = Self::open_file(vfs, path)?;
+        let stem = path.to_lowercase().find(".dsl").map_or(path, |n| path.get(..n).unwrap_or(path));
+        for ext in [".dsl", ".dsl.dz"] {
+            if let Ok(a) = Self::open_file(vfs, &format!("{stem}_abrv{ext}")) {
+                dsl.abbr = a.as_abbreviations().unwrap_or_default();
+                break;
+            }
+        }
+        Ok(dsl)
+    }
+
+    fn as_abbreviations(&self) -> Result<Abbreviations> {
+        struct Cards(Vec<(String, (u64, u64))>);
+        impl Sink for Cards {
+            fn word(&mut self, word: &str, loc: (u64, u64)) {
+                self.0.push((word.into(), loc))
+            }
+            fn resource(&mut self, _: &str, _: (u64, u64)) {}
+        }
+        let mut cards = Cards(vec![]);
+        self.scan(&mut cards)?;
+        let mut out = Abbreviations::new();
+        for (word, (at, len)) in cards.0 {
+            let text = self.decode(&io::read_vec(&*self.src, at, len)?);
+            out.insert(word, plain(&text));
+        }
+        Ok(out)
+    }
+
+    fn open_file(vfs: &dyn Vfs, path: &str) -> Result<Self> {
         let mut src = vfs.open(path)?;
         if path.to_lowercase().ends_with(".dz") {
             src = io::open_gz(src)?;
@@ -48,7 +79,7 @@ impl Dsl {
             Ok(z) => Some(Zip::open(z)?),
             Err(_) => None,
         };
-        Ok(Dsl { src, enc, body, meta, zip })
+        Ok(Dsl { src, enc, body, meta, zip, abbr: Abbreviations::new() })
     }
 
     fn decode(&self, raw: &[u8]) -> String {
@@ -183,7 +214,7 @@ impl Dictionary for Dsl {
             rest = rest.split_once('\n').map_or("", |r| r.1);
         }
         let main = heads.first().map_or(word, String::as_str);
-        Ok(Article::Html(heads_html(&heads) + &to_html(rest, main)))
+        Ok(Article::Html(heads_html(&heads) + &to_html(rest, main, &self.abbr)))
     }
 
     fn resource(&self, name: &str) -> Result<Option<Vec<u8>>> {
@@ -317,7 +348,7 @@ fn is_sound(name: &str) -> bool {
 
 /// Converts the body of a card. Tags may cross line ends in DSL; in the output
 /// every line is a block, and open tags are closed and opened again around it.
-pub fn to_html(body: &str, word: &str) -> String {
+pub fn to_html(body: &str, word: &str, abbr: &Abbreviations) -> String {
     let mut out = String::with_capacity(body.len() * 2);
     let mut open: Vec<(String, String)> = Vec::new();
     let mut margin = 0u32;
@@ -378,7 +409,7 @@ pub fn to_html(body: &str, word: &str) -> String {
                 }
                 '[' => match rest.split_once(']') {
                     Some((tag, tail)) => {
-                        s = tag_html(&mut html, tag, tail, word, &mut open, &mut margin, &mut line_margin);
+                        s = tag_html(&mut html, tag, tail, (word, abbr), &mut open, &mut margin, &mut line_margin);
                     }
                     None => {
                         html.push('[');
@@ -413,7 +444,7 @@ fn tag_html<'a>(
     html: &mut String,
     tag: &str,
     tail: &'a str,
-    word: &str,
+    (word, abbr): (&str, &Abbreviations),
     open: &mut Vec<(String, String)>,
     margin: &mut u32,
     line_margin: &mut Option<u32>,
@@ -488,6 +519,15 @@ fn tag_html<'a>(
         }
     };
     if !closing {
+        let mut start = start;
+        if name == "p" && !abbr.is_empty() {
+            let text = strip_tags(tail.split("[/p").next().unwrap_or(""));
+            if let Some(full) = abbr.get(text.trim()) {
+                start = String::from("<span class=\"p\" title=\"");
+                escape(&mut start, full);
+                start.push_str("\">");
+            }
+        }
         html.push_str(&start);
         open.push((el.to_string(), start));
         return tail;
@@ -496,7 +536,7 @@ fn tag_html<'a>(
     // reopen what was above it.
     let class = start.split_whitespace().next().unwrap_or(&start).trim_end_matches('>').to_string();
     let is_match = |t: &(String, String)| {
-        if el == "span" { t.1 == start } else { t.1.starts_with(&class) && t.0 == el }
+        if el == "span" { t.1.starts_with(start.trim_end_matches('>')) } else { t.1.starts_with(&class) && t.0 == el }
     };
     if let Some(i) = open.iter().rposition(is_match) {
         if name == "'" && html.ends_with(char::is_alphabetic) {
@@ -512,6 +552,12 @@ fn tag_html<'a>(
         }
     }
     tail
+}
+
+/// The text of an article without any markup, in one line.
+pub(crate) fn plain(body: &str) -> String {
+    let lines = body.lines().filter(|l| l.starts_with([' ', '\t'])).map(strip_tags);
+    lines.collect::<Vec<_>>().join(" ").split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn strip_tags(s: &str) -> String {
@@ -531,6 +577,22 @@ fn strip_tags(s: &str) -> String {
 mod tests {
     use super::*;
     use crate::engine::testing::{DirVfs, Words};
+
+    fn to_html(body: &str, word: &str) -> String {
+        super::to_html(body, word, &Abbreviations::new())
+    }
+
+    #[test]
+    fn abbreviations() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("a.dsl"), "#NAME \"a\"\n\ncat\n\t[p][i]n[/i][/p] [p]x[/p]\n").unwrap();
+        std::fs::write(dir.path().join("a_abrv.dsl"), "#NAME \"b\"\n\nn\nn.\n\t[m1]noun, [i]\"x\"[/i][/m]\n").unwrap();
+        let d = Dsl::open(&DirVfs(dir.path().into()), "a.dsl").unwrap();
+        let mut w = Words::default();
+        d.scan(&mut w).unwrap();
+        let Article::Html(h) = d.article("cat", w.0[0].1).unwrap() else { panic!() };
+        assert!(h.ends_with("<span class=\"p\" title=\"noun, &quot;x&quot;\"><i>n</i></span> <span class=\"p\">x</span></div>"), "{h}");
+    }
 
     fn forms(s: &str) -> Vec<String> {
         Heading::parse(s, None).forms

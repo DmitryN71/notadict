@@ -25,6 +25,8 @@ import app.tauri.plugin.Plugin
 import java.util.Locale
 import kotlin.concurrent.thread
 
+private const val BOTH = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+
 @InvokeArg
 class UriArgs { lateinit var uri: String }
 
@@ -112,15 +114,58 @@ class HostPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun pickFolder(invoke: Invoke) {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            .addFlags(
+                // Writing is only for deleting dictionaries on request.
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            )
         startActivityForResult(invoke, intent, "folderPicked")
     }
 
     @ActivityCallback
     fun folderPicked(invoke: Invoke, result: ActivityResult) {
         val uri = result.data?.data
-        if (uri != null) resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (uri != null) try {
+            resolver.takePersistableUriPermission(uri, BOTH)
+        } catch (e: SecurityException) {
+            resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
         invoke.resolve(JSObject().put("picked", uri != null))
+    }
+
+    @Command
+    fun folders(invoke: Invoke) {
+        val list = JSArray()
+        for (p in resolver.persistedUriPermissions.filter { it.isReadPermission }.sortedBy { it.persistedTime }) {
+            list.put(JSObject().apply {
+                put("id", p.uri.toString())
+                put("name", DocumentsContract.getTreeDocumentId(p.uri).substringAfter(':').ifEmpty { "/" })
+            })
+        }
+        invoke.resolve(JSObject().put("folders", list))
+    }
+
+    @Command
+    fun forgetFolder(invoke: Invoke) {
+        val uri = Uri.parse(invoke.parseArgs(UriArgs::class.java).uri)
+        resolver.persistedUriPermissions.find { it.uri == uri }?.let {
+            resolver.releasePersistableUriPermission(uri, if (it.isWritePermission) BOTH else Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        invoke.resolve()
+    }
+
+    @Command
+    fun delete(invoke: Invoke) {
+        val uri = Uri.parse(invoke.parseArgs(UriArgs::class.java).uri)
+        thread {
+            try {
+                if (DocumentsContract.deleteDocument(resolver, uri)) invoke.resolve() else invoke.reject("the file was not deleted")
+            } catch (e: SecurityException) {
+                invoke.reject("readonly")
+            } catch (e: Exception) {
+                invoke.reject(e.message ?: e.toString())
+            }
+        }
     }
 
     /** All files in all folders the user gave access to. */

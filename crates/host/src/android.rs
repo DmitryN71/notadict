@@ -69,6 +69,20 @@ impl<R: Runtime> Host<R> {
         Ok(self.run::<Picked>("pickFolder", json!({}))?.picked)
     }
 
+    /// `[{ id, name }]`
+    pub fn folders(&self) -> Result<serde_json::Value, String> {
+        self.run::<serde_json::Value>("folders", json!({})).map(|mut v| v["folders"].take())
+    }
+
+    pub fn forget_folder(&self, id: &str) -> Result<(), String> {
+        self.run::<serde_json::Value>("forgetFolder", json!({ "uri": id })).map(drop)
+    }
+
+    pub fn delete(&self, path: &str) -> Result<(), String> {
+        let uri = self.uris.read().unwrap().get(path).cloned().ok_or("the file is gone")?;
+        self.run::<serde_json::Value>("delete", json!({ "uri": uri })).map(drop)
+    }
+
     pub fn speak(&self, text: &str, lang: &str) -> Result<(), String> {
         self.run::<serde_json::Value>("speak", json!({ "text": text, "lang": lang })).map(drop)
     }

@@ -33,6 +33,9 @@ impl Store for Dir {
     fn put(&self, name: &str, data: &[u8]) -> Result<()> {
         Ok(std::fs::write(self.0.join(name), data)?)
     }
+    fn remove(&self, name: &str) {
+        let _ = std::fs::remove_file(self.0.join(name));
+    }
 }
 
 fn main() {

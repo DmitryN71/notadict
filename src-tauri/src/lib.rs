@@ -25,6 +25,9 @@ impl Store for Cache {
         std::fs::write(&tmp, data)?;
         Ok(std::fs::rename(tmp, self.0.join(name))?)
     }
+    fn remove(&self, name: &str) {
+        let _ = std::fs::remove_file(self.0.join(name));
+    }
 }
 
 type Answer<T> = std::result::Result<T, String>;
@@ -38,6 +41,22 @@ async fn call(engine: State<'_, Arc<Engine>>, method: String, args: Value) -> An
 #[tauri::command]
 async fn add_folder(app: AppHandle) -> Answer<bool> {
     spawn_blocking(move || app.host().add_folder()).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn folders(app: AppHandle) -> Answer<Value> {
+    spawn_blocking(move || app.host().folders()).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn forget_folder(app: AppHandle, id: String) -> Answer<()> {
+    spawn_blocking(move || app.host().forget_folder(&id)).await.map_err(|e| e.to_string())?
+}
+
+/// Deletes dictionaries from the user's folder for good. The interface asks first.
+#[tauri::command]
+async fn delete_files(app: AppHandle, paths: Vec<String>) -> Answer<()> {
+    spawn_blocking(move || paths.iter().try_for_each(|p| app.host().delete(p))).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -84,7 +103,7 @@ pub fn run() {
             app.manage(Arc::new(Engine::new(Arc::new(files), Arc::new(Cache(dir)))));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![call, add_folder, speak, open_url, paste, save, take_query, theme])
+        .invoke_handler(tauri::generate_handler![call, add_folder, folders, forget_folder, delete_files, speak, open_url, paste, save, take_query, theme])
         .run(tauri::generate_context!())
         .expect("the app could not start");
 }

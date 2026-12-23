@@ -50,9 +50,29 @@ impl<R: Runtime> Host<R> {
         if !folders.contains(&dir) {
             folders.push(dir);
         }
-        let text: Vec<_> = folders.iter().map(|f| f.to_string_lossy()).collect();
-        std::fs::write(&self.config, text.join("\n")).map_err(|e| e.to_string())?;
+        self.keep(&folders)?;
         Ok(true)
+    }
+
+    fn keep(&self, folders: &[PathBuf]) -> Result<(), String> {
+        let text: Vec<_> = folders.iter().map(|f| f.to_string_lossy()).collect();
+        std::fs::write(&self.config, text.join("\n")).map_err(|e| e.to_string())
+    }
+
+    /// `[{ id, name }]`
+    pub fn folders(&self) -> Result<serde_json::Value, String> {
+        let folders = self.folders.read().unwrap();
+        Ok(folders.iter().map(|f| serde_json::json!({ "id": f, "name": f })).collect())
+    }
+
+    pub fn forget_folder(&self, id: &str) -> Result<(), String> {
+        let mut folders = self.folders.write().unwrap();
+        folders.retain(|f| f != Path::new(id));
+        self.keep(&folders)
+    }
+
+    pub fn delete(&self, path: &str) -> Result<(), String> {
+        std::fs::remove_file(path).map_err(|e| e.to_string())
     }
 
     pub fn speak(&self, _text: &str, _lang: &str) -> Result<(), String> {

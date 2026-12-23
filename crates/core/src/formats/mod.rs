@@ -46,6 +46,9 @@ pub trait Dictionary: Send + Sync {
     }
 }
 
+/// Meanings of the abbreviations a dictionary uses, from its `_abrv` file.
+pub type Abbreviations = std::collections::HashMap<String, String>;
+
 /// How resource paths are compared.
 pub fn resource_key(path: &str) -> String {
     path.replace('\\', "/").trim_start_matches(['.', '/']).to_lowercase()
@@ -58,7 +61,34 @@ pub fn is_main_file(path: &str) -> bool {
     let name = p.rsplit('/').next().unwrap_or(p);
     !name.starts_with('.')
         && [".dsl", ".lsd", ".mdx", ".ifo"].iter().any(|e| p.ends_with(e))
-        && !p.ends_with("_abrv.dsl")
+        && !["_abrv.dsl", "_abrv.lsd", "_abrv.ifo"].iter().any(|e| p.ends_with(e))
+}
+
+/// The path without the extensions of the format.
+pub fn stem(path: &str) -> &str {
+    let p = path.strip_suffix(".dz").or(path.strip_suffix(".DZ")).unwrap_or(path);
+    let name = p.rfind('/').map_or(0, |n| n + 1);
+    p[name..].rfind('.').map_or(p, |n| &p[..name + n])
+}
+
+/// Whether a file belongs to a dictionary; `tail` is what follows their common
+/// stem, in lower case.
+pub fn is_companion(main: &str, tail: &str) -> bool {
+    let main = main.to_lowercase();
+    let tail = tail.strip_prefix("_abrv").unwrap_or(tail);
+    let plain = tail.strip_suffix(".dz").or(tail.strip_suffix(".gz")).unwrap_or(tail);
+    let picture = [".bmp", ".png", ".ico", ".jpg", ".ann"].contains(&plain);
+    let own: &[&str] = if main.ends_with(".mdx") {
+        // Big ones come in parts: name.mdd, name.1.mdd...
+        return picture || plain.strip_suffix(".mdd").is_some_and(|n| n.trim_start_matches('.').bytes().all(|b| b.is_ascii_digit()));
+    } else if main.ends_with(".ifo") {
+        &[".idx", ".dict", ".syn", ".ifo"]
+    } else if main.ends_with(".lsd") {
+        &[".lsd"]
+    } else {
+        &[".dsl", ".dsl.files.zip", ".dsl.dz.files.zip"]
+    };
+    picture || own.contains(&plain) || tail.starts_with(".dsl.files/") || tail.starts_with(".dsl.dz.files/")
 }
 
 pub fn open(vfs: &dyn Vfs, path: &str) -> Result<Box<dyn Dictionary>> {

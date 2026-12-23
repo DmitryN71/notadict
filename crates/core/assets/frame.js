@@ -100,14 +100,35 @@
     }
     return word.replace(/\u0301/g, '').replace(/^[-'’]+|[-'’]+$/g, '');
   }
+  // What an abbreviation means. There is no mouse to hover with on a phone.
+  function tip(el) {
+    const b = document.createElement('div');
+    b.className = 'tip';
+    b.textContent = el.title;
+    document.body.append(b);
+    // Positions inside a zoomed body are in its own units.
+    const k = (parseFloat(document.body.style.zoom) || 100) / 100;
+    const r = el.getBoundingClientRect();
+    const real = document.body.getBoundingClientRect().width / (document.body.offsetWidth || 1);
+    const scale = Math.abs(real - k) < 0.02 ? k : 1;
+    const left = Math.max(8, Math.min(r.left / scale, root.clientWidth / k - b.offsetWidth - 8));
+    b.style.left = `${left}px`;
+    const below = r.bottom / scale + 6;
+    const fits = below + b.offsetHeight < root.getBoundingClientRect().height / scale;
+    b.style.top = `${fits ? below : r.top / scale - b.offsetHeight - 6}px`;
+  }
   let selecting = false;
   addEventListener('pointerdown', () => (selecting = !getSelection().isCollapsed), true);
   addEventListener('click', (e) => {
     const el = e.target;
     if (el.tagName === 'IMG' && !el.closest('a')) return el.classList.toggle('full-size');
-    if (!('tap' in root.dataset) || e.defaultPrevented || selecting || !getSelection().isCollapsed) return;
+    document.querySelector('.tip')?.remove();
+    if (e.defaultPrevented || selecting || !getSelection().isCollapsed) return;
     // Buttons and folding sections of the dictionary keep their own meaning.
     if (el.closest('a,button,input,select,textarea,label,summary,svg,audio,video,[onclick]') || getComputedStyle(el).cursor === 'pointer') return;
+    const hint = el.closest('.p[title],abbr[title],span[title],i[title]');
+    if (hint?.title) return tip(hint);
+    if (!('tap' in root.dataset)) return;
     const word = wordAt(e.clientX, e.clientY);
     if (word) post({ type: 'lookup', word });
   });

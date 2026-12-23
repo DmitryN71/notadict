@@ -1,10 +1,13 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { backend, native, type Dict, type Found, type Suggestions } from './lib/backend';
+  import { backend, native, type Dict, type Found, type Pair, type Suggestions } from './lib/backend';
   import Card, { type FrameMessage } from './lib/Card.svelte';
+  import DictInfo from './lib/DictInfo.svelte';
   import Dicts from './lib/Dicts.svelte';
   import { t } from './lib/i18n';
   import Icon from './lib/Icon.svelte';
+  import { pairName } from './lib/lang';
+  import Languages from './lib/Languages.svelte';
   import Settings from './lib/Settings.svelte';
   import Sheet from './lib/Sheet.svelte';
   import { load, look, paint, prefs, store } from './lib/settings.svelte';
@@ -12,14 +15,14 @@
 
   // Every screen is a history entry, so the system back button just works.
   type Screen = { at: 'home' } | { at: 'search' } | { at: 'dicts' } | { at: 'settings' } | { at: 'word'; word: string };
-  type Overlay = '' | 'menu' | 'toc' | 'find';
+  type Overlay = '' | 'menu' | 'toc' | 'find' | 'pair' | 'dict';
   type Entry = { screen: Screen; index: number; scroll: number; overlay?: Overlay };
 
   let screen = $state<Screen>({ at: 'home' });
   let index = $state(0);
   let newest = $state(0);
   let query = $state('');
-  let suggestions = $state<Suggestions>({ words: [], similar: false });
+  let suggestions = $state<Suggestions>({ words: [], similar: false, from: '', to: '' });
   let found = $state<Found>();
   let asked = $state('');
   let dicts = $state<Dict[]>([]);
@@ -100,10 +103,20 @@
 
   // ---- search
 
+  const pair = (): Pair => ({ from: prefs.from, to: prefs.to, swap: prefs.swap });
+  function repair(close: boolean) {
+    if (prefs.from || prefs.to) {
+      const now: [string, string] = [prefs.from, prefs.to];
+      if (close || (prefs.from && prefs.to)) prefs.pairs = [now, ...prefs.pairs.filter((p) => p.join() !== now.join())].slice(0, 6);
+    }
+    if (close) lower();
+    if (screen.at === 'word') void lookup(screen.word);
+    if (query) void suggest();
+  }
   let asking = 0;
   async function suggest() {
     const mine = ++asking;
-    const r = await backend.call('suggest', { query, limit: prefs.matches }).catch(fail);
+    const r = await backend.call('suggest', { query, limit: prefs.matches, deep: prefs.deep, ...pair() }).catch(fail);
     if (r && mine === asking) suggestions = r;
   }
   function oninput() {
@@ -123,21 +136,16 @@
     if (screen.at === 'word' && screen.word === word) return;
     go({ at: 'word', word }, screen.at === 'search');
   }
-  async function onsubmit(e: Event) {
+  function onsubmit(e: Event) {
     e.preventDefault();
-    const typed = query.trim();
-    if (!typed) return;
-    // Ask again: the list on screen may still belong to the previous letters.
-    const r = await backend.call('suggest', { query: typed, limit: 20 }).catch(fail);
-    if (query.trim() !== typed) return;
-    // Enter opens what was typed, or the best guess when there is no such word.
-    open((r?.similar && r.words[0]?.word) || typed);
+    // Exactly what was typed. When there is no such word, its page offers similar ones.
+    open(query);
   }
 
   async function lookup(word: string) {
     asked = word;
     query = word;
-    const r = await backend.call('lookup', { word }).catch(fail);
+    const r = await backend.call('lookup', { word, ...pair() }).catch(fail);
     if (!r || asked !== word) return;
     found = r;
     voices = {};
@@ -325,6 +333,7 @@
     dicts = list;
     // One by one, so that finished dictionaries can be used right away.
     for (const d of list.filter((d) => d.state === 'new')) {
+      if (!dicts.find((x) => x.id === d.id)?.enabled) continue;
       working = d.id;
       const done = await backend.call('index', { id: d.id }).catch(fail);
       const i = dicts.findIndex((x) => x.id === d.id);
@@ -332,6 +341,7 @@
     }
     working = '';
     if (screen.at === 'word') void lookup(screen.word);
+    void backend.call('warm', {}).catch(fail);
   }
   async function add(files?: File[]) {
     busy = files ? t('copying', '') : '';
@@ -342,9 +352,21 @@
     await refresh();
     if (!dicts.length) say(t('empty'));
   }
+  let about = $state('');
+  let chosen = $derived(dicts.find((d) => d.id === about));
+  async function reindex(d: Dict) {
+    lower();
+    working = d.id;
+    const done = await backend.call('index', { id: d.id }).catch(fail);
+    working = '';
+    if (done) dicts[dicts.findIndex((x) => x.id === d.id)] = done;
+  }
   async function remove(d: Dict) {
-    if (!confirm(t('removeAsk', d.name))) return;
-    await backend.remove(d.path).catch(fail);
+    const paths = await backend.call('files', { id: d.id }).catch(fail);
+    if (!paths || !confirm(t(backend.copies ? 'removeAsk' : 'deleteAsk', d.name) + '\n\n' + paths.join('\n'))) return;
+    lower();
+    const gone = await backend.remove(paths).then(() => true, (e) => say(String(e).includes('readonly') ? t('readonly') : t('error', String(e))));
+    if (gone) await backend.call('forget', { id: d.id }).catch(fail);
     await refresh();
   }
   function ondrop(e: DragEvent) {
@@ -358,6 +380,9 @@
   void refresh().then(() => backend.onQuery(open));
 
   let wide = $state(innerWidth >= 900);
+  let multilingual = $derived(dicts.some((d) => d.from || d.to));
+  /** The pair in use: it may have been turned around for this word. */
+  let used = $derived((prefs.from || prefs.to) && query ? (screen.at === 'word' ? found : suggestions) ?? prefs : prefs);
   let reading = $derived(screen.at === 'word' && !!found?.dicts.length);
   let full = $derived(screen.at === 'dicts' || screen.at === 'settings');
   let showList = $derived(screen.at === 'search' || (wide && !full));
@@ -375,7 +400,8 @@
   {#if query.trim()}
     {#if suggestions.similar && suggestions.words.length}<p class="hint">{t('similar')}</p>{/if}
     {#if !suggestions.words.length}<p class="hint">{t('nothing')}</p>{/if}
-    {#each suggestions.words as s (s.word)}
+    {#each suggestions.words as s, i (s.word)}
+      {#if s.inner && !suggestions.words[i - 1]?.inner}<p class="hint">{t('inPhrases')}</p>{/if}
       <button class={['word', { active: screen.at === 'word' && screen.word === s.word }]} onclick={() => open(s.word)}>
         <span>{s.word}</span>{#if s.dicts > 1}<small>{s.dicts}</small>{/if}
       </button>
@@ -406,6 +432,9 @@
         {:else}<i class="lens"><Icon name="search" /></i>{/if}
         <input bind:this={input} bind:value={query} {oninput} {onfocus} type="text" inputmode="search" enterkeyhint="search"
           placeholder={t('search')} aria-label={t('search')} autocomplete="off" autocapitalize="off" spellcheck="false" />
+        {#if multilingual}
+          <button type="button" class={['pair', { on: prefs.from || prefs.to }]} aria-label={t('languages')} onclick={() => raise('pair')}>{pairName(used.from, used.to)}</button>
+        {/if}
         {#if query}
           <button type="button" class="icon" aria-label={t('clear')} onclick={() => { query = ''; input.focus(); void suggest(); }}><Icon name="close" /></button>
         {:else}
@@ -423,7 +452,7 @@
           <Settings history={recent.length} onsave={saveHistory} onclear={clearHistory} />
         {:else if screen.at === 'dicts' || (loaded && !dicts.length)}
           {#if dicts.length}<h1>{t('dicts')}</h1>{/if}
-          <Dicts bind:dicts {working} {busy} onadd={add} onremove={remove} />
+          <Dicts bind:dicts {working} {busy} onadd={add} onfolders={refresh} oninfo={(d) => { about = d.id; raise('dict'); }} />
         {:else if screen.at === 'word' && found}
           {#if found.dicts.length}
             {#if shown.length > 1}
@@ -436,7 +465,7 @@
             {#if found.word !== asked}<p class="hint form">{t('baseForm', asked)}</p>{/if}
             {#key found}
               {#each shown as d, i (d.id)}
-                <Card id={d.id} name={d.name} word={found.word} look={looks} scale={prefs.scale} colored={prefs.colored} {dark}
+                <Card id={d.id} name={d.name} word={d.word} look={looks} scale={prefs.scale} colored={prefs.colored} {dark}
                   eager={i < 3 || !!finding} {finding} mark={mark?.id === d.id ? mark.index : -1}
                   bind:open={() => isOpen(d.id, i), (v) => toggle(d.id, i, v)} {onmessage} {onsize} />
               {/each}
@@ -445,7 +474,9 @@
               <button class="plain rest" onclick={() => (everything = true)}>{t('showMore', String(found.dicts.length - shown.length))}</button>
             {/if}
           {:else}
-            <div class="none"><h2>{asked}</h2><p>{t('notIn')}</p></div>
+            <div class="none"><h2>{asked}</h2><p>{t('notIn')}</p>
+              {#if prefs.from || prefs.to}<button class="plain" onclick={() => { prefs.from = prefs.to = ''; repair(false); }}>{t('searchAll')}</button>{/if}
+            </div>
             {#if !wide}{@render words()}{/if}
           {/if}
         {:else if screen.at === 'home' && !wide}
@@ -502,6 +533,12 @@
       <button class="item" onclick={() => { query = ''; go({ at: 'home' }); }}><Icon name="clock" />{t('history')}</button>
       <button class="item" onclick={() => go({ at: 'dicts' })}><Icon name="books" />{t('dicts')}</button>
       <button class="item" onclick={() => go({ at: 'settings' })}><Icon name="gear" />{t('settings')}</button>
+    </Sheet>
+  {:else if overlay === 'pair'}
+    <Sheet title={t('languages')} onclose={lower}><Languages {dicts} onchange={repair} /></Sheet>
+  {:else if overlay === 'dict' && chosen}
+    <Sheet title={chosen.name} onclose={lower}>
+      <DictInfo dict={chosen} onchange={(all) => (dicts = all)} onreindex={() => reindex(chosen!)} onremove={() => remove(chosen!)} />
     </Sheet>
   {:else if overlay === 'toc'}
     <Sheet title={t('jumpTo')} onclose={lower}>
@@ -561,6 +598,19 @@
   }
   input::placeholder {
     color: var(--dim);
+  }
+  .pair {
+    flex: none;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 17px;
+    background: var(--soft);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .pair.on {
+    color: var(--accent);
   }
   .panes {
     flex: 1;
@@ -667,7 +717,7 @@
     overflow-wrap: anywhere;
   }
   .none p {
-    margin: 0;
+    margin: 0 0 14px;
     color: var(--dim);
   }
   footer {
