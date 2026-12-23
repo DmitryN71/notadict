@@ -16,6 +16,10 @@ export interface Group {
   /** Where new favourites go while the group is in use. */
   folder?: string;
 }
+export interface Site {
+  name: string;
+  url: string;
+}
 export interface Palette {
   bg?: string;
   card?: string;
@@ -55,6 +59,8 @@ const defaults = {
   holdTab: true,
   /** New tabs wait until they are chosen. */
   tabsBehind: true,
+  /** Web pages about a word; its place in the address is %GDWORD%, as in GoldenDict. */
+  sites: [] as Site[],
   cssLight: '',
   cssDark: '',
   light: {} as Palette,

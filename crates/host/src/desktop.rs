@@ -98,6 +98,10 @@ impl<R: Runtime> Host<R> {
         arboard::Clipboard::new().and_then(|mut c| c.set_text(text)).map_err(|e| e.to_string())
     }
 
+    pub fn share(&self, _: &WebviewWindow<R>, _title: &str, _text: &str) -> Result<bool, String> {
+        Ok(false)
+    }
+
     /// The browser engines of desktops know the names themselves.
     pub fn language_names(&self, _codes: &[String], _lang: &str) -> Result<serde_json::Value, String> {
         Ok(serde_json::json!({}))

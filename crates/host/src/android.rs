@@ -100,6 +100,11 @@ impl<R: Runtime> Host<R> {
         self.run_in::<Value>(w, "copy", json!({ "word": text })).map(drop)
     }
 
+    /// Hands a text to another app. False when the system has no way to do that.
+    pub fn share(&self, w: &WebviewWindow<R>, title: &str, text: &str) -> Result<bool, String> {
+        Ok(self.run_in::<Picked>(w, "share", json!({ "name": title, "text": text }))?.picked)
+    }
+
     /// `{ code: name }` in the language `lang`.
     pub fn language_names(&self, codes: &[String], lang: &str) -> Result<Value, String> {
         self.run("languageNames", json!({ "codes": codes, "lang": lang }))

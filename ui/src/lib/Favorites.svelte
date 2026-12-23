@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { backend } from './backend';
+  import { backend, type Dict } from './backend';
   import { addFolder, drop, favorites, take, toXml, type Folder } from './favorites.svelte';
   import { count, t } from './i18n';
   import Icon from './Icon.svelte';
+  import { within } from './groups.svelte';
   import { prefs } from './settings.svelte';
 
-  let { onopen, onsay }: { onopen: (word: string, e?: Event) => void; onsay: (text: string, action?: { label: string; run: () => void }) => void } = $props();
+  let { dicts, onopen, onsay }: { dicts: Dict[]; onopen: (word: string, e?: Event) => void; onsay: (text: string, action?: { label: string; run: () => void }) => void } = $props();
 
   let folder = $derived(favorites.folders.find((f) => f.id === favorites.active) ?? favorites.folders[0]);
   let picker: HTMLInputElement;
@@ -35,6 +36,24 @@
     favorites.folders.find((f) => f.id === to)?.words.unshift(word);
   }
   const save = (name: string, text: string) => backend.save(name, text).then((ok) => ok && onsay(t('saved')), (e) => onsay(t('error', String(e))));
+  let busy = $state(false);
+  /** A file that Anki imports: words and their first articles. */
+  async function anki() {
+    busy = true;
+    const rows = ['#separator:tab', '#html:true'];
+    const safe = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\t/g, ' ').replace(/\n/g, '<br>');
+    for (const word of folder.words) {
+      try {
+        const d = (await backend.call('lookup', { word, ...within(dicts) })).dicts[0];
+        rows.push(`${safe(word)}\t${d ? safe(await backend.call('text', { id: d.id, word: d.word })) : ''}`);
+      } catch (e) {
+        busy = false;
+        return onsay(t('error', String(e)));
+      }
+    }
+    busy = false;
+    save(`${folder.name} (Anki).txt`, rows.join('\n') + '\n');
+  }
   async function load(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
     const text = await input.files?.[0]?.text();
@@ -78,6 +97,7 @@
   {/if}
   <button onclick={() => picker.click()}>{t('take')}</button>
   <button disabled={!folder.words.length} onclick={() => save(`${folder.name}.txt`, folder.words.join('\n') + '\n')}>{t('saveList')}</button>
+  <button disabled={!folder.words.length || busy} onclick={anki}>{t('saveAnki')}</button>
   <button disabled={!favorites.folders.some((f) => f.words.length)} onclick={() => save('favorites.xml', toXml())}>{t('saveAll')}</button>
   <input bind:this={picker} type="file" accept=".txt,.xml,text/plain,text/xml,application/xml" hidden onchange={load} />
 </div>

@@ -198,6 +198,7 @@ impl Engine {
             "texts" => self.texts(s("query"), &self.chosen(args), &args["from"], args["limit"].as_u64().unwrap_or(40) as usize),
             "index_text" => self.index_text(s("id"), args["again"].as_bool().unwrap_or(false)),
             "forget_text" => self.forget_text(s("id")),
+            "text" => self.text(s("id"), s("word")),
             "gist" => self.gist(s("word"), &self.chosen(args)),
             "headwords" => self.headwords(s("id"), s("filter"), args["from"].as_u64().unwrap_or(0) as u32, args["limit"].as_u64().unwrap_or(200) as usize),
             "article" => self.article(s("id"), s("word"), serde_json::from_value(args["look"].clone()).unwrap_or_default()),
@@ -570,6 +571,13 @@ impl Engine {
         Ok(out)
     }
 
+    /// Articles of one dictionary without their markup.
+    fn text(&self, id: &str, word: &str) -> Result<Value> {
+        let mut articles = Vec::new();
+        self.live(id)?.1.collect(word, false, &mut HashSet::new(), &mut articles, 0)?;
+        Ok(json!(text::plain(&articles.join("<br>"))))
+    }
+
     /// How the first article for a word begins.
     fn gist(&self, word: &str, dicts: &Dicts) -> Result<Value> {
         let found = self.lookup(word, dicts)?;
@@ -577,9 +585,8 @@ impl Engine {
         let (Some(id), Some(form)) = (first["id"].as_str(), first["word"].as_str()) else {
             return Ok(json!({ "text": "", "name": "" }));
         };
-        let mut articles = Vec::new();
-        self.live(id)?.1.collect(form, false, &mut HashSet::new(), &mut articles, 0)?;
-        let all = text::plain(&articles.join("<br>"));
+        let all = self.text(id, form)?;
+        let all = all.as_str().unwrap_or("");
         // The word itself is known already.
         let rest = all.split('\n').skip_while(|l| fold(l) == fold(form)).collect::<Vec<_>>().join(" ");
         Ok(json!({ "text": rest.chars().take(200).collect::<String>(), "name": first["name"] }))

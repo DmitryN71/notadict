@@ -67,6 +67,8 @@ interface Methods {
   /** Does a part of the work and tells how much is done, 1 when all. */
   index_text: [{ id: string; again?: boolean }, { done: number }];
   forget_text: [{ id: string }, Dict[]];
+  /** Articles of one dictionary without their markup. */
+  text: [{ id: string; word: string }, string];
   headwords: [{ id: string; filter?: string; from?: number; limit?: number }, { words: string[]; next: number | null }];
   codes: [{}, string[]];
   morphology: [{}, string[]];
@@ -95,6 +97,8 @@ export interface Backend {
   /** Text from the clipboard. */
   paste(): Promise<string>;
   copy(text: string): Promise<void>;
+  /** Hands a text to another app. False when the system has no way to do that. */
+  share(title: string, text: string): Promise<boolean>;
   /** Names for language codes, for browsers that do not know them. */
   languageNames(codes: string[], lang: string): Promise<Record<string, string>>;
   /** Offers to save a text file. False when the user changed their mind. */
@@ -125,6 +129,7 @@ const app: Backend = {
   open: (url) => void invoke('open_url', { url }),
   paste: () => invoke('paste'),
   copy: (text) => invoke('copy', { text }),
+  share: (title, text) => invoke('share', { title, text }),
   languageNames: (codes, lang) => invoke('language_names', { codes, lang }),
   save: (name, text) => invoke('save', { name, text }),
   theme: (dark, color) => void invoke('theme', { dark, color }),

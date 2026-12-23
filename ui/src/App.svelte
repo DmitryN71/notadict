@@ -15,6 +15,7 @@
   import { learnNames } from './lib/lang';
   import Settings from './lib/Settings.svelte';
   import Sheet from './lib/Sheet.svelte';
+  import Sites from './lib/Sites.svelte';
   import { load, look, paint, prefs, store, type Group } from './lib/settings.svelte';
   import { play } from './lib/sound';
   import TabCards from './lib/TabCards.svelte';
@@ -436,6 +437,15 @@
   async function copy() {
     await backend.copy(found?.word ?? query).then(() => say(t('copied')), fail);
   }
+  /** The article being read, to another app or to the clipboard. */
+  async function send(share: boolean) {
+    const d = found?.dicts.find((d) => d.id === current) ?? found?.dicts[0];
+    if (!d) return;
+    const text = await backend.call('text', { id: d.id, word: d.word }).catch(fail);
+    if (text === undefined) return;
+    if (share && (await backend.share(d.word, text).catch(() => false))) return;
+    await backend.copy(text).then(() => say(t('copied')), fail);
+  }
   async function paste() {
     const text = (await backend.paste().catch(() => ''))?.trim().slice(0, 200);
     if (text) open(text);
@@ -707,7 +717,7 @@
         {:else if screen.at === 'tabs'}
           <TabCards {tabs} {tab} onopen={openTab} onclose={closeTab} oncloseall={() => { tabs = []; tab = 0; home(); }} onnew={newTab} />
         {:else if screen.at === 'favorites'}
-          <Favorites onopen={open} onsay={say} />
+          <Favorites {dicts} onopen={open} onsay={say} />
         {:else if screen.at === 'group'}
           {#if edited}<GroupEdit group={edited} {dicts} {dark} onremove={() => removeGroup(edited!)} />{/if}
         {:else if screen.at === 'headwords'}
@@ -734,6 +744,7 @@
             {#if shown.length < found.dicts.length}
               <button class="plain rest" onclick={() => (everything = true)}>{t('showMore', String(found.dicts.length - shown.length))}</button>
             {/if}
+            <Sites word={found.word} />
           {:else}
             <div class="none"><h2>{asked}</h2><p>{t('notIn')}</p>
               {#if prefs.group || muted.ids.length}<button class="plain" onclick={() => { muted.ids = []; choose(''); }}>{t('searchAll')}</button>{/if}
@@ -746,6 +757,7 @@
                 </div>
               {/if}
             </div>
+            <Sites word={asked} />
             {#if !wide}{@render words()}{/if}
           {/if}
         {:else if screen.at === 'home' && !wide}
@@ -803,6 +815,8 @@
       {#if screen.at === 'word' && found?.dicts.length}
         <button class="item" onclick={() => { overlay = 'find'; history.replaceState({ ...history.state, overlay }, ''); }}><Icon name="search" />{t('findOnPage')}</button>
         <button class="item" onclick={() => { void copy(); lower(); }}><Icon name="copy" />{t('copyWord', found.word)}</button>
+        <button class="item" onclick={() => { void send(false); lower(); }}><Icon name="copy" />{t('copyArticle')}</button>
+        <button class="item" onclick={() => { void send(true); lower(); }}><Icon name="share" />{t('shareArticle')}</button>
       {/if}
       {#if !popup}
         <button class="item" onclick={newTab}><Icon name="plus" />{t('tabNew')}</button>

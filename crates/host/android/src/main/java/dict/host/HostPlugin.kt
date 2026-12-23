@@ -99,6 +99,7 @@ class HostPlugin(private val first: Activity) : Plugin(first) {
             Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)
             Intent.ACTION_SEND -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)
             Intent.ACTION_MAIN -> intent.getStringExtra(WORD)
+            Intent.ACTION_VIEW -> Uri.decode(intent.dataString?.substringAfter(':')?.substringBefore('?'))?.trim('/')
             else -> intent.getStringExtra("EXTRA_QUERY")
         }
         return text?.toString()?.trim()?.take(200)?.ifEmpty { null }
@@ -287,6 +288,16 @@ class HostPlugin(private val first: Activity) : Plugin(first) {
         }
     }
 
+    /** The subject becomes the front of a card in AnkiDroid, the text its back. */
+    @Command
+    fun share(invoke: Invoke) {
+        val args = invoke.parseArgs(SaveArgs::class.java)
+        val intent = Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, args.name).putExtra(Intent.EXTRA_TEXT, args.text)
+        window(invoke).startActivity(Intent.createChooser(intent, null))
+        invoke.resolve(JSObject().put("picked", true))
+    }
+
     /** Names of languages: the browser inside older systems knows only codes. */
     @Command
     fun languageNames(invoke: Invoke) {
@@ -300,7 +311,8 @@ class HostPlugin(private val first: Activity) : Plugin(first) {
     fun save(invoke: Invoke) {
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("text/plain")
+            // Otherwise the system adds .txt to the name.
+            .setType(if (invoke.parseArgs(SaveArgs::class.java).name.endsWith(".xml")) "text/xml" else "text/plain")
             .putExtra(Intent.EXTRA_TITLE, invoke.parseArgs(SaveArgs::class.java).name)
         startActivityForResult(invoke, intent, "placeChosen")
     }

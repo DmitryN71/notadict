@@ -38,6 +38,12 @@ export function browser(): Backend {
     open: (url) => void window.open(url, '_blank', 'noopener'),
     paste: () => navigator.clipboard.readText(),
     copy: (text) => navigator.clipboard.writeText(text),
+    share: async (title, text) => {
+      if (!navigator.share) return false;
+      // Closing the list of apps is not a failure.
+      await navigator.share({ title, text }).catch(() => {});
+      return true;
+    },
     languageNames: async () => ({}),
     save: async (name, text) => {
       const a = document.createElement('a');

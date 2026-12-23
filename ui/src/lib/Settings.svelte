@@ -2,6 +2,7 @@
   import { native } from './backend';
   import { t, type Key } from './i18n';
   import { prefs, type Prefs } from './settings.svelte';
+  import SiteList from './SiteList.svelte';
 
   let { history, onsave, onclear }: { history: number; onsave: () => void; onclear: () => void } = $props();
 
@@ -79,6 +80,9 @@
       <button class="reset" disabled={!history} onclick={onclear}>{t('clear')}</button>
     </div>
   </section>
+
+  <h2>{t('sites')}</h2>
+  <section><SiteList /></section>
 
   <h2>{t('setLook')}</h2>
   <section>
