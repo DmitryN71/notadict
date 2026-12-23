@@ -4,10 +4,14 @@ mod bgl;
 mod bits;
 mod dictd;
 pub mod dsl;
+mod gls;
 mod lsa;
 mod lsd;
 mod mdx;
+mod slob;
+pub mod sounds;
 mod stardict;
+mod xdxf;
 mod zip;
 
 use crate::{engine::Vfs, Error, Result};
@@ -47,6 +51,10 @@ pub trait Dictionary: Send + Sync {
     fn resource_at(&self, _loc: (u64, u64)) -> Result<Vec<u8>> {
         Err(Error::Bad("no such resource".into()))
     }
+    /// Where a resource lies, for a dictionary that is a folder.
+    fn path_of(&self, _loc: (u64, u64)) -> Option<&str> {
+        None
+    }
     /// A picture of the dictionary that is kept inside it.
     fn icon(&self) -> Option<Vec<u8>> {
         None
@@ -68,7 +76,9 @@ pub fn is_main_file(path: &str) -> bool {
     let p = p.strip_suffix(".dz").unwrap_or(&p);
     let name = p.rsplit('/').next().unwrap_or(p);
     !name.starts_with('.')
-        && [".dsl", ".lsd", ".mdx", ".ifo", ".bgl", ".index", ".lsa"].iter().any(|e| p.ends_with(e))
+        && [".dsl", ".lsd", ".mdx", ".ifo", ".bgl", ".index", ".lsa", ".xdxf", ".gls", ".slob", ".zip", ".zips"].iter().any(|e| p.ends_with(e))
+        // Files of dictionaries, not archives of their own.
+        && !p.ends_with(".files.zip") && name != "res.zip"
         && !["_abrv.dsl", "_abrv.lsd", "_abrv.ifo"].iter().any(|e| p.ends_with(e))
 }
 
@@ -96,19 +106,33 @@ pub fn is_companion(main: &str, tail: &str) -> bool {
         &[".idx", ".dict", ".syn", ".ifo"]
     } else if main.ends_with(".index") {
         &[".dict"]
-    } else if main.ends_with(".bgl") || main.ends_with(".lsa") {
+    } else if [".bgl", ".lsa", ".slob", ".zip", ".zips"].iter().any(|e| main.ends_with(e)) {
         &[]
+    } else if main.ends_with(".gls") || main.ends_with(".gls.dz") {
+        &[".gls", ".gls.files.zip"]
+    } else if main.ends_with(".xdxf") || main.ends_with(".xdxf.dz") {
+        &[".xdxf", ".xdxf.files.zip"]
     } else if main.ends_with(".lsd") {
         &[".lsd"]
     } else {
         &[".dsl", ".dsl.files.zip", ".dsl.dz.files.zip"]
     };
-    picture || own.contains(&plain) || tail.starts_with(".dsl.files/") || tail.starts_with(".dsl.dz.files/")
+    picture || own.contains(&plain) || [".dsl.files/", ".dsl.dz.files/", ".gls.files/", ".xdxf.files/"].iter().any(|d| tail.starts_with(d))
 }
 
 pub fn open(vfs: &dyn Vfs, path: &str) -> Result<Box<dyn Dictionary>> {
     let p = path.to_lowercase();
-    Ok(if p.ends_with(".lsd") {
+    Ok(if p.ends_with('/') {
+        Box::new(sounds::Folder::open(vfs, path)?)
+    } else if p.ends_with(".zip") || p.ends_with(".zips") {
+        Box::new(sounds::Archive::open(vfs, path)?)
+    } else if p.ends_with(".slob") {
+        Box::new(slob::Slob::open(vfs, path)?)
+    } else if p.ends_with(".xdxf") || p.ends_with(".xdxf.dz") {
+        Box::new(xdxf::Xdxf::open(vfs, path)?)
+    } else if p.ends_with(".gls") || p.ends_with(".gls.dz") {
+        Box::new(gls::Gls::open(vfs, path)?)
+    } else if p.ends_with(".lsd") {
         Box::new(lsd::Lsd::open(vfs, path)?)
     } else if p.ends_with(".mdx") {
         Box::new(mdx::Mdx::open(vfs, path)?)

@@ -11,7 +11,8 @@ const ru = {
   welcome: 'Добавьте словари',
   welcomeApp: 'Выберите папку со словарями. Они останутся на месте, копировать ничего не нужно.',
   welcomeWeb: 'Выберите или перетащите файлы словарей. Они сохранятся в этом браузере и никуда не отправляются.',
-  formats: 'Поддерживаются DSL, LSD, MDX, StarDict, BGL, dictd и звуковые архивы LSA',
+  formatSounds: 'Звук',
+  formats: 'Поддерживаются DSL, LSD, MDX, StarDict, BGL, dictd, XDXF, Slob, GLS, архивы LSA, папки и архивы со звуком',
   similar: 'Точного совпадения нет. Похожие слова:',
   nothing: 'Ничего не нашлось',
   notIn: 'Нет ни в одном включённом словаре',
@@ -217,7 +218,8 @@ const en: typeof ru = {
   welcome: 'Add your dictionaries',
   welcomeApp: 'Choose the folder with your dictionaries. They stay where they are, nothing is copied.',
   welcomeWeb: 'Choose or drop dictionary files. They are kept in this browser and never sent anywhere.',
-  formats: 'DSL, LSD, MDX, StarDict, BGL, dictd and LSA sound archives are supported',
+  formatSounds: 'Sounds',
+  formats: 'DSL, LSD, MDX, StarDict, BGL, dictd, XDXF, Slob, GLS, LSA archives, folders and archives of sounds are supported',
   similar: 'No exact match. Similar words:',
   nothing: 'Nothing found',
   notIn: 'Not in any of the enabled dictionaries',
@@ -415,7 +417,9 @@ const table = /^(ru|uk|be|kk)/.test(navigator.language) ? ru : en;
 document.documentElement.lang = table === ru ? 'ru' : 'en';
 
 export type Key = keyof typeof ru;
-export const t = (key: Key, arg = '') => table[key].replace('{0}', arg);
+export const t = (key: Key, arg = '') => table[key].replace('{0}', () => arg);
+/** A dictionary format as people call it. */
+export const formatName = (format: string) => (format === 'Sounds' || format === 'ZIP' ? t('formatSounds') : format);
 
 const plural = new Intl.PluralRules(document.documentElement.lang);
 /** Text with a form for each kind of number: "one|few|many". */

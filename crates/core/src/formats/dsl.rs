@@ -74,11 +74,7 @@ impl Dsl {
             }
             body = lines.pos;
         }
-        let stem = path.strip_suffix(".dz").or(path.strip_suffix(".DZ")).unwrap_or(path);
-        let zip = match vfs.open(&format!("{stem}.files.zip")) {
-            Ok(z) => Some(Zip::open(z)?),
-            Err(_) => None,
-        };
+        let zip = Zip::beside(vfs, path)?;
         Ok(Dsl { src, enc, body, meta, zip, abbr: Abbreviations::new() })
     }
 
@@ -87,7 +83,7 @@ impl Dsl {
     }
 }
 
-fn detect(head: &[u8]) -> (&'static Encoding, u64) {
+pub(super) fn detect(head: &[u8]) -> (&'static Encoding, u64) {
     match head {
         [0xff, 0xfe, ..] => return (UTF_16LE, 2),
         [0xfe, 0xff, ..] => return (UTF_16BE, 2),
@@ -113,22 +109,22 @@ fn detect(head: &[u8]) -> (&'static Encoding, u64) {
 }
 
 /// Reads lines with their positions, in one- or two-byte encodings.
-struct Lines<'a> {
+pub(super) struct Lines<'a> {
     src: &'a Source,
     wide: Option<usize>,
     buf: Vec<u8>,
     buf_at: u64,
-    pos: u64,
+    pub pos: u64,
 }
 
 impl<'a> Lines<'a> {
-    fn new(src: &'a Source, enc: &'static Encoding, pos: u64) -> Self {
+    pub fn new(src: &'a Source, enc: &'static Encoding, pos: u64) -> Self {
         let wide = if enc == UTF_16LE { Some(0) } else if enc == UTF_16BE { Some(1) } else { None };
         Lines { src, wide, buf: vec![], buf_at: pos, pos }
     }
 
     /// The next line without its end, and where it starts.
-    fn next(&mut self) -> Result<Option<(u64, Vec<u8>)>> {
+    pub fn next(&mut self) -> Result<Option<(u64, Vec<u8>)>> {
         let mut scanned = 0;
         loop {
             let from = (self.pos - self.buf_at) as usize;
@@ -341,7 +337,7 @@ pub(crate) fn url_encode(s: &str) -> String {
     out
 }
 
-fn is_sound(name: &str) -> bool {
+pub(crate) fn is_sound(name: &str) -> bool {
     let n = name.to_lowercase();
     [".wav", ".mp3", ".ogg", ".oga", ".opus", ".spx", ".m4a", ".aac", ".flac"].iter().any(|e| n.ends_with(e))
 }

@@ -147,6 +147,11 @@ impl Sink for Builders {
 }
 
 /// FNV-1a. Ids must stay the same between runs and platforms.
+/// Recordings of words without articles.
+fn is_bank(info: &Info) -> bool {
+    formats::sounds::BANKS.contains(&info.meta.format.as_str())
+}
+
 fn hash(s: &str) -> String {
     let h = s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
     format!("{h:016x}")
@@ -199,7 +204,7 @@ impl Engine {
             "index_text" => self.index_text(s("id"), args["again"].as_bool().unwrap_or(false)),
             "forget_text" => self.forget_text(s("id")),
             "text" => self.text(s("id"), s("word")),
-            "gist" => self.gist(s("word"), &self.chosen(args)),
+            "gist" => self.gist(s("word"), &self.chosen(args), args["whole"].as_bool().unwrap_or(false)),
             "headwords" => self.headwords(s("id"), s("filter"), args["from"].as_u64().unwrap_or(0) as u32, args["limit"].as_u64().unwrap_or(200) as usize),
             "article" => self.article(s("id"), s("word"), serde_json::from_value(args["look"].clone()).unwrap_or_default()),
             "media" => self.media(s("id"), s("name")),
@@ -224,6 +229,7 @@ impl Engine {
             Some(base) => [".dict", ".dict.dz"].iter().any(|e| names.contains(&format!("{base}{e}"))),
             None => true,
         });
+        paths.extend(formats::sounds::folders(&list, &paths));
         let mut affs: Vec<_> = list.iter().filter(|f| f.0.to_lowercase().ends_with(".aff")).map(|f| (f.0.clone(), OnceLock::new())).collect();
         affs.sort_by(|a, b| a.0.cmp(&b.0));
         *self.morphs.write().unwrap() = Arc::new(Morphs(affs));
@@ -354,6 +360,11 @@ impl Engine {
         let slots = self.slots.read().unwrap();
         let Some(slot) = slots.iter().find(|s| s.info.id == id) else { return bad("no such dictionary") };
         let main = &slot.info.path;
+        if main.ends_with('/') {
+            let mut all = self.files.read().unwrap().list(true);
+            all.retain(|f| f.0.starts_with(main.as_str()));
+            return Ok(json!(all.into_iter().map(|f| f.0).collect::<Vec<_>>()));
+        }
         let stem = formats::stem(main).to_lowercase();
         let mut out = vec![main.clone()];
         let mut rest: Vec<_> = self.files.read().unwrap().real.values().map(|f| f.0.clone()).collect();
@@ -392,7 +403,8 @@ impl Engine {
         let s = self.settings.lock().unwrap();
         let place: HashMap<&str, usize> = s.order.iter().enumerate().map(|(i, id)| (id.as_str(), i)).collect();
         let mut slots = self.slots.write().unwrap();
-        slots.sort_by_key(|x| place.get(x.info.id.as_str()).copied().unwrap_or(usize::MAX));
+        // New ones come last, and recordings after them.
+        slots.sort_by_key(|x| (place.get(x.info.id.as_str()).copied().unwrap_or(usize::MAX), is_bank(&x.info)));
         for x in slots.iter_mut() {
             x.info.enabled = !s.off.contains(&x.info.id);
             if let Some((from, to)) = x.info.own.take() {
@@ -578,18 +590,19 @@ impl Engine {
         Ok(json!(text::plain(&articles.join("<br>"))))
     }
 
-    /// How the first article for a word begins.
-    fn gist(&self, word: &str, dicts: &Dicts) -> Result<Value> {
-        let found = self.lookup(word, dicts)?;
+    /// The first article for a word as text, or how it begins.
+    fn gist(&self, word: &str, dicts: &Dicts, whole: bool) -> Result<Value> {
+        // A recording has nothing to read.
+        let found = self.lookup(word, &dicts.iter().filter(|d| !is_bank(&d.0)).cloned().collect())?;
         let first = &found["dicts"][0];
         let (Some(id), Some(form)) = (first["id"].as_str(), first["word"].as_str()) else {
             return Ok(json!({ "text": "", "name": "" }));
         };
         let all = self.text(id, form)?;
-        let all = all.as_str().unwrap_or("");
         // The word itself is known already.
-        let rest = all.split('\n').skip_while(|l| fold(l) == fold(form)).collect::<Vec<_>>().join(" ");
-        Ok(json!({ "text": rest.chars().take(200).collect::<String>(), "name": first["name"] }))
+        let lines = all.as_str().unwrap_or("").split('\n').skip_while(|l| fold(l) == fold(form)).collect::<Vec<_>>();
+        let text = if whole { lines.join("\n") } else { lines.join(" ").chars().take(200).collect() };
+        Ok(json!({ "text": text, "name": first["name"] }))
     }
 
     /// Words of one dictionary in order, a piece at a time.
@@ -640,7 +653,7 @@ impl Engine {
         let files = self.files.read().unwrap().clone();
         // Lingvo keeps recordings for all of its dictionaries in separate archives.
         let data = live.resource(&files, &name).or_else(|| {
-            let sounds = self.active().into_iter().filter(|(i, l)| i.meta.format == "LSA" && !Arc::ptr_eq(l, &live));
+            let sounds = self.active().into_iter().filter(|(i, l)| is_bank(i) && !Arc::ptr_eq(l, &live));
             sounds.into_iter().find_map(|(_, l)| l.resource(&files, &name))
         });
         let Some(data) = data else { return bad(format!("{name} is not in the dictionary")) };
@@ -791,7 +804,10 @@ impl Live {
             return Some(data);
         }
         let e = self.resources.as_ref()?.exact(&key).ok()?.into_iter().next()?;
-        self.dict.resource_at(e.loc).ok()
+        match (self.dict.path_of(e.loc), self.dirs.last()) {
+            (Some(path), Some(dir)) => io::read_all(&*files.open(&format!("{dir}{path}")).ok()?).ok(),
+            _ => self.dict.resource_at(e.loc).ok(),
+        }
     }
 }
 

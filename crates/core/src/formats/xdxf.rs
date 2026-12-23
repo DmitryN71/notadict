@@ -1,0 +1,293 @@
+//! XDXF: one XML file, `.xdxf[.dz]`, with an `<ar>` for every article. Files are
+//! in `.xdxf.files.zip`, in a `.xdxf.files` folder or next to the dictionary.
+
+use super::{base_name, dsl::{escape, heads_html, is_sound, url_encode}, resource_key, zip::Zip, Abbreviations, Article, Dictionary, Meta, Sink};
+use crate::{bad, engine::Vfs, io, text, Result, Source};
+
+pub struct Xdxf {
+    src: Source,
+    meta: Meta,
+    abbr: Abbreviations,
+    /// The markup describes meaning; line ends in it say nothing.
+    logical: bool,
+    zip: Option<Zip>,
+}
+
+/// The next element with one of these names from `from` on: where it starts, where
+/// its content starts and ends, and where the text after it starts.
+fn element(s: &[u8], names: &[&str], mut from: usize) -> Option<(usize, usize, usize, usize)> {
+    loop {
+        let at = from + s.get(from..)?.iter().position(|&b| b == b'<')?;
+        from = at + 1;
+        let tag = &s[at + 1..];
+        let Some(name) = names.iter().find(|n| {
+            tag.starts_with(n.as_bytes()) && tag.get(n.len()).is_some_and(|c| c.is_ascii_whitespace() || *c == b'>')
+        }) else {
+            continue;
+        };
+        let open = at + 1 + tag.iter().position(|&b| b == b'>')? + 1;
+        let close = format!("</{name}>");
+        let mut end = open;
+        while !s[end..].starts_with(close.as_bytes()) {
+            end += 1 + s[(end + 1).min(s.len())..].iter().position(|&b| b == b'<')?;
+        }
+        return Some((at, open, end, end + close.len()));
+    }
+}
+
+fn inner(s: &[u8], names: &[&str]) -> Option<String> {
+    let e = element(s, names, 0)?;
+    let t = text::plain(&String::from_utf8_lossy(&s[e.1..e.2]));
+    let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
+    (!t.is_empty()).then_some(t)
+}
+
+/// Every element with one of these names.
+fn all<'a>(s: &'a [u8], names: &'a [&str]) -> impl Iterator<Item = &'a [u8]> + 'a {
+    let mut from = 0;
+    std::iter::from_fn(move || {
+        let e = element(s, names, from)?;
+        from = e.3;
+        Some(&s[e.1..e.2])
+    })
+}
+
+fn attribute(tag: &str, name: &str) -> Option<String> {
+    let rest = &tag[tag.find(&format!("{name}="))? + name.len() + 1..];
+    let quote = rest.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+    Some(rest[1..].split(quote).next()?.to_string())
+}
+
+/// A word without tags, which may stand right inside it.
+fn clean(k: &str) -> String {
+    let mut parts = k.split('<');
+    let mut out = parts.next().unwrap_or("").to_string();
+    parts.filter_map(|p| p.split_once('>')).for_each(|p| out.push_str(p.1));
+    text::plain(&out).split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// What a `<k>` stands for: with its optional parts and without them.
+fn forms(k: &str) -> Vec<String> {
+    let mut out = vec![clean(k)];
+    let mut short = k.to_string();
+    while let Some((a, b)) = short.find("<opt>").and_then(|a| Some((a, a + short[a..].find("</opt>")?))) {
+        short.replace_range(a..b + 6, "");
+    }
+    let short = clean(&short);
+    if !out.contains(&short) {
+        out.push(short);
+    }
+    out.retain(|w| !w.is_empty());
+    out
+}
+
+impl Xdxf {
+    pub fn open(vfs: &dyn Vfs, path: &str) -> Result<Self> {
+        let mut src = vfs.open(path)?;
+        if path.to_lowercase().ends_with(".dz") {
+            src = io::open_gz(src)?;
+        }
+        // Abbreviations are listed before the articles.
+        let mut head = io::read_vec(&*src, 0, src.len().min(1 << 20))?;
+        if let Some(e) = element(&head, &["ar"], 0) {
+            head.truncate(e.0);
+        }
+        let top = String::from_utf8_lossy(&head[..head.len().min(20_000)]).into_owned();
+        let Some(root) = top.find("<xdxf").and_then(|n| top[n..].split('>').next()) else {
+            return bad("not an XDXF file");
+        };
+        let mut name = inner(&head, &["full_name", "full_title"]).or_else(|| inner(&head, &["title"])).unwrap_or_default();
+        if name.is_empty() {
+            // Usually it is `Name of the dictionary/dict.xdxf`.
+            name = match (base_name(path), path.rsplit('/').nth(1)) {
+                ("dict", Some(dir)) => dir.into(),
+                (file, _) => file.into(),
+            };
+        }
+        let mut abbr = Abbreviations::new();
+        for def in all(&head, &["abr_def", "abbr_def"]) {
+            let Some(full) = inner(def, &["v", "abr_v", "abbr_v"]) else { continue };
+            for k in all(def, &["k", "abr_k", "abbr_k"]) {
+                abbr.insert(text::plain(&String::from_utf8_lossy(k)).trim().to_string(), full.clone());
+            }
+        }
+        let lang = |name| attribute(root, name).unwrap_or_default();
+        let meta = Meta { name, format: "XDXF".into(), from: lang("lang_from"), to: lang("lang_to") };
+        let logical = attribute(root, "format").is_some_and(|f| f == "logical");
+        Ok(Xdxf { src, meta, abbr, logical, zip: Zip::beside(vfs, path)? })
+    }
+}
+
+impl Dictionary for Xdxf {
+    fn meta(&self) -> &Meta {
+        &self.meta
+    }
+
+    /// `loc` is the place of an `<ar>` with its tags.
+    fn scan(&self, sink: &mut dyn Sink) -> Result<()> {
+        let data = io::read_all(&*self.src)?;
+        let mut from = 0;
+        while let Some((at, open, end, next)) = element(&data, &["ar"], from) {
+            for k in all(&data[open..end], &["k"]) {
+                for w in forms(&String::from_utf8_lossy(k)) {
+                    sink.word(&w, (at as u64, (next - at) as u64));
+                }
+            }
+            from = next;
+        }
+        if from == 0 { bad("no articles") } else { Ok(()) }
+    }
+
+    fn article(&self, word: &str, (at, len): (u64, u64)) -> Result<Article> {
+        let data = io::read_vec(&*self.src, at, len)?;
+        let Some((_, open, end, _)) = element(&data, &["ar"], 0) else { return bad("no article here") };
+        let data = &data[open..end];
+        // The words go above the article instead of being its first line.
+        let mut heads = Vec::new();
+        let mut body = String::new();
+        let mut from = 0;
+        while let Some((at, open, end, next)) = element(data, &["k"], from) {
+            heads.push(clean(&String::from_utf8_lossy(&data[open..end])));
+            body.push_str(String::from_utf8_lossy(&data[from..at]).trim());
+            from = next;
+        }
+        body.push_str(&String::from_utf8_lossy(&data[from..]));
+        if heads.is_empty() {
+            heads.push(word.into());
+        }
+        let mut html = heads_html(&heads);
+        to_html(&mut html, body.trim(), &self.abbr, self.logical);
+        Ok(Article::Html(html))
+    }
+
+    fn resource(&self, name: &str) -> Result<Option<Vec<u8>>> {
+        self.zip.as_ref().map_or(Ok(None), |z| z.read(&resource_key(name)))
+    }
+}
+
+/// XDXF is close to HTML; only its own tags need replacing.
+pub fn to_html(out: &mut String, text: &str, abbr: &Abbreviations, logical: bool) {
+    out.push_str(if logical { "<div class=\"xd\">" } else { "<div class=\"pre\">" });
+    let mut rest = text;
+    // Meanings inside meanings.
+    let mut depth = 0i32;
+    while let Some(at) = rest.find('<') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        if rest.starts_with("<!--") {
+            rest = rest.split_once("-->").map_or("", |r| r.1);
+            continue;
+        }
+        let Some(end) = rest.find('>') else { break };
+        let tag = &rest[1..end];
+        rest = &rest[end + 1..];
+        let name = tag.trim_start_matches('/').split(|c: char| c == '/' || c.is_whitespace()).next().unwrap_or("");
+        let close = tag.starts_with('/');
+        match (name, close) {
+            ("kref" | "iref", false) => {
+                let n = rest.find("</").unwrap_or(rest.len());
+                let target = match attribute(tag, "href") {
+                    Some(url) if name == "iref" => text::plain(&url),
+                    _ => format!("entry://{}", url_encode(&text::plain(&rest[..n]))),
+                };
+                out.push_str("<a href=\"");
+                escape(out, &target);
+                out.push_str("\">");
+            }
+            ("kref" | "iref", true) => out.push_str("</a>"),
+            ("k", false) => out.push_str("<b class=\"k\">"),
+            ("k", true) => out.push_str("</b>"),
+            ("abr" | "abbr", false) => {
+                out.push_str("<span class=\"p\"");
+                if let Some(full) = abbr.get(rest.split('<').next().unwrap_or("").trim()) {
+                    out.push_str(" title=\"");
+                    escape(out, full);
+                    out.push('"');
+                }
+                out.push('>');
+            }
+            ("tr", false) => out.push_str("<span class=\"t\">"),
+            ("gr" | "pos", false) => out.push_str("<span class=\"p\">"),
+            ("ex", _) if logical => out.push_str(if close { "</div>" } else { "<div class=\"ex opt\">" }),
+            ("ex", false) => out.push_str("<span class=\"ex opt\">"),
+            ("co" | "etm" | "categ", false) => out.push_str("<span class=\"com\">"),
+            ("abr" | "abbr" | "tr" | "gr" | "pos" | "ex" | "co" | "etm" | "categ", true) => out.push_str("</span>"),
+            ("ex_orig", false) => out.push_str("<i>"),
+            ("ex_orig", true) => out.push_str("</i> "),
+            ("def", false) if logical => {
+                depth += 1;
+                out.push_str(&format!("<section class=\"def d{depth}\">"));
+            }
+            ("def", true) if logical => {
+                depth -= 1;
+                out.push_str("</section>");
+            }
+            ("c", false) => {
+                let color = attribute(tag, "c").unwrap_or_default();
+                let color: String = color.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '#').collect();
+                out.push_str(&if color.is_empty() { "<font class=\"c\">".into() } else { format!("<font color=\"{color}\">") });
+            }
+            ("c", true) => out.push_str("</font>"),
+            ("rref", false) if tag.ends_with('/') => {}
+            ("rref", false) => {
+                let n = rest.find("</rref>").unwrap_or(rest.len());
+                let file = rest[..n].trim();
+                if is_sound(file) {
+                    out.push_str(&format!("<a class=\"snd\" href=\"sound://{}\"></a>", url_encode(file)));
+                } else {
+                    out.push_str(&format!("<img src=\"{}\" alt=\"\">", url_encode(file)));
+                }
+                rest = &rest[n..];
+            }
+            ("rref" | "ar" | "def" | "deftext" | "dtrn" | "ex_tran" | "sr" | "nu" | "opt" | "su", _) => {}
+            _ => out.push_str(&format!("<{tag}>")),
+        }
+    }
+    out.push_str(rest);
+    out.push_str("</div>");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::testing::{DirVfs, Words};
+
+    #[test]
+    fn tags() {
+        let mut s = String::new();
+        to_html(&mut s, "<k>a</k> <kref>b &amp; c</kref><br/><c c=\"red\">d</c>", &Abbreviations::new(), false);
+        assert_eq!(s, "<div class=\"pre\"><b class=\"k\">a</b> <a href=\"entry://b%20%26%20c\">b &amp; c</a><br/><font color=\"red\">d</font></div>");
+    }
+
+    #[test]
+    fn whole_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE xdxf SYSTEM "http://xdxf.sourceforge.net/xdxf_lousy.dtd">
+<xdxf lang_from="ENG" lang_to="RUS" format="logical">
+<full_name>Little &amp; Test</full_name><description>About <b>it</b></description>
+<abbreviations><abr_def><k>n.</k><k>noun</k><v>имя существительное</v></abr_def></abbreviations>
+<ar><k>colo<opt>u</opt>r</k>
+<def><gr><abr>n.</abr></gr><def>цвет<ex><ex_orig>a colour</ex_orig><ex_tran>цвет</ex_tran></ex></def><def>краска</def></def></ar>
+<ar f="x"><k>hue</k><k>tint</k><def><kref>colour</kref> <rref>hue.mp3</rref></def></ar>
+</xdxf>"#;
+        std::fs::write(dir.path().join("dict.xdxf"), file).unwrap();
+        let d = Xdxf::open(&DirVfs(dir.path().into()), "dict.xdxf").unwrap();
+        assert_eq!((d.meta().name.as_str(), d.meta().from.as_str()), ("Little & Test", "ENG"));
+        let mut words = Words::default();
+        d.scan(&mut words).unwrap();
+        assert_eq!(words.0.iter().map(|w| w.0.as_str()).collect::<Vec<_>>(), ["colour", "color", "hue", "tint"]);
+        let html = |n: usize| match d.article("", words.0[n].1).unwrap() {
+            Article::Html(h) => h,
+            _ => panic!(),
+        };
+        assert_eq!(
+            html(0),
+            "<div class=\"heads\"><h3>colour</h3></div><div class=\"xd\"><section class=\"def d1\"><span class=\"p\">\
+             <span class=\"p\" title=\"имя существительное\">n.</span></span><section class=\"def d2\">цвет<div class=\"ex opt\">\
+             <i>a colour</i> цвет</div></section><section class=\"def d2\">краска</section></section></div>"
+        );
+        assert!(html(3).starts_with("<div class=\"heads\"><h3>hue</h3><h3>tint</h3></div>"));
+        assert!(html(3).ends_with("<a href=\"entry://colour\">colour</a> <a class=\"snd\" href=\"sound://hue.mp3\"></a></section></div>"));
+    }
+}

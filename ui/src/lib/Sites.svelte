@@ -11,7 +11,7 @@
 {#if prefs.sites.length}
   <div class="sites" aria-label={t('sites')}>
     <Icon name="globe" />
-    {#each prefs.sites as s (s.name + s.url)}
+    {#each prefs.sites as s (s.url)}
       <button onclick={() => backend.open(s.url.replaceAll('%GDWORD%', encodeURIComponent(word)))}>{s.name}</button>
     {/each}
   </div>

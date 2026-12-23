@@ -18,12 +18,12 @@
   function add(e: Event) {
     e.preventDefault();
     if (!right) return;
-    prefs.sites.push({ name: name.trim() || new URL(url.trim()).hostname, url: url.trim() });
+    if (!prefs.sites.some((s) => s.url === url.trim())) prefs.sites.push({ name: name.trim() || new URL(url.trim()).hostname, url: url.trim() });
     name = url = '';
   }
 </script>
 
-{#each prefs.sites as s, i (s.name + s.url)}
+{#each prefs.sites as s, i (s.url)}
   <div class="row"><span>{s.name}<small>{s.url}</small></span>
     <button class="icon" aria-label={t('siteRemove', s.name)} onclick={() => prefs.sites.splice(i, 1)}><Icon name="close" /></button></div>
 {/each}

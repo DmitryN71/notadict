@@ -3,7 +3,7 @@
   import type { Dict } from './backend';
   import DictIcon from './DictIcon.svelte';
   import { favorites } from './favorites.svelte';
-  import { t } from './i18n';
+  import { formatName, t } from './i18n';
   import Icon from './Icon.svelte';
   import { pairName } from './lang';
   import type { Group } from './settings.svelte';
@@ -28,7 +28,7 @@
 
 {#snippet about(d: Dict)}
   <DictIcon id={d.id} name={d.name} {dark} ready={d.state === 'ready'} />
-  <span class={['text', { off: !d.enabled }]}><b>{d.name}</b><small>{d.format}{#if d.from || d.to}&ensp;{pairName(d.from, d.to, '?')}{/if}{#if !d.enabled}&ensp;{t('dictOff')}{/if}</small></span>
+  <span class={['text', { off: !d.enabled }]}><b>{d.name}</b><small>{formatName(d.format)}{#if d.from || d.to}&ensp;{pairName(d.from, d.to, '?')}{/if}{#if !d.enabled}&ensp;{t('dictOff')}{/if}</small></span>
 {/snippet}
 
 <label class="name"><span>{t('groupName')}</span><input bind:this={name} bind:value={group.name} type="text" maxlength="40" autocomplete="off" placeholder={t('groupNameSample')} /></label>

@@ -10,5 +10,7 @@ Rust and npm dependencies keep their own licences, see `Cargo.lock` and `package
 
 The layout of Babylon files was looked up in the documentation and source of pyglossary
 (GPL); `bgl.rs` is our own code.
+The layout of Slob files is documented by its author, Igor Tkach, at https://github.com/itkach/slob;
+`slob.rs` is our own code, and its test files were made by pyglossary.
 
 Not used: lingvoreader / lsdreader. It is published without a licence.

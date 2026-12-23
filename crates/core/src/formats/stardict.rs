@@ -1,6 +1,6 @@
 //! StarDict: `.ifo` + `.idx[.gz]` + `.dict[.dz]` + optional `.syn`, files in `res/`.
 
-use super::{base_name, dsl::{escape, heads_html, url_encode}, Abbreviations, Article, Dictionary, Meta, Sink};
+use super::{base_name, dsl::{escape, heads_html, url_encode}, xdxf, Abbreviations, Article, Dictionary, Meta, Sink};
 use crate::{bad, engine::Vfs, io, Result, Source};
 use std::collections::HashMap;
 
@@ -140,7 +140,7 @@ impl Dictionary for StarDict {
             let text = text.trim_end_matches('\0');
             match kind {
                 'h' => html.push_str(text),
-                'x' => xdxf(&mut html, text, &self.abbr),
+                'x' => xdxf::to_html(&mut html, text, &self.abbr, false),
                 'g' => html.push_str(&format!("<div class=\"pre\">{text}</div>")),
                 't' => {
                     html.push_str("<div class=\"t\">[");
@@ -170,61 +170,6 @@ impl Dictionary for StarDict {
     }
 }
 
-/// XDXF is close to HTML; only its own tags need replacing.
-fn xdxf(out: &mut String, text: &str, abbr: &Abbreviations) {
-    out.push_str("<div class=\"pre\">");
-    let mut rest = text;
-    while let Some(at) = rest.find('<') {
-        out.push_str(&rest[..at]);
-        let Some(end) = rest[at..].find('>') else { break };
-        let tag = &rest[at + 1..at + end];
-        rest = &rest[at + end + 1..];
-        let name = tag.trim_start_matches('/').split([' ', '/']).next().unwrap_or("");
-        let close = tag.starts_with('/');
-        match (name, close) {
-            ("kref", false) | ("iref", false) => {
-                let n = rest.find("</").unwrap_or(rest.len());
-                out.push_str(&format!("<a href=\"entry://{}\">", url_encode(&rest[..n])));
-            }
-            ("kref" | "iref", true) => out.push_str("</a>"),
-            ("k", false) => out.push_str("<b class=\"k\">"),
-            ("k", true) => out.push_str("</b>"),
-            ("abr" | "abbr", false) => {
-                out.push_str("<span class=\"p\"");
-                if let Some(full) = abbr.get(rest.split('<').next().unwrap_or("").trim()) {
-                    out.push_str(" title=\"");
-                    escape(out, full);
-                    out.push('"');
-                }
-                out.push('>');
-            }
-            ("tr", false) => out.push_str("<span class=\"t\">"),
-            ("ex", false) => out.push_str("<span class=\"ex opt\">"),
-            ("co", false) => out.push_str("<span class=\"com\">"),
-            ("abr" | "abbr" | "tr" | "ex" | "co", true) => out.push_str("</span>"),
-            ("c", false) => {
-                let color: String = tag.split('"').nth(1).unwrap_or("").chars().filter(|c| c.is_ascii_alphanumeric() || *c == '#').collect();
-                out.push_str(&if color.is_empty() { "<font class=\"c\">".into() } else { format!("<font color=\"{color}\">") });
-            }
-            ("c", true) => out.push_str("</font>"),
-            ("rref", false) => {
-                let n = rest.find("</rref>").unwrap_or(rest.len());
-                let file = rest[..n].trim();
-                if file.ends_with("wav") || file.ends_with("mp3") || file.ends_with("ogg") {
-                    out.push_str(&format!("<a class=\"snd\" href=\"sound://{}\"></a>", url_encode(file)));
-                } else {
-                    out.push_str(&format!("<img src=\"{}\" alt=\"\">", url_encode(file)));
-                }
-                rest = &rest[n..];
-            }
-            ("rref" | "ar" | "def" | "nu" | "opt" | "su", _) => {}
-            _ => out.push_str(&format!("<{tag}>")),
-        }
-    }
-    out.push_str(rest);
-    out.push_str("</div>");
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -251,12 +196,5 @@ mod tests {
         assert_eq!(words.0, [("cat".into(), (0, 12)), ("dog".into(), (12, 13)), ("hound".to_string(), (12, 13))]);
         let Article::Html(h) = d.article("cat", (0, 12)).unwrap() else { panic!() };
         assert!(h.ends_with("<div class=\"t\">[kæt]</div><div class=\"pre\">a &lt;pet&gt;</div>"), "{h}");
-    }
-
-    #[test]
-    fn xdxf_tags() {
-        let mut s = String::new();
-        xdxf(&mut s, "<k>a</k> <kref>b c</kref><br/><c c=\"red\">d</c>", &Abbreviations::new());
-        assert_eq!(s, "<div class=\"pre\"><b class=\"k\">a</b> <a href=\"entry://b%20c\">b c</a><br/><font color=\"red\">d</font></div>");
     }
 }

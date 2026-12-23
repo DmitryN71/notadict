@@ -44,8 +44,8 @@
     const safe = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\t/g, ' ').replace(/\n/g, '<br>');
     for (const word of folder.words) {
       try {
-        const d = (await backend.call('lookup', { word, ...within(dicts) })).dicts[0];
-        rows.push(`${safe(word)}\t${d ? safe(await backend.call('text', { id: d.id, word: d.word })) : ''}`);
+        const { text } = await backend.call('gist', { word, whole: true, ...within(dicts) });
+        rows.push(`${safe(word)}\t${safe(text)}`);
       } catch (e) {
         busy = false;
         return onsay(t('error', String(e)));

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { backend, type Dict, type Folder } from './backend';
   import DictIcon from './DictIcon.svelte';
-  import { count, t } from './i18n';
+  import { count, formatName, t } from './i18n';
   import Icon from './Icon.svelte';
   import { pairName } from './lang';
   import Sortable from './Sortable.svelte';
@@ -59,7 +59,7 @@
       <DictIcon id={d.id} name={d.name} {dark} ready={d.state === 'ready'} />
       <button class={['text', { off: !d.enabled }]} onclick={() => oninfo(d)}>
         <b>{d.name}</b>
-        <small class={{ bad: d.state === 'error' }}><em>{d.format}{#if d.from || d.to}&ensp;{pairName(d.from, d.to, '?')}{/if}</em>&ensp;{status(d)}</small>
+        <small class={{ bad: d.state === 'error' }}><em>{formatName(d.format)}{#if d.from || d.to}&ensp;{pairName(d.from, d.to, '?')}{/if}</em>&ensp;{status(d)}</small>
         {#if d.id === working}<span class="bar"></span>{/if}
       </button>
       <input type="checkbox" role="switch" aria-label={d.name} checked={d.enabled} onchange={(e) => { d.enabled = e.currentTarget.checked; save(); }} />
