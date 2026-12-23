@@ -1,8 +1,10 @@
 <script lang="ts" generics="T extends { id: string }">
-  // Rows that change places when dragged by the handle, or with arrow keys.
+  // Rows that change places: dragged by the handle, or with buttons that a tap
+  // on the handle brings, or with arrow keys.
   import type { Snippet } from 'svelte';
   import { t } from './i18n';
   import Icon from './Icon.svelte';
+  import { prefs } from './settings.svelte';
 
   let { items, row, onmove, ondone }: {
     items: T[];
@@ -13,75 +15,232 @@
   } = $props();
 
   let list: HTMLElement;
-  let dragged = $state('');
+  /** The row with buttons. */
+  let picked = $state('');
+  /** While a row is carried the list itself waits, only its picture moves. */
+  let from = $state(-1);
+  let to = $state(-1);
+  let shift = $state(0);
+  /** Back in the list: this change is not to be animated. */
+  let still = $state(false);
+  let landing = $state(false);
 
-  function drag(e: PointerEvent, id: string) {
-    dragged = id;
+  let tops: number[] = [], high = 0, startY = 0, startScroll = 0, lastY = 0;
+  let moved = $state(false);
+  let box: HTMLElement | undefined;
+  let frame = 0;
+
+  function scroller() {
+    let el = list.parentElement;
+    while (el && !/auto|scroll/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+    return el ?? undefined;
+  }
+  function down(e: PointerEvent, i: number) {
+    if (e.button || landing) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const rows = [...list.children] as HTMLElement[];
+    tops = rows.map((r) => r.offsetTop + r.offsetHeight / 2);
+    high = rows[i].offsetHeight;
+    box = scroller();
+    startY = lastY = e.clientY;
+    startScroll = box?.scrollTop ?? 0;
+    moved = false;
+    from = to = i;
+    shift = 0;
   }
   function move(e: PointerEvent) {
-    if (!dragged) return;
-    const from = items.findIndex((d) => d.id === dragged);
-    const rows = [...list.children].map((r) => r.getBoundingClientRect());
-    // Swap once the pointer passes the middle of a neighbour.
-    let to = from;
-    while (to > 0 && e.clientY < rows[to - 1].top + rows[to - 1].height / 2) to--;
-    while (to < rows.length - 1 && e.clientY > rows[to + 1].top + rows[to + 1].height / 2) to++;
-    if (to !== from) onmove(from, to);
+    if (from < 0 || landing) return;
+    lastY = e.clientY;
+    if (!moved && Math.abs(lastY - startY) < 6) return;
+    if (!moved) {
+      moved = true;
+      picked = '';
+      navigator.vibrate?.(10);
+      frame = requestAnimationFrame(creep);
+    }
+    place();
   }
-  function drop() {
-    if (dragged) ondone?.();
-    dragged = '';
+  function place() {
+    const min = tops[0] - tops[from], max = tops[tops.length - 1] - tops[from];
+    shift = Math.max(min - 8, Math.min(max + 8, lastY - startY + (box?.scrollTop ?? 0) - startScroll));
+    const at = tops[from] + shift;
+    let n = from;
+    while (n > 0 && at < tops[n - 1]) n--;
+    while (n < tops.length - 1 && at > tops[n + 1]) n++;
+    to = n;
   }
-  function shift(e: KeyboardEvent, i: number) {
-    const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : -1;
-    if (to < 0 || to >= items.length) return;
-    e.preventDefault();
-    onmove(i, to);
+  /** Near an edge of the screen the list goes on by itself. */
+  function creep() {
+    if (from < 0 || landing) return;
+    if (box) {
+      const b = box.getBoundingClientRect();
+      const by = lastY < b.top + 56 ? lastY - b.top - 56 : lastY > b.bottom - 56 ? lastY - b.bottom + 56 : 0;
+      if (by) {
+        box.scrollTop += by / 5;
+        place();
+      }
+    }
+    frame = requestAnimationFrame(creep);
+  }
+  function up(e: PointerEvent, id: string) {
+    if (from < 0 || landing) return;
+    cancelAnimationFrame(frame);
+    if (!moved) {
+      from = to = -1;
+      if (e.type === 'pointerup') picked = picked === id ? '' : id;
+      return;
+    }
+    if (e.type === 'pointercancel') to = from;
+    // It glides to its place, and then the list changes under the picture.
+    landing = true;
+    shift = offset(to);
+    setTimeout(land, prefs.reader ? 0 : 160);
+  }
+  const offset = (n: number) => tops[n] - tops[from] + (heightAt(n) - high) / 2 * (n > from ? 1 : -1);
+  const heightAt = (n: number) => (list.children[n] as HTMLElement).offsetHeight;
+  function land() {
+    const [a, b] = [from, to];
+    still = true;
+    from = to = -1;
+    shift = 0;
+    landing = false;
+    if (a !== b) {
+      onmove(a, b);
+      ondone?.();
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => (still = false)));
+  }
+  const slide = (i: number) => {
+    if (from < 0 || !moved) return null;
+    if (i === from) return `translateY(${shift}px)`;
+    if (i > from && i <= to) return `translateY(${-high}px)`;
+    if (i < from && i >= to) return `translateY(${high}px)`;
+    return null;
+  };
+
+  /** One place up or down, or to an end. The rows trade places before the eyes. */
+  function go(i: number, target: number) {
+    if (target < 0 || target >= items.length || target === i) return;
+    const before = new Map([...list.children].map((r) => [(r as HTMLElement).dataset.row, (r as HTMLElement).offsetTop]));
+    const id = items[i].id;
+    onmove(i, target);
     ondone?.();
+    setTimeout(() => {
+      for (const r of list.children as Iterable<Element> as HTMLElement[]) {
+        const was = before.get(r.dataset.row);
+        const by = was === undefined ? 0 : was - r.offsetTop;
+        if (by && !prefs.reader) r.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], { duration: 170, easing: 'ease-out' });
+      }
+      const mine = [...list.children].find((r) => (r as HTMLElement).dataset.row === id);
+      mine?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  function key(e: KeyboardEvent, i: number) {
+    const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+    if (e.key === 'Enter' || e.key === ' ') picked = picked === items[i].id ? '' : items[i].id;
+    else if (by) go(i, i + by);
+    else return;
+    e.preventDefault();
   }
 </script>
 
-<ul bind:this={list}>
+<ul bind:this={list} class={{ still, carrying: from >= 0 && moved }}>
   {#each items as item, i (item.id)}
-    <li class={{ dragged: item.id === dragged }}>
-      <button class="grip" aria-label={t('drag')} onpointerdown={(e) => drag(e, item.id)} onpointermove={move} onpointerup={drop}
-        onpointercancel={drop} onkeydown={(e) => shift(e, i)}><Icon name="drag" /></button>
+    <li data-row={item.id} class={{ dragged: i === from && moved, landing: i === from && landing, picked: picked === item.id }} style:transform={slide(i)}>
+      <button class="grip" aria-label={t('drag')} aria-expanded={picked === item.id} onpointerdown={(e) => down(e, i)} onpointermove={move}
+        onpointerup={(e) => up(e, item.id)} onpointercancel={(e) => up(e, item.id)} onkeydown={(e) => key(e, i)}><Icon name="drag" /></button>
       {@render row(item)}
+      {#if picked === item.id}
+        <div class="steps">
+          <button aria-label={t('moveTop')} disabled={!i} onclick={() => go(i, 0)}><Icon name="top" /></button>
+          <button aria-label={t('moveUp')} disabled={!i} onclick={() => go(i, i - 1)}><Icon name="up" /></button>
+          <button aria-label={t('moveDown')} disabled={i === items.length - 1} onclick={() => go(i, i + 1)}><Icon name="down" /></button>
+        </div>
+      {/if}
     </li>
   {/each}
 </ul>
 
 <style>
   ul {
+    position: relative;
     list-style: none;
-    margin: 4px 12px;
+    margin: 0 10px;
     padding: 0;
-    border-radius: 18px;
+    border-radius: 16px;
     background: var(--card);
     box-shadow: var(--shadow);
     overflow: hidden;
   }
+  ul.carrying {
+    overflow: visible;
+    user-select: none;
+  }
   li {
+    position: relative;
     display: flex;
     align-items: center;
-    min-height: 60px;
+    min-height: 46px;
     background: var(--card);
+    transition: transform 0.16s ease-out, box-shadow 0.16s;
+  }
+  .still li {
+    transition: none;
+  }
+  li:first-child {
+    border-radius: 16px 16px 0 0;
+  }
+  li:last-child {
+    border-radius: 0 0 16px 16px;
+  }
+  li:only-child {
+    border-radius: 16px;
   }
   li + li {
-    border-top: 1px solid var(--line);
+    box-shadow: inset 0 1px 0 var(--line);
   }
   li.dragged {
+    z-index: 2;
+    border-radius: 12px;
+    box-shadow: 0 6px 22px #0003, 0 0 0 1.5px var(--accent);
+    transition: box-shadow 0.16s;
+  }
+  li.landing {
+    transition: transform 0.16s ease-out;
+  }
+  li.picked {
     background: var(--soft);
   }
   .grip {
     flex: none;
-    width: 40px;
+    width: 38px;
     align-self: stretch;
     display: grid;
     place-items: center;
-    color: var(--dim);
+    color: var(--off);
     touch-action: none;
     cursor: grab;
+  }
+  .grip :global(svg) {
+    width: 20px;
+    height: 20px;
+  }
+  .picked .grip {
+    color: var(--accent);
+  }
+  .steps {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    padding-left: 24px;
+    background: linear-gradient(90deg, transparent, var(--soft) 24px);
+  }
+  .steps button {
+    width: 46px;
+    display: grid;
+    place-items: center;
+    color: var(--accent);
   }
 </style>

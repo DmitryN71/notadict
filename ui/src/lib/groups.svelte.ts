@@ -19,7 +19,7 @@ export function within(dicts: Dict[]): Within {
 function folderOf(d: Dict, all: Dict[]) {
   const dirs = d.path.split('/').slice(0, -1);
   while (dirs.length > 1 && all.filter((x) => x.path.startsWith(dirs.join('/') + '/')).length === 1) dirs.pop();
-  return dirs.at(-1) ?? '';
+  return dirs[dirs.length - 1] ?? '';
 }
 /** Both directions of a pair go together. */
 function languagesOf(d: Dict) {

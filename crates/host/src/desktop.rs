@@ -120,6 +120,10 @@ impl<R: Runtime> Host<R> {
         Ok(())
     }
 
+    pub fn volume_keys(&self, _on: bool) -> Result<(), String> {
+        Ok(())
+    }
+
     pub fn open_main(&self, _: &WebviewWindow<R>, _word: &str) -> Result<(), String> {
         Ok(())
     }

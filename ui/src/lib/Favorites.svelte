@@ -6,9 +6,12 @@
   import { within } from './groups.svelte';
   import { prefs } from './settings.svelte';
 
-  let { dicts, onopen, onsay }: { dicts: Dict[]; onopen: (word: string, e?: Event) => void; onsay: (text: string, action?: { label: string; run: () => void }) => void } = $props();
+  import { newest, notes, takeTable, toTable } from './notes.svelte';
+
+  let { dicts, onopen, onnote, onsay }: { dicts: Dict[]; onnote: (word: string) => void; onopen: (word: string, e?: Event) => void; onsay: (text: string, action?: { label: string; run: () => void }) => void } = $props();
 
   let folder = $derived(favorites.folders.find((f) => f.id === favorites.active) ?? favorites.folders[0]);
+  let mine = $state(false);
   let picker: HTMLInputElement;
 
   function create() {
@@ -60,7 +63,8 @@
     input.value = '';
     if (text === undefined) return;
     try {
-      onsay(count('taken', take(text.replace(/^\uFEFF/, ''), folder.id)));
+      if (mine) onsay(count('taken', takeTable(text.replace(/^\uFEFF/, ''))));
+      else onsay(count('taken', take(text.replace(/^\uFEFF/, ''), folder.id)));
     } catch {
       onsay(t('takeBad'));
     }
@@ -70,11 +74,23 @@
 <h1>{t('favorites')}</h1>
 <div class="folders">
   {#each favorites.folders as f (f.id)}
-    <button class={{ on: f === folder }} onclick={() => (favorites.active = f.id)}>{f.name} <small>{f.words.length}</small></button>
+    <button class={{ on: f === folder && !mine }} onclick={() => { favorites.active = f.id; mine = false; }}>{f.name} <small>{f.words.length}</small></button>
   {/each}
+  <button class={{ on: mine }} onclick={() => (mine = true)}>{t('notes')} <small>{Object.keys(notes.all).length}</small></button>
   <button aria-label={t('folderNew')} onclick={create}><Icon name="plus" /></button>
 </div>
-{#if folder.words.length}
+{#if mine}
+  {#if newest().length}
+    <ul>
+      {#each newest() as n (n.word)}
+        <li>
+          <button class="word note" onclick={(e) => onopen(n.word, e)}>{n.word}<small>{[n.mine, n.text].filter(Boolean).join('. ')}</small></button>
+          <button class="icon" aria-label={t('noteEdit')} onclick={() => onnote(n.word)}><Icon name="pencil" /></button>
+        </li>
+      {/each}
+    </ul>
+  {:else}<p class="empty">{t('notesEmpty')}</p>{/if}
+{:else if folder.words.length}
   <ul>
     {#each folder.words as w (w)}
       <li>
@@ -91,6 +107,10 @@
   </ul>
 {:else}<p class="empty">{t('favoritesEmpty')}</p>{/if}
 <div class="tools">
+  {#if mine}
+    <button onclick={() => picker.click()}>{t('take')}</button>
+    <button disabled={!newest().length} onclick={() => save(`${t('notes')}.txt`, toTable())}>{t('saveList')}</button>
+  {:else}
   {#if favorites.folders[0] !== folder}
     <button onclick={() => rename(folder)}>{t('rename')}</button>
     <button onclick={() => remove(folder)}>{t('folderRemove')}</button>
@@ -99,6 +119,7 @@
   <button disabled={!folder.words.length} onclick={() => save(`${folder.name}.txt`, folder.words.join('\n') + '\n')}>{t('saveList')}</button>
   <button disabled={!folder.words.length || busy} onclick={anki}>{t('saveAnki')}</button>
   <button disabled={!favorites.folders.some((f) => f.words.length)} onclick={() => save('favorites.xml', toXml())}>{t('saveAll')}</button>
+  {/if}
   <input bind:this={picker} type="file" accept=".txt,.xml,text/plain,text/xml,application/xml" hidden onchange={load} />
 </div>
 
@@ -109,14 +130,13 @@
   }
   .folders {
     display: flex;
-    gap: 6px;
-    padding: 0 12px 12px;
-    overflow-x: auto;
-    scrollbar-width: none;
+    flex-wrap: wrap;
+    padding: 0 7px 8px;
   }
   .folders button {
     flex: none;
-    height: 38px;
+    margin: 3px;
+    height: 36px;
     padding: 0 14px;
     border-radius: 19px;
     background: var(--soft);
@@ -131,9 +151,9 @@
   }
   ul {
     list-style: none;
-    margin: 0 12px;
+    margin: 0 10px;
     padding: 0;
-    border-radius: 18px;
+    border-radius: 16px;
     background: var(--card);
     box-shadow: var(--shadow);
     overflow: hidden;
@@ -148,11 +168,16 @@
   .word {
     flex: 1;
     min-width: 0;
-    min-height: 52px;
-    padding: 8px 8px 8px 20px;
+    min-height: 46px;
+    padding: 5px 8px 5px 18px;
     text-align: left;
     font-size: 17px;
     overflow-wrap: anywhere;
+  }
+  .note small {
+    display: block;
+    color: var(--dim);
+    font-size: 14px;
   }
   .word:active {
     background: var(--soft);

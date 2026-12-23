@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -121,6 +122,12 @@ class HostPlugin(private val first: Activity) : Plugin(first) {
     @Command
     fun popupFull(invoke: Invoke) {
         settings(context).edit().putBoolean("popupFull", invoke.parseArgs(FullArgs::class.java).full).apply()
+        invoke.resolve()
+    }
+
+    @Command
+    fun volumeKeys(invoke: Invoke) {
+        volumeKeys = invoke.parseArgs(FullArgs::class.java).full
         invoke.resolve()
     }
 
@@ -269,11 +276,13 @@ class HostPlugin(private val first: Activity) : Plugin(first) {
         }
     }
 
+    private fun clipboard(activity: Activity) = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+
     @Command
     fun paste(invoke: Invoke) {
         val activity = window(invoke)
         activity.runOnUiThread {
-            val clip = activity.getSystemService(ClipboardManager::class.java).primaryClip
+            val clip = clipboard(activity).primaryClip
             val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(activity) else ""
             invoke.resolve(JSObject().put("text", text.toString()))
         }
@@ -284,7 +293,7 @@ class HostPlugin(private val first: Activity) : Plugin(first) {
         val activity = window(invoke)
         val text = invoke.parseArgs(WordArgs::class.java).word
         activity.runOnUiThread {
-            activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(text, text))
+            clipboard(activity).setPrimaryClip(ClipData.newPlainText(text, text))
             invoke.resolve()
         }
     }

@@ -4,6 +4,7 @@
 //! browser worker) only supplies files ([`Vfs`]) and a place for caches
 //! ([`Store`]).
 
+mod adapt;
 mod engine;
 mod fold;
 pub mod formats;

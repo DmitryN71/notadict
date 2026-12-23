@@ -132,28 +132,52 @@ select {
   padding: 0 10px;
 }
 
-/* Old WebViews, see old.ts */
-.nogap .chips > * + *,
-.nogap .folders > * + * {
-  margin-left: 6px;
+/* How many tabs are open. */
+.count {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  color: var(--fg);
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 700;
 }
-.nogap .head > * + *,
-.nogap .pick > * + * {
+
+/* Electronic ink: every movement leaves traces, and greys are pale. */
+.reader {
+  --shadow: 0 0 0 1px var(--line);
+}
+.reader[data-theme='light'] {
+  --bg: #fff;
+  --card: #fff;
+  --soft: #e8e8e8;
+  --line: #999;
+  --fg: #000;
+  --dim: #333;
+  --accent: #000;
+  --off: #888;
+}
+.reader * {
+  transition: none !important;
+  animation: none !important;
+}
+
+/* Old WebViews, see old.ts */
+.nogap .head > * + * {
   margin-left: 10px;
 }
-.nogap .folder > * + *,
 .nogap .langs > * + *,
-.nogap .row > .name > * + *,
 .nogap section .row > * + * {
   margin-left: 12px;
-}
-.nogap .item > svg,
-.nogap .extra p > svg {
-  margin-right: 16px;
 }
 .nogap .tools > * {
   margin: 0 8px 8px 0;
 }
-.nogap .actions > * {
-  margin: 5px;
+.nogap footer.tools > * {
+  margin: 0;
 }

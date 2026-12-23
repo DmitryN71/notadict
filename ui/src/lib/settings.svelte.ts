@@ -39,10 +39,14 @@ const defaults = {
   stopAfter: 0,
   autoplay: false,
   tapWord: true,
-  /** The middle button opens the keyboard, a long press pronounces. */
-  centerTypes: false,
-  /** Theme and find on page instead of arrows in the bottom bar. */
-  altBar: false,
+  /** Arrows in the bottom bar: none, between dictionaries, or by a screen. */
+  arrows: '' as '' | 'dicts' | 'pages',
+  /** For electronic ink: no animation, no swipes, plain black on white. */
+  reader: /boox|onyx|pocketbook|likebook|meebook|inkbook|tolino|kobo|kindle|nook|bigme|dasung|boyue/i.test(navigator.userAgent),
+  /** Volume keys turn pages. */
+  volumeKeys: false,
+  /** Keep count of words looked up. */
+  stats: true,
   hideBars: false,
   popupFull: false,
   historySize: 500,
@@ -53,8 +57,8 @@ const defaults = {
   groups: [] as Group[],
   /** Id of the group in use; empty for all dictionaries. */
   group: '',
-  /** How open tabs are shown on a phone: a number that leads to cards, or a strip. */
-  tabs: 'cards' as 'cards' | 'strip',
+  /** How open tabs are shown on a phone: a strip, or a number that leads to cards. */
+  tabs: 'strip' as 'cards' | 'strip',
   /** Holding a word in an article opens it in a new tab instead of selecting it. */
   holdTab: true,
   /** New tabs wait until they are chosen. */
@@ -68,7 +72,14 @@ const defaults = {
 };
 export type Prefs = typeof defaults;
 
-export const prefs: Prefs = $state({ ...defaults, theme: load('theme', ''), ...load('prefs', {}) });
+/** Grows when a default changes for those who already have the app. */
+const VERSION = 4;
+const kept = load<Partial<Prefs> & { version?: number }>('prefs', {});
+if ((kept.version ?? 0) < VERSION) delete kept.tabs;
+
+export const prefs: Prefs & { version: number } = $state({ ...defaults, theme: load('theme', ''), ...kept, version: VERSION });
+/** Cards folded for good. */
+export const closed = $state<Record<string, boolean>>(load('closed', {}));
 
 $effect.root(() => {
   $effect(() => store('prefs', prefs));
@@ -89,6 +100,7 @@ export function paint(dark: boolean) {
   const root = document.documentElement;
   const p = dark ? prefs.dark : prefs.light;
   root.dataset.theme = dark ? 'dark' : 'light';
+  root.classList.toggle('reader', prefs.reader);
   const set = (name: string, v?: string) => (v ? root.style.setProperty(name, v) : root.style.removeProperty(name));
   set('--bg', p.bg);
   set('--card', p.card);
@@ -107,7 +119,7 @@ export function look(dark: boolean) {
     colors: prefs.colors,
     tap: prefs.tapWord,
     hold: prefs.holdTab,
-    css: (accent ? `:root{--link:${accent}!important}` : '') + (dark ? prefs.cssDark : prefs.cssLight),
+    css: (prefs.reader ? `:root{--fg:${dark ? '#fff' : '#000'}!important;--dim:${dark ? '#ccc' : '#333'}!important}*{transition:none!important;animation:none!important}` : '') + (accent ? `:root{--link:${accent}!important}` : '') + (dark ? prefs.cssDark : prefs.cssLight),
   };
 }
 export type Look = ReturnType<typeof look> & { scale: number };

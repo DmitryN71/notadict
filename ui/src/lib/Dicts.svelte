@@ -1,13 +1,19 @@
 <script lang="ts">
+  // Dictionaries, their order and the groups they make up.
   import { backend, type Dict, type Folder } from './backend';
   import DictIcon from './DictIcon.svelte';
+  import { favorites } from './favorites.svelte';
+  import { newId, sortOut } from './groups.svelte';
   import { count, formatName, t } from './i18n';
   import Icon from './Icon.svelte';
   import { pairName } from './lang';
+  import { prefs, type Group } from './settings.svelte';
   import Sortable from './Sortable.svelte';
 
-  let { dicts = $bindable(), dark, working, busy, onadd, oninfo, onfolders }: {
+  let { dicts = $bindable(), chosen = $bindable(), dark, working, busy, onadd, oninfo, onfolders, onsay }: {
     dicts: Dict[];
+    /** Id of the group on the screen; empty for all dictionaries. */
+    chosen: string;
     dark: boolean;
     /** Id of the dictionary being indexed. */
     working: string;
@@ -16,6 +22,7 @@
     oninfo: (d: Dict) => void;
     /** A folder is no longer used. */
     onfolders: () => void;
+    onsay: (text: string) => void;
   } = $props();
 
   let folderInput = $state<HTMLInputElement>();
@@ -34,8 +41,65 @@
     onfolders();
   }
 
+  let group = $derived(prefs.groups.find((g) => g.id === chosen));
+  let filter = $state('');
+  const fits = (d: Dict) => !filter.trim() || `${d.name} ${d.format}`.toLowerCase().includes(filter.trim().toLowerCase());
+  let members = $derived(group ? group.dicts.flatMap((id) => dicts.find((d) => d.id === id) ?? []) : dicts);
+  let shown = $derived(members.filter(fits));
+  let others = $derived(group ? dicts.filter((d) => !group.dicts.includes(d.id) && fits(d)) : []);
+
   const save = () =>
     backend.call('arrange', { order: dicts.map((d) => d.id), off: dicts.filter((d) => !d.enabled).map((d) => d.id) });
+  /** Places are those on the screen: a filter may hide some rows between them. */
+  function move(from: number, to: number) {
+    const list = [...members];
+    const d = shown[from];
+    const goal = members.indexOf(shown[to]);
+    list.splice(list.indexOf(d), 1);
+    list.splice(goal, 0, d);
+    if (!group) return void (dicts = list);
+    const ids = list.map((d) => d.id);
+    // Dictionaries that are missing now, say on a card that was taken out, stay in the group.
+    group.dicts = [...ids, ...group.dicts.filter((id) => !ids.includes(id))];
+  }
+  function toggle(d: Dict, on: boolean) {
+    if (!group) {
+      d.enabled = on;
+      void save();
+    } else if (on) group.dicts.push(d.id);
+    else group.dicts = group.dicts.filter((id) => id !== d.id);
+  }
+
+  let naming = $state(false);
+  const focus = (el: HTMLInputElement) => el.focus();
+  function create() {
+    const g: Group = { id: newId(), name: '', dicts: [] };
+    prefs.groups.push(g);
+    choose(g.id);
+    naming = true;
+  }
+  function choose(id: string) {
+    tidy();
+    chosen = id;
+    naming = false;
+  }
+  /** Groups left without a name. */
+  function tidy() {
+    if (!group || group.name.trim()) return;
+    if (group.dicts.length) group.name = t('groupUnnamed');
+    else prefs.groups = prefs.groups.filter((g) => g !== group);
+  }
+  $effect(() => () => tidy());
+  function remove(g: Group) {
+    if (g.dicts.length && !confirm(t('groupRemoveAsk', g.name))) return;
+    prefs.groups = prefs.groups.filter((x) => x.id !== g.id);
+    if (prefs.group === g.id) prefs.group = '';
+    chosen = '';
+  }
+  function auto(by: 'folders' | 'languages') {
+    const n = sortOut(dicts, by);
+    onsay(n ? count('groupsMade', n) : t('groupsSame'));
+  }
 
   const picked = (e: Event) => {
     const input = e.currentTarget as HTMLInputElement;
@@ -46,6 +110,15 @@
     d.id === working ? t('indexing') : d.state === 'new' ? t('waiting') : d.state === 'error' ? d.error : count('words', d.words);
 </script>
 
+{#snippet line(d: Dict, on: boolean)}
+  <button class={['text', { off: !d.enabled }]} onclick={() => oninfo(d)}>
+    <DictIcon id={d.id} name={d.name} {dark} ready={d.state === 'ready'} size={26} />
+    <span><b>{d.name}</b><small class={{ bad: d.state === 'error' }}>{formatName(d.format)}{#if d.from || d.to}&ensp;{pairName(d.from, d.to, '?')}{/if}&ensp;{status(d)}</small></span>
+  </button>
+  {#if d.id === working}<span class="bar"></span>{/if}
+  <input type="checkbox" role="switch" aria-label={d.name} checked={on} onchange={(e) => toggle(d, e.currentTarget.checked)} />
+{/snippet}
+
 {#if dicts.length === 0}
   <div class="welcome">
     <img src="./icon.svg" alt="" />
@@ -54,17 +127,45 @@
     <p class="dim">{t('formats')}</p>
   </div>
 {:else}
-  <Sortable items={dicts} onmove={(from, to) => dicts.splice(to, 0, ...dicts.splice(from, 1))} ondone={save}>
-    {#snippet row(d)}
-      <DictIcon id={d.id} name={d.name} {dark} ready={d.state === 'ready'} />
-      <button class={['text', { off: !d.enabled }]} onclick={() => oninfo(d)}>
-        <b>{d.name}</b>
-        <small class={{ bad: d.state === 'error' }}><em>{formatName(d.format)}{#if d.from || d.to}&ensp;{pairName(d.from, d.to, '?')}{/if}</em>&ensp;{status(d)}</small>
-        {#if d.id === working}<span class="bar"></span>{/if}
-      </button>
-      <input type="checkbox" role="switch" aria-label={d.name} checked={d.enabled} onchange={(e) => { d.enabled = e.currentTarget.checked; save(); }} />
-    {/snippet}
-  </Sortable>
+  <h1>{t('dicts')}</h1>
+  <div class="groups" role="tablist" aria-label={t('groups')}>
+    <button role="tab" aria-selected={!group} onclick={() => choose('')}>{t('groupEvery')}<small>{dicts.length}</small></button>
+    {#each prefs.groups as g (g.id)}
+      <button role="tab" aria-selected={group === g} onclick={() => choose(g.id)}>{g.name || t('groupNew')}<small>{g.dicts.length}</small></button>
+    {/each}
+    {#if prefs.groups.length}<button class="plus" aria-label={t('groupNew')} onclick={create}><Icon name="plus" /></button>
+    {:else}<button class="first" onclick={create}><Icon name="plus" />{t('groupNew')}</button>{/if}
+  </div>
+  {#if group}
+    <div class="about">
+      {#if naming}
+        <input bind:value={group.name} {@attach focus} type="text" maxlength="40" autocomplete="off" aria-label={t('groupName')} placeholder={t('groupNameSample')}
+          onblur={() => (naming = !group?.name.trim())} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+      {:else}
+        <button class="do" onclick={() => (naming = true)}><Icon name="pencil" />{t('rename')}</button>
+      {/if}
+      {#if favorites.folders.length > 1}
+        <select aria-label={t('groupFolder')} title={t('groupFolder')} value={group.folder ?? ''} onchange={(e) => (group!.folder = e.currentTarget.value || undefined)}>
+          <option value="">★ {t('folderAny')}</option>
+          {#each favorites.folders as f (f.id)}<option value={f.id}>★ {f.name}</option>{/each}
+        </select>
+      {/if}
+      <button class="do bad" onclick={() => remove(group!)}><Icon name="trash" />{t('remove')}</button>
+    </div>
+  {/if}
+  {#if dicts.length > 9}
+    <input class="filter" bind:value={filter} type="text" placeholder={t('dictsFilter')} aria-label={t('dictsFilter')} autocomplete="off" autocapitalize="off" spellcheck="false" />
+  {/if}
+  {#if shown.length}
+    <Sortable items={shown} onmove={move} ondone={() => !group && save()}>
+      {#snippet row(d)}{@render line(d, group ? true : d.enabled)}{/snippet}
+    </Sortable>
+  {/if}
+  {#if group && others.length}
+    <h2 class="rest">{t(members.length ? 'groupOthers' : 'groupChoose')}</h2>
+    <ul>{#each others as d (d.id)}<li>{@render line(d, false)}</li>{/each}</ul>
+  {/if}
+  {#if !shown.length && !others.length}<p class="busy">{t('nothing')}</p>{/if}
 {/if}
 
 {#if busy}<p class="busy">{busy}</p>{/if}
@@ -76,9 +177,12 @@
     <input bind:this={fileInput} type="file" multiple hidden onchange={picked} />
     <input bind:this={folderInput} type="file" webkitdirectory hidden onchange={picked} />
   {:else}
-    <button class="primary" disabled={!!busy} onclick={() => onadd()}>{t('addFolder')}</button>
+    <button class={dicts.length ? 'plain' : 'primary'} disabled={!!busy} onclick={() => onadd()}>{t(folders.length ? 'addMore' : 'addFolder')}</button>
   {/if}
 </div>
+{#if dicts.length > 1}
+  <p class="auto">{t('groupsAuto')}<button onclick={() => auto('languages')}>{t('groupsLanguages')}</button><button onclick={() => auto('folders')}>{t('groupsFolders')}</button></p>
+{/if}
 
 {#if folders.length || morphology.length}
   <div class="extra">
@@ -91,27 +195,178 @@
 {/if}
 
 <style>
-  .extra {
-    margin: 4px 12px 24px;
-    padding: 4px 4px 4px 16px;
-    border-radius: 18px;
-    background: var(--card);
-    box-shadow: var(--shadow);
+  h1 {
+    font-size: 26px;
+    margin: 10px 24px 12px;
   }
-  .extra p {
+  .groups {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0 7px 7px;
+  }
+  .groups button {
+    margin: 3px;
+    height: 36px;
+    max-width: 100%;
+    padding: 0 13px;
+    border-radius: 18px;
+    background: var(--soft);
+    font-size: 15px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .groups small {
+    margin-left: 6px;
+    color: inherit;
+    opacity: 0.65;
+  }
+  .groups [aria-selected='true'] {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .groups .plus {
+    width: 44px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    color: var(--accent);
+  }
+  .groups .first :global(svg) {
+    margin-right: 4px;
+  }
+  .groups .first :global(svg),
+  .groups .plus :global(svg) {
+    width: 20px;
+    height: 20px;
+  }
+  .about {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 0 10px 8px;
+  }
+  .about input {
+    flex: 1;
+    min-width: 180px;
+    height: 40px;
+    margin-right: 6px;
+  }
+  .about select {
+    max-width: 180px;
+    height: 36px;
+    font-size: 14px;
+  }
+  .do {
     display: flex;
     align-items: center;
-    gap: 14px;
-    margin: 0;
-    min-height: 52px;
+    height: 40px;
+    padding: 0 12px 0 8px;
+    font-size: 14px;
     color: var(--dim);
-    font-size: 15px;
   }
-  .extra span {
+  .do :global(svg) {
+    width: 18px;
+    height: 18px;
+    margin-right: 6px;
+  }
+  .about input,
+  .filter {
+    padding: 0 16px;
+    border: 0;
+    border-radius: 20px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+    color: var(--fg);
+    font: inherit;
+  }
+  .filter {
+    display: block;
+    width: calc(100% - 20px);
+    height: 42px;
+    margin: 0 10px 8px;
+  }
+  .rest {
+    margin: 16px 24px 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--dim);
+  }
+  ul {
+    list-style: none;
+    margin: 0 10px;
+    padding: 0;
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    padding-left: 12px;
+  }
+  li + li {
+    border-top: 1px solid var(--line);
+  }
+  .text {
     flex: 1;
     min-width: 0;
-    overflow-wrap: anywhere;
-    color: var(--fg);
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    text-align: left;
+  }
+  .text > span {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 6px 4px 10px;
+  }
+  .off {
+    opacity: 0.5;
+  }
+  b,
+  .text small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  b {
+    font-size: 15px;
+    line-height: 19px;
+    font-weight: 550;
+  }
+  .text small {
+    color: var(--dim);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .text .bad,
+  .bad {
+    color: var(--bad);
+  }
+  input[role='switch'] {
+    margin: 0 12px 0 4px;
+  }
+  .bar {
+    position: absolute;
+    left: 48px;
+    right: 12px;
+    bottom: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 / 40% 100% no-repeat;
+    animation: run 1.1s linear infinite;
+  }
+  @keyframes run {
+    from {
+      background-position-x: -60%;
+    }
+    to {
+      background-position-x: 160%;
+    }
   }
   .welcome {
     text-align: center;
@@ -134,52 +389,6 @@
     color: var(--dim);
     font-size: 14px;
   }
-  .off {
-    opacity: 0.5;
-  }
-  input[role='switch'] {
-    margin-right: 16px;
-  }
-  .text {
-    flex: 1;
-    min-width: 0;
-    padding: 10px 8px 10px 12px;
-    text-align: left;
-  }
-  b {
-    display: block;
-    font-weight: 550;
-    line-height: 1.3;
-    overflow-wrap: anywhere;
-  }
-  small {
-    color: var(--dim);
-    font-size: 13px;
-  }
-  em {
-    font-style: normal;
-    font-weight: 600;
-    margin-right: 4px;
-  }
-  .bad {
-    color: var(--bad);
-  }
-  .bar {
-    display: block;
-    height: 3px;
-    border-radius: 2px;
-    margin-top: 6px;
-    background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 / 40% 100% no-repeat var(--soft);
-    animation: run 1.1s linear infinite;
-  }
-  @keyframes run {
-    from {
-      background-position-x: -60%;
-    }
-    to {
-      background-position-x: 160%;
-    }
-  }
   .busy {
     text-align: center;
     color: var(--dim);
@@ -190,7 +399,47 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 10px;
-    padding: 20px 16px;
+    padding: 14px 16px 6px;
+  }
+  .actions button {
+    margin: 5px;
+  }
+  .auto {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+    padding: 0 16px 14px;
+    color: var(--dim);
+    font-size: 14px;
+  }
+  .auto button {
+    height: 40px;
+    padding: 0 0 0 10px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .extra {
+    margin: 4px 10px 24px;
+    padding: 2px 2px 2px 16px;
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+  }
+  .extra p {
+    display: flex;
+    align-items: center;
+    margin: 0;
+    min-height: 44px;
+    color: var(--dim);
+    font-size: 14px;
+  }
+  .extra span {
+    flex: 1;
+    min-width: 0;
+    margin-left: 12px;
+    overflow-wrap: anywhere;
+    color: var(--fg);
   }
 </style>

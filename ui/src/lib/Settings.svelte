@@ -8,6 +8,7 @@
 
   type Of<T> = { [K in keyof Prefs]: Prefs[K] extends T ? K : never }[keyof Prefs];
   const deep = [[0, t('no')], ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, String(n)] as const), [9, '9']] as const;
+  const android = native && /Android/.test(navigator.userAgent);
   const few = [1, 2, 3, 5, 7, 10, 15, 20].map((n) => [n, String(n)] as const);
 </script>
 
@@ -53,17 +54,23 @@
   <section>
     {@render toggle('tapWord', 'setTap', 'setTapAbout')}
     {@render toggle('autoplay', 'setAutoplay', 'setAutoplayAbout')}
-    {@render toggle('centerTypes', 'setCenter', prefs.centerTypes ? 'setCenterOn' : 'setCenterOff')}
-    {@render toggle('altBar', 'setAltBar', 'setAltBarAbout')}
+    <label class="row">
+      <span>{t('setArrows')}<small>{t('setArrowsAbout')}</small></span>
+      <select value={prefs.reader ? prefs.arrows || 'pages' : prefs.arrows} onchange={(e) => (prefs.arrows = e.currentTarget.value as Prefs['arrows'])}>
+        {#if !prefs.reader}<option value="">{t('off')}</option>{/if}
+        <option value="dicts">{t('arrowsDicts')}</option><option value="pages">{t('arrowsPages')}</option>
+      </select>
+    </label>
+    {#if android}{@render toggle('volumeKeys', 'setVolume')}{/if}
     {@render toggle('hideBars', 'setHideBars')}
-    {#if native && /Android/.test(navigator.userAgent)}{@render toggle('popupFull', 'setPopupFull', 'setPopupFullAbout')}{/if}
+    {#if android}{@render toggle('popupFull', 'setPopupFull', 'setPopupFullAbout')}{/if}
   </section>
 
   <h2>{t('tabs')}</h2>
   <section>
     <label class="row">
       <span>{t('setTabs')}<small>{t('setTabsAbout')}</small></span>
-      <select bind:value={prefs.tabs}><option value="cards">{t('tabsCards')}</option><option value="strip">{t('tabsStrip')}</option></select>
+      <select bind:value={prefs.tabs}><option value="strip">{t('tabsStrip')}</option><option value="cards">{t('tabsCards')}</option></select>
     </label>
     {@render toggle('holdTab', 'setHoldTab', prefs.holdTab ? 'setHoldTabOn' : 'setHoldTabOff')}
     {@render toggle('tabsBehind', 'setBehind', 'setBehindAbout')}
@@ -74,6 +81,7 @@
     {@render choose('deep', 'setDeep', deep, 'setDeepAbout')}
     {@render choose('matches', 'setMatches', [20, 50, 100, 200, 500].map((n) => [n, String(n)] as const))}
     {@render choose('historySize', 'setHistory', [[0, t('off')], ...[50, 100, 250, 500, 1000].map((n) => [n, String(n)] as const)])}
+    {@render toggle('stats', 'setStats', 'setStatsAbout')}
     <div class="row">
       <span>{t('history')}<small>{history}</small></span>
       <button class="reset" disabled={!history} onclick={onsave}>{t('save')}</button>
@@ -92,6 +100,7 @@
         <option value="">{t('themeSystem')}</option><option value="light">{t('themeLight')}</option><option value="dark">{t('themeDark')}</option>
       </select>
     </label>
+    {@render toggle('reader', 'setReader', 'setReaderAbout')}
   </section>
   {#each [['light', 'lightColors', '#f5f3ef', '#fffefc', '#12655f'], ['dark', 'darkColors', '#141615', '#1e2120', '#7fd1c8']] as const as [theme, title, bg, card, accent] (theme)}
     <details>

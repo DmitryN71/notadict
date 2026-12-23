@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.os.Build
 import android.view.View
@@ -19,6 +20,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import java.util.WeakHashMap
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -26,6 +30,30 @@ import kotlin.math.hypot
 interface Popup
 
 internal fun settings(context: Context) = context.getSharedPreferences("host", Context.MODE_PRIVATE)
+
+/** The page in each window. */
+private val pages = WeakHashMap<Activity, WebView>()
+
+/** Whether the volume keys turn pages. */
+internal var volumeKeys = false
+
+/** The system gives the bridge to the app to every frame, but articles come from strangers. */
+private const val NO_BRIDGE = "if (self !== top) Object.defineProperty(self, 'ipc', { value: undefined })"
+
+/** Keys that turn pages: volume keys when the user wants that, and the page keys of e-readers. */
+fun turnPage(activity: Activity, event: KeyEvent): Boolean {
+    val by = when (event.keyCode) {
+        KeyEvent.KEYCODE_VOLUME_DOWN -> if (volumeKeys) 1 else return false
+        KeyEvent.KEYCODE_VOLUME_UP -> if (volumeKeys) -1 else return false
+        KeyEvent.KEYCODE_PAGE_DOWN -> 1
+        KeyEvent.KEYCODE_PAGE_UP -> -1
+        else -> return false
+    }
+    val page = pages[activity] ?: return false
+    if (event.action == KeyEvent.ACTION_DOWN) page.evaluateJavascript("window.flipPage && flipPage($by)", null)
+    // The release is taken too, or the system would beep.
+    return true
+}
 
 /** What every window with the interface needs. */
 fun prepare(activity: Activity, webView: WebView) {
@@ -47,6 +75,10 @@ fun prepare(activity: Activity, webView: WebView) {
     }
     // They may have been handed out before the page was ready.
     ViewCompat.requestApplyInsets(content)
+    pages[activity] = webView
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+        WebViewCompat.addDocumentStartJavaScript(webView, NO_BRIDGE, setOf("*"))
+    }
     pinch(webView)
     takeBack(activity, webView)
 }
@@ -95,9 +127,9 @@ private fun pinch(webView: WebView) {
                     val cancel = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
                     view.onTouchEvent(cancel)
                     cancel.recycle()
-                    webView.evaluateJavascript("window.pinch?.(0)", null)
+                    webView.evaluateJavascript("window.pinch && pinch(0)", null)
                 }
-                if (taken) webView.evaluateJavascript("window.pinch?.(${span / start})", null)
+                if (taken) webView.evaluateJavascript("window.pinch && pinch(${span / start})", null)
             }
             // A finger lifted and put down again would make the size jump.
             MotionEvent.ACTION_POINTER_UP -> start = 0f

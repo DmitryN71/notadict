@@ -1,0 +1,294 @@
+<script lang="ts">
+  // What was looked up, by days, words and dictionaries.
+  import { backend, type Dict } from './backend';
+  import { keep, kept } from './favorites.svelte';
+  import { count, locale, t } from './i18n';
+  import Icon from './Icon.svelte';
+  import { prefs } from './settings.svelte';
+  import { clearStats, dayOf, daysAgo, stats, statsCsv, streak } from './stats.svelte';
+
+  let { dicts, onopen, onsay }: { dicts: Dict[]; onopen: (word: string, e?: Event) => void; onsay: (text: string) => void } = $props();
+
+  const WEEKS = 16;
+  let s = $derived(stats.now);
+  // Weeks are columns, and the last one ends with Sunday after today.
+  const ahead = (7 - new Date().getDay()) % 7;
+  const grid = Array.from({ length: WEEKS * 7 }, (_, i) => daysAgo(WEEKS * 7 - 1 - i - ahead));
+  const today = dayOf(new Date());
+  let chosen = $state(today);
+
+  const sum = (days: number, at: 0 | 1) => Array.from({ length: days }, (_, i) => s.days[dayOf(daysAgo(i))]?.[at] ?? 0).reduce((a, b) => a + b, 0);
+  const looked = (d: Date) => s.days[dayOf(d)]?.[0] ?? 0;
+  let most = $derived(Math.max(4, ...grid.map(looked)));
+  const shade = (n: number) => (n ? 0.25 + 0.75 * Math.sqrt(n / most) : 0);
+  const long = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' });
+  const months = new Intl.DateTimeFormat(locale, { month: 'short' });
+  let ofDay = $derived(Object.keys(s.words).filter((w) => s.words[w][1] === chosen || s.words[w][2] === chosen).reverse());
+  let hard = $derived(Object.entries(s.words).filter((w) => w[1][0] >= 3).sort((a, b) => b[1][0] - a[1][0] || b[1][2] - a[1][2]).slice(0, 12));
+  let used = $derived(dicts.filter((d) => s.dicts[d.id]).sort((a, b) => s.dicts[b.id] - s.dicts[a.id]).slice(0, 8));
+
+  async function save() {
+    if (await backend.save('words.csv', statsCsv(s)).catch(() => false)) onsay(t('saved'));
+  }
+  function clear() {
+    if (confirm(t('statsClearAsk'))) clearStats();
+  }
+</script>
+
+<h1>{t('progress')}</h1>
+{#if !Object.keys(s.words).length}
+  <p class="empty">{t(prefs.stats ? 'progressEmpty' : 'progressOff')}</p>
+{:else}
+  <div class="numbers">
+    <p><b>{(s.days[today]?.[0] ?? 0).toLocaleString()}</b>{t('progressToday')}</p>
+    <p><b>{sum(7, 0).toLocaleString()}</b>{t('progressWeek')}</p>
+    <p><b>{streak(s).toLocaleString()}</b>{t('progressStreak')}</p>
+    <p><b>{Object.keys(s.words).length.toLocaleString()}</b>{t('progressAll')}</p>
+  </div>
+
+  <section class="calendar">
+    <div class="months">{#each grid as d, i (i)}{#if i % 7 === 0 && d.getDate() <= 7}<span style:left={`${(i / 7 / WEEKS) * 100}%`}>{months.format(d)}</span>{/if}{/each}</div>
+    <div class="grid">
+      {#each Array(WEEKS) as _, w (w)}
+        <div class="week">
+          {#each grid.slice(w * 7, w * 7 + 7) as d (dayOf(d))}
+            <button class={{ on: chosen === dayOf(d) }} disabled={dayOf(d) > today} aria-label={`${long.format(d)}: ${count('words', looked(d))}`} onclick={() => (chosen = dayOf(d))}><i style:opacity={shade(looked(d))}></i></button>
+          {/each}
+        </div>
+      {/each}
+    </div>
+    <p class="day"><b>{chosen === today ? t('today') : long.format(grid.find((d) => dayOf(d) === chosen))}</b> {count('words', s.days[chosen]?.[0] ?? 0)}{#if s.days[chosen]?.[1]}, {t('progressNew', s.days[chosen][1].toLocaleString())}{/if}</p>
+    {#if ofDay.length}<div class="pieces">{#each ofDay.slice(0, 40) as w (w)}<button onclick={(e) => onopen(w, e)}>{w}</button>{/each}</div>{/if}
+  </section>
+
+  {#if hard.length}
+    <h2>{t('progressHard')}</h2>
+    <section>
+      {#each hard as [w, [n]] (w)}
+        <div class="row">
+          <button class="word" onclick={(e) => onopen(w, e)}>{w}<small>{count('times', n)}</small></button>
+          <button class={['icon', { on: kept(w) }]} aria-label={t('favoritesAdd')} disabled={kept(w)} onclick={() => { keep(w); onsay(t('kept', w)); }}><Icon name="star" /></button>
+        </div>
+      {/each}
+    </section>
+  {/if}
+  {#if used.length}
+    <h2>{t('progressDicts')}</h2>
+    <section class="used">
+      {#each used as d (d.id)}
+        <p><span>{d.name}</span><small>{s.dicts[d.id].toLocaleString()}</small><i style:width={`${(s.dicts[d.id] / s.dicts[used[0].id]) * 100}%`}></i></p>
+      {/each}
+    </section>
+  {/if}
+  <div class="tools"><button onclick={save}>{t('statsSave')}</button><button onclick={clear}>{t('statsClear')}</button></div>
+  <p class="local">{t('progressLocal')}</p>
+{/if}
+
+<style>
+  h1 {
+    font-size: 26px;
+    margin: 10px 24px 14px;
+  }
+  h2 {
+    margin: 20px 24px 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--dim);
+  }
+  .empty,
+  .local {
+    color: var(--dim);
+    text-align: center;
+    line-height: 1.5;
+  }
+  .empty {
+    margin: 14vh auto;
+    padding: 0 40px;
+    max-width: 380px;
+  }
+  .local {
+    margin: 0 24px 24px;
+    font-size: 13px;
+  }
+  .numbers {
+    display: flex;
+    margin: 0 12px 12px;
+  }
+  .numbers p {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 0 4px;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.25;
+    color: var(--dim);
+  }
+  .numbers b {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 28px;
+    line-height: 1.2;
+    font-weight: 650;
+    color: var(--accent);
+  }
+  section {
+    margin: 0 12px;
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .calendar {
+    padding: 12px 14px 14px;
+  }
+  .months {
+    position: relative;
+    height: 18px;
+    font-size: 12px;
+    color: var(--dim);
+  }
+  .months span {
+    position: absolute;
+  }
+  .grid {
+    display: flex;
+    margin: 0 -1.5px;
+  }
+  .week {
+    flex: 1;
+    min-width: 0;
+  }
+  .week button {
+    display: block;
+    position: relative;
+    width: 100%;
+    padding: 0 0 100%;
+    opacity: 1;
+  }
+  .week button:disabled {
+    visibility: hidden;
+  }
+  .week button::before,
+  .week i {
+    content: '';
+    position: absolute;
+    top: 1.5px;
+    right: 1.5px;
+    bottom: 1.5px;
+    left: 1.5px;
+    border-radius: 4px;
+    background: var(--soft);
+  }
+  .week i {
+    background: var(--accent);
+  }
+  .week .on::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    border: 2px solid var(--fg);
+    border-radius: 6px;
+  }
+  .day {
+    margin: 12px 2px 0;
+    font-size: 14px;
+    color: var(--dim);
+  }
+  .day b {
+    margin-right: 4px;
+    color: var(--fg);
+  }
+  .pieces {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 8px -3px -3px;
+  }
+  .pieces button {
+    margin: 3px;
+    min-height: 34px;
+    max-width: 100%;
+    padding: 4px 12px;
+    border-radius: 17px;
+    background: var(--soft);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+  }
+  .row + .row {
+    border-top: 1px solid var(--line);
+  }
+  .word {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 6px 4px 6px 16px;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  small {
+    margin-left: 12px;
+    color: var(--dim);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .row .icon {
+    height: 44px;
+    color: var(--dim);
+  }
+  .row .icon.on {
+    color: var(--accent);
+    opacity: 1;
+  }
+  .used {
+    padding: 6px 16px 14px;
+  }
+  .used p {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 10px 0 0;
+    font-size: 14px;
+  }
+  .used span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .used i {
+    flex: none;
+    display: block;
+    height: 5px;
+    margin-top: 5px;
+    border-radius: 3px;
+    background: var(--accent);
+  }
+  .used p::after {
+    content: '';
+    flex: 1 0 0;
+  }
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 18px 16px 10px;
+  }
+  .tools button {
+    min-height: 40px;
+    margin: 4px;
+    padding: 0 16px;
+    border-radius: 20px;
+    background: var(--soft);
+    font-size: 14px;
+  }
+</style>

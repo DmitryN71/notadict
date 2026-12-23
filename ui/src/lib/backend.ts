@@ -1,5 +1,5 @@
 // The one place that knows whether we are in an app or in a browser.
-import { invoke } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 // Left out of app builds, see vite.config.ts.
 import { browser } from '#browser';
 import type { Look } from './settings.svelte';
@@ -76,7 +76,7 @@ interface Methods {
   files: [{ id: string }, string[]];
   warm: [{}, null];
   forget: [{ id: string }, null];
-  article: [{ id: string; word: string; look: Look }, { html: string; count: number }];
+  article: [{ id: string; word: string; look: Look }, { html: string }];
   media: [{ id: string; name: string }, { mime: string; data: string }];
   icon: [{ id: string }, { mime: string; data: string } | null];
 }
@@ -85,6 +85,8 @@ export interface Backend {
   /** Apps read a folder in place; a browser has to copy files into its storage. */
   copies: boolean;
   call<M extends keyof Methods>(method: M, args: Methods[M][0]): Promise<Methods[M][1]>;
+  /** The address of an article, when the host can serve it with its pictures and styles. */
+  page?(id: string, word: string, look: Look): string;
   /** Lets the user choose dictionaries. False when nothing was chosen. */
   add(files?: File[], progress?: (name: string, part: number) => void): Promise<boolean>;
   /** Deletes files for good. */
@@ -111,6 +113,8 @@ export interface Backend {
   onQuery(f: (text: string) => void): void;
   /** Words from other apps open on the whole screen. */
   popupFull(full: boolean): void;
+  /** Volume keys turn pages while it is on. */
+  volumeKeys(on: boolean): void;
   /** From the popup to the app itself. */
   openMain(word: string): void;
   close(): void;
@@ -121,6 +125,7 @@ export const native = '__TAURI_INTERNALS__' in window;
 const app: Backend = {
   copies: false,
   call: (method, args) => invoke('call', { method, args }),
+  page: (id, word, look) => `${convertFileSrc('', 'dict')}page/${id}/${encodeURIComponent(word)}?${encodeURIComponent(JSON.stringify(look))}`,
   add: () => invoke('add_folder'),
   remove: (paths) => invoke('delete_files', { paths }),
   folders: () => invoke('folders'),
@@ -141,6 +146,7 @@ const app: Backend = {
   },
   start: () => invoke('take_query'),
   popupFull: (full) => void invoke('popup_full', { full }),
+  volumeKeys: (on) => void invoke('volume_keys', { on }),
   openMain: (word) => void invoke('open_main', { word }),
   close: () => void invoke('close'),
 };

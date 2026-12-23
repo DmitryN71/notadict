@@ -41,6 +41,9 @@
   let frame = $state<HTMLIFrameElement>();
   let near = $state(false);
   let html = $state('');
+  let src = $state('');
+  /** Stays in memory once it was opened. */
+  let loaded = $state(false);
   let error = $state('');
   let height = $state(0);
   let ready = $state(false);
@@ -55,9 +58,17 @@
   });
 
   $effect(() => {
-    if (!near || !open) return;
+    if (open) loaded = true;
+  });
+  /** As text, so that an equal answer from a new lookup does not load the article again. */
+  let asked = $derived(JSON.stringify({ id, word, look }));
+  $effect(() => {
+    if (!near || !loaded) return;
+    const { id, word, look } = JSON.parse(asked);
     let stale = false;
     ready = false;
+    error = '';
+    if (backend.page) return void (src = backend.page(id, word, { ...look, scale: untrack(() => scale) }));
     backend.call('article', { id, word, look: { ...look, scale: untrack(() => scale) } }).then(
       (a) => !stale && (html = a.html),
       (e) => !stale && (error = String(e)),
@@ -85,6 +96,7 @@
     if (!frame || e.source !== frame.contentWindow) return;
     const m = e.data;
     if (m.type === 'size') {
+      if (!m.height) return;
       height = m.height;
       onsize();
     } else if (m.type === 'ready') {
@@ -96,6 +108,7 @@
       if (m.text === finding || !m.count) onmessage({ type: 'found', id, count: m.count });
       if (mark >= 0) send({ type: 'mark', index: mark });
     }
+    else if (m.type === 'failed') error = m.text;
     else if (m.type === 'sound') void sound(m.name);
     else if (m.type === 'lookup' || m.type === 'open' || m.type === 'select' || m.type === 'scale' || m.type === 'touch') onmessage(m);
   }
@@ -113,18 +126,19 @@
 <svelte:window onmessage={receive} />
 
 <section bind:this={card} data-dict={id}>
-  <button class="head" style:background={colored ? `hsl(${hue} ${dark ? '32% 22%' : '62% 88%'})` : null}
-    style:color={colored ? `hsl(${hue} ${dark ? '50% 80%' : '60% 25%'})` : null} onclick={() => (open = !open)} aria-expanded={open}>
+  <button class="head" style:background={colored ? `hsl(${hue}, ${dark ? '32%, 22%' : '62%, 88%'})` : null}
+    style:color={colored ? `hsl(${hue}, ${dark ? '50%, 80%' : '60%, 25%'})` : null} onclick={() => (open = !open)} aria-expanded={open}>
     <DictIcon {id} {name} {dark} size={22} />
     <b>{name}</b>
     <i class={{ open }}><Icon name="down" /></i>
   </button>
   {#if error}<p class="error">{error}</p>{/if}
-  {#if open}
-    <div class="body" style:height={height ? `${height}px` : '96px'}>
-      {#if html}
-        {#key html}
-          <iframe bind:this={frame} class={{ ready }} title={name} sandbox="allow-scripts" srcdoc={html}></iframe>
+  {#if loaded}
+    <div class={['body', { open }]} style:height={open ? `${height || 96}px` : '0'}>
+      {#if html || src}
+        {#key html || src}
+          <iframe bind:this={frame} class={{ ready }} title={name} sandbox="allow-scripts" srcdoc={html || undefined} src={src || undefined}
+            style:height={`${height || 96}px`}></iframe>
         {/key}
       {/if}
     </div>
@@ -134,8 +148,8 @@
 <style>
   section {
     background: var(--card);
-    border-radius: 18px;
-    margin: 0 12px 12px;
+    border-radius: 16px;
+    margin: 0 10px 10px;
     overflow: hidden;
     box-shadow: var(--shadow);
   }
@@ -144,7 +158,7 @@
     align-items: center;
     gap: 10px;
     width: 100%;
-    min-height: 46px;
+    min-height: 42px;
     padding: 0 10px 0 14px;
     text-align: left;
     font-size: 13px;
@@ -168,11 +182,14 @@
   }
   .body {
     overflow: hidden;
+    visibility: hidden;
+  }
+  .body.open {
+    visibility: inherit;
   }
   iframe {
     display: block;
     width: 100%;
-    height: 100%;
     border: 0;
     opacity: 0;
     color-scheme: inherit;

@@ -2,7 +2,7 @@ use dict_core::{Engine, Error, Result, Source, Store, Vfs};
 use dict_host::{Host, HostExt};
 use serde_json::Value;
 use std::{path::PathBuf, sync::Arc};
-use tauri::{async_runtime::spawn_blocking, Manager, State, WebviewWindow, Wry};
+use tauri::{async_runtime::spawn_blocking, http, Manager, State, WebviewWindow, Wry};
 
 struct Files(Host<Wry>);
 impl Vfs for Files {
@@ -103,6 +103,10 @@ async fn popup_full(window: WebviewWindow, full: bool) -> Answer<()> {
     on_host(window, move |h, _| h.popup_full(full)).await
 }
 #[tauri::command]
+async fn volume_keys(window: WebviewWindow, on: bool) -> Answer<()> {
+    on_host(window, move |h, _| h.volume_keys(on)).await
+}
+#[tauri::command]
 async fn open_main(window: WebviewWindow, word: String) -> Answer<()> {
     on_host(window, move |h, w| h.open_main(w, &word)).await
 }
@@ -111,10 +115,33 @@ async fn close(window: WebviewWindow) -> Answer<()> {
     on_host(window, |h, w| h.close(w)).await
 }
 
+/// Where articles and their files are served, see `convertFileSrc` in the interface.
+const ORIGIN: &str = if cfg!(any(target_os = "android", windows)) { "http://dict.localhost" } else { "dict://localhost" };
+
+fn answer(engine: &Engine, path: &str) -> http::Response<Vec<u8>> {
+    let base = http::Response::builder().header("Access-Control-Allow-Origin", "*");
+    let answer = match engine.serve(ORIGIN, path) {
+        // The space keeps wry from adding the bridge to the app to articles on old
+        // WebViews: it looks for a type that begins with "text/html".
+        Some(("text/html", data)) => base.header("Content-Type", " text/html;charset=utf-8").body(data.to_vec()),
+        Some((mime, data)) => {
+            let charset = if mime.starts_with("text/") { ";charset=utf-8" } else { "" };
+            base.header("Content-Type", format!("{mime}{charset}")).header("Cache-Control", "max-age=3600").body(data.to_vec())
+        }
+        None => base.status(404).body(Vec::new()),
+    };
+    answer.unwrap_or_default()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(dict_host::init())
+        .register_asynchronous_uri_scheme_protocol("dict", |ctx, request, responder| {
+            let Some(engine) = ctx.app_handle().try_state::<Arc<Engine>>() else { return };
+            let engine = engine.inner().clone();
+            spawn_blocking(move || responder.respond(answer(&engine, &request.uri().to_string()[ORIGIN.len()..])));
+        })
         .setup(|app| {
             let dir = app.path().app_data_dir()?.join("index");
             std::fs::create_dir_all(&dir)?;
@@ -124,7 +151,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             call, add_folder, folders, forget_folder, delete_files, speak, open_url, paste, copy, share, language_names, save, take_query, theme, popup_full,
-            open_main, close
+            volume_keys, open_main, close
         ])
         .build(tauri::generate_context!())
         .expect("the app could not start")

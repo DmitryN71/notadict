@@ -57,6 +57,7 @@ export function browser(): Backend {
     start: async () => ({ query: new URLSearchParams(location.search).get('q') ?? undefined }),
     onQuery: () => {},
     popupFull: () => {},
+    volumeKeys: () => {},
     openMain: () => {},
     close: () => {},
   };

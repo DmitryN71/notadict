@@ -33,7 +33,7 @@
   <img {src} alt="" style:width={`${size}px`} style:height={`${size}px`} onerror={() => (src = '')} />
 {:else}
   <span aria-hidden="true" style:width={`${size}px`} style:height={`${size}px`} style:font-size={`${size * 0.5}px`}
-    style:background={`hsl(${hue} ${dark ? '32% 26%' : '58% 87%'})`} style:color={`hsl(${hue} ${dark ? '50% 80%' : '60% 27%'})`}>{letter}</span>
+    style:background={`hsl(${hue}, ${dark ? '32%, 26%' : '58%, 87%'})`} style:color={`hsl(${hue}, ${dark ? '50%, 80%' : '60%, 27%'})`}>{letter}</span>
 {/if}
 
 <style>

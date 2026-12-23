@@ -128,6 +128,11 @@ impl<R: Runtime> Host<R> {
         self.run::<Value>("popupFull", json!({ "full": full })).map(drop)
     }
 
+    /// Whether the volume keys turn pages.
+    pub fn volume_keys(&self, on: bool) -> Result<(), String> {
+        self.run::<Value>("volumeKeys", json!({ "full": on })).map(drop)
+    }
+
     /// Leaves the popup for the app itself.
     pub fn open_main(&self, w: &WebviewWindow<R>, word: &str) -> Result<(), String> {
         self.run_in::<Value>(w, "openMain", json!({ "word": word })).map(drop)

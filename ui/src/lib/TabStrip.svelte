@@ -4,23 +4,29 @@
   import Icon from './Icon.svelte';
   import type { Tab } from './tabs';
 
-  let { tabs, tab, wide, onopen, onclose, onnew }: {
+  import { count } from './i18n';
+  import { prefs } from './settings.svelte';
+
+  let { tabs, tab, wide, onopen, onclose, onnew, onall }: {
     tabs: Tab[];
     tab: number;
     wide: boolean;
     onopen: (t: Tab) => void;
     onclose: (t: Tab) => void;
     onnew: () => void;
+    /** Show them all as cards. */
+    onall: () => void;
   } = $props();
 
   let strip: HTMLElement;
   $effect(() => {
     void tabs.length;
     const on = strip.querySelector<HTMLElement>(`[data-tab="${tab}"]`);
-    if (on) strip.scrollTo({ left: on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
+    if (on) strip.scrollTo({ left: on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2, behavior: prefs.reader ? 'auto' : 'smooth' });
   });
 </script>
 
+<div class="bar">
 <div class={['strip', { wide }]} bind:this={strip} role="tablist">
   {#each tabs as item (item.id)}
     <div class={['tab', { on: item.id === tab }]} data-tab={item.id}>
@@ -31,15 +37,29 @@
   {/each}
   <button class="new" aria-label={t('tabNew')} onclick={onnew}><Icon name="plus" /></button>
 </div>
+<button class="all" aria-label={count('tabsOpen', tabs.length)} onclick={onall}><b class="count">{tabs.length}</b></button>
+</div>
 
 <style>
+  .bar {
+    display: flex;
+    flex: none;
+  }
+  .all {
+    flex: none;
+    width: 46px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+  }
   .strip {
+    flex: 1;
+    min-width: 0;
     position: relative;
     display: flex;
     align-items: flex-end;
-    flex: none;
-    height: 44px;
-    padding: 0 10px;
+    height: 42px;
+    padding: 0 0 0 10px;
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
@@ -52,14 +72,14 @@
     display: flex;
     align-items: center;
     max-width: 200px;
-    height: 38px;
+    height: 36px;
     margin-right: 3px;
     border-radius: 14px 14px 0 0;
     background: var(--soft);
     color: var(--dim);
   }
   .on {
-    height: 42px;
+    height: 40px;
     background: var(--card);
     color: var(--fg);
     font-weight: 600;

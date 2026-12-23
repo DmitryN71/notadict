@@ -115,7 +115,7 @@ fn main() {
             let mut found: Vec<String> = Vec::new();
             match &shown {
                 Err(e) => found.push(format!("error: {e}")),
-                Ok(v) if v["count"] == 0 => found.push("no article".into()),
+                Ok(v) if !v["html"].as_str().unwrap().contains("<article") => found.push("no article".into()),
                 Ok(v) => {
                     let html = v["html"].as_str().unwrap();
                     let body = html.split_once("</head>").map_or("", |b| b.1);

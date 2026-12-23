@@ -2,6 +2,7 @@
   // Open words as cards. Swiping one aside closes it.
   import { t } from './i18n';
   import Icon from './Icon.svelte';
+  import { prefs } from './settings.svelte';
   import type { Tab } from './tabs';
 
   let { tabs, tab, onopen, onclose, oncloseall, onnew }: {
@@ -26,7 +27,8 @@
     start = { x: e.clientX, y: e.clientY };
   }
   function move(e: PointerEvent) {
-    if (!held) return;
+    // Screens of electronic ink cannot keep up with a finger.
+    if (!held || prefs.reader) return;
     const x = e.clientX - start.x;
     if (!moved && Math.abs(x) > 10) {
       moved = true;

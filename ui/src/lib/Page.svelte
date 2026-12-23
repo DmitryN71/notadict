@@ -1,0 +1,231 @@
+<script lang="ts">
+  // Everything the dictionaries have about one word.
+  import { tick, type Snippet } from 'svelte';
+  import type { Dict } from './backend';
+  import Card, { type FrameMessage } from './Card.svelte';
+  import { muted } from './groups.svelte';
+  import { t } from './i18n';
+  import NoteCard from './NoteCard.svelte';
+  import type { WordPage } from './page.svelte';
+  import { closed, prefs, store, type Look } from './settings.svelte';
+  import Sites from './Sites.svelte';
+
+  let { page, active, dark, looks, finding, mark, onmessage, onmove, onopen, onall, onnote, similar }: {
+    page: WordPage;
+    active: boolean;
+    dark: boolean;
+    looks: Omit<Look, 'scale'>;
+    finding: string;
+    mark?: { id: string; index: number };
+    onmessage: (m: FrameMessage) => void;
+    /** The page was scrolled, by so much. */
+    onmove: (by: number) => void;
+    onopen: (word: string, e?: Event) => void;
+    /** Search in all dictionaries instead of the chosen ones. */
+    onall: () => void;
+    onnote: () => void;
+    /** Words to offer when there is no such word. */
+    similar?: Snippet;
+  } = $props();
+
+  let main: HTMLElement;
+  let found = $derived(page.found);
+  let shown = $derived(found?.dicts.slice(0, prefs.stopAfter && !page.everything ? prefs.stopAfter : undefined) ?? []);
+  const isOpen = (id: string, i: number) => page.opened[id] ?? (!closed[id] && (!prefs.collapseAfter || i < prefs.collapseAfter));
+  let how: ScrollBehavior = $derived(prefs.reader ? 'auto' : 'smooth');
+
+  /** Set by a jump: the last cards may be too short to reach the top. */
+  let pinned = '';
+  let lastTop = 0;
+
+  $effect(() => {
+    page.view = { jump, turn, flip, free };
+    return () => (page.view = undefined);
+  });
+  $effect(() => {
+    if (found && page.want) void tick().then(() => (main.scrollTop = page.want));
+  });
+
+  // Frames report their heights one by one; keep trying until the place exists.
+  function onsize() {
+    if (page.want) void tick().then(() => (main.scrollTop = page.want));
+    else if (pinned) void tick().then(() => pinned && bring(pinned, 'auto'));
+  }
+  function onscroll() {
+    if (!active) return;
+    const at = main.scrollTop;
+    if (Math.abs(at - page.want) < 2) page.want = 0;
+    if (!page.want) page.scroll = at;
+    if (Math.abs(at - lastTop) > 12) {
+      onmove(at < 80 ? -1 : at - lastTop);
+      lastTop = at;
+    }
+    look();
+  }
+  function look() {
+    const top = main.getBoundingClientRect().top + 80;
+    let id = '';
+    for (const c of main.querySelectorAll<HTMLElement>('[data-dict]')) {
+      if (id && c.getBoundingClientRect().top > top) break;
+      id = c.dataset.dict!;
+    }
+    const at = main.scrollTop;
+    if (pinned) id = pinned;
+    else if (at > 0 && at + main.clientHeight >= main.scrollHeight - 2) id = shown[shown.length - 1]?.id ?? id;
+    page.current = id;
+  }
+  const card = (id: string) => main.querySelector(`[data-dict="${id}"]`);
+  const from = (el: Element) => el.getBoundingClientRect().top - main.getBoundingClientRect().top;
+  function bring(id: string, behavior: ScrollBehavior) {
+    const c = card(id);
+    if (c) main.scrollBy({ top: from(c) - 8, behavior });
+  }
+  function free() {
+    page.want = 0;
+    pinned = '';
+  }
+  function jump(id: string) {
+    const i = shown.findIndex((d) => d.id === id);
+    if (i < 0) return;
+    if (!isOpen(id, i)) toggle(id, i, true);
+    page.want = 0;
+    pinned = page.current = id;
+    bring(id, how);
+  }
+  function turn(by: number) {
+    const i = shown.findIndex((d) => d.id === page.current);
+    const c = card(page.current);
+    // Up goes to the start of the dictionary being read first.
+    const inside = by < 0 && !pinned && c && from(c) < 0;
+    jump(shown[(i + (inside ? 0 : by) + shown.length) % shown.length]?.id);
+  }
+  function flip(by: number) {
+    free();
+    // A little of what was read stays, so that the eye finds its place.
+    main.scrollBy({ top: by * (main.clientHeight - 48), behavior: how });
+  }
+  function toggle(id: string, i: number, on: boolean) {
+    page.opened[id] = on;
+    // Remembered, unless the card was folded only for its place on the page.
+    if (on) delete closed[id];
+    else if (!prefs.collapseAfter || i < prefs.collapseAfter) closed[id] = true;
+    store('closed', closed);
+  }
+
+  function receive(m: FrameMessage) {
+    if (m.type === 'touch') free();
+    else if (m.type === 'found') page.hits[m.id] = m.count;
+    else if (m.type === 'scroll') {
+      const box = main.getBoundingClientRect();
+      main.scrollBy({ top: m.top - box.top - (m.center ? box.height / 3 : 8), behavior: m.center ? 'auto' : how });
+    } else {
+      if (m.type === 'voice') page.voices[m.id] = m.name;
+      onmessage(m);
+    }
+  }
+</script>
+
+<main class={{ active }} bind:this={main} {onscroll} onpointerdown={free} onwheel={free} aria-hidden={!active}>
+  {#if found}
+    <NoteCard word={found.word} onedit={onnote} />
+    {#if found.dicts.length}
+      {#if found.word !== page.word}<p class="hint">{t('baseForm', page.word)}</p>{/if}
+      {#each shown as d, i (d.id)}
+        <Card id={d.id} name={d.name} word={d.word} look={looks} scale={prefs.scale} colored={prefs.colored} {dark} eager={i < 3 || !!finding}
+          {finding} mark={mark?.id === d.id ? mark.index : -1} bind:open={() => isOpen(d.id, i), (v) => toggle(d.id, i, v)} onmessage={receive} {onsize} />
+      {/each}
+      {#if shown.length < found.dicts.length}
+        <button class="plain rest" onclick={() => (page.everything = true)}>{t('showMore', String(found.dicts.length - shown.length))}</button>
+      {/if}
+      <Sites word={found.word} />
+    {:else}
+      <div class="none"><h2>{page.word}</h2><p>{t('notIn')}</p>
+        {#if prefs.group || muted.ids.length}<button class="plain" onclick={onall}>{t('searchAll')}</button>{/if}
+        {#if found.parts.some((p) => p.word)}
+          <p class="parts">{t('parts')}</p>
+          <div class="pieces">
+            {#each found.parts as p, i (i)}
+              {#if p.word}<button onclick={(e) => onopen(p.word!, e)}>{p.text}</button>{:else}<span>{p.text}</span>{/if}
+            {/each}
+          </div>
+        {/if}
+      </div>
+      <Sites word={page.word} />
+      {#if active}{@render similar?.()}{/if}
+    {/if}
+  {/if}
+</main>
+
+<style>
+  /* Pages that wait keep their size and place, so nothing is drawn anew. */
+  main {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding-top: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    visibility: hidden;
+    pointer-events: none;
+    background: var(--bg);
+  }
+  main.active {
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .hint {
+    margin: 0;
+    padding: 4px 24px 12px;
+    color: var(--dim);
+    font-size: 14px;
+  }
+  .rest {
+    display: block;
+    margin: 4px auto 20px;
+  }
+  .none {
+    padding: 24px 24px 12px;
+  }
+  .none h2 {
+    margin: 0 0 4px;
+    overflow-wrap: anywhere;
+  }
+  .none p {
+    margin: 0 0 14px;
+    color: var(--dim);
+  }
+  .none .parts {
+    margin: 20px 0 8px;
+  }
+  .pieces {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 0 -4px;
+  }
+  .pieces > * {
+    margin: 4px;
+  }
+  .pieces button {
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 20px;
+    background: var(--soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .pieces span {
+    color: var(--dim);
+  }
+  :global(.wide) main > :global(*) {
+    width: calc(100% - 32px);
+    max-width: 860px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  :global(.floating) main {
+    padding: 76px 0 64px;
+  }
+</style>

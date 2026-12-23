@@ -1,4 +1,5 @@
 use crate::{
+    adapt::Adapt,
     bad,
     fold::{base_forms, fold},
     formats::{self, resource_key, Article, Dictionary, Meta, Sink},
@@ -118,6 +119,8 @@ pub struct Engine {
     /// Several windows may want the same index.
     indexing: Mutex<()>,
     job: Mutex<Option<texts::Job>>,
+    /// Files that `serve` gave last.
+    served: Mutex<Vec<(String, Arc<Vec<u8>>)>>,
 }
 
 /// Words inside a phrase that can lead to it.
@@ -165,7 +168,7 @@ impl Engine {
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
         let files = Files { vfs: vfs.clone(), real: HashMap::new() };
-        Engine { vfs, store, files: RwLock::new(Arc::new(files)), slots: RwLock::default(), settings: Mutex::new(settings), morphs: RwLock::default(), indexing: Mutex::default(), job: Mutex::default() }
+        Engine { vfs, store, files: RwLock::new(Arc::new(files)), slots: RwLock::default(), settings: Mutex::new(settings), morphs: RwLock::default(), indexing: Mutex::default(), job: Mutex::default(), served: Mutex::default() }
     }
 
     /// One entry point for every host. Errors come back as text for the user.
@@ -270,6 +273,7 @@ impl Engine {
             slots.push(Slot { info, live });
         }
         *self.slots.write().unwrap() = slots;
+        self.served.lock().unwrap_or_else(|e| e.into_inner()).clear();
         self.apply_settings();
         Ok(self.dicts())
     }
@@ -638,13 +642,63 @@ impl Engine {
 
     /// A complete page with all articles of one dictionary for a word.
     fn article(&self, id: &str, word: &str, look: render::Look) -> Result<Value> {
+        let html = self.page(id, word, look, None)?;
+        Ok(json!({ "html": html }))
+    }
+
+    /// With an origin, the page takes its files from there through `serve`.
+    fn page(&self, id: &str, word: &str, look: render::Look, origin: Option<&str>) -> Result<String> {
         let (info, live) = self.live(id)?;
         let mut articles = Vec::new();
         let mut seen = HashSet::new();
         live.collect(word, false, &mut seen, &mut articles, 0)?;
         let files = self.files.read().unwrap().clone();
-        let html = render::page(&info.meta.format, &articles, &look, &|name| live.resource(&files, name));
-        Ok(json!({ "html": html, "count": articles.len() }))
+        let resolve = |name: &str| live.resource(&files, name);
+        let from = match origin {
+            Some(origin) => render::Files::Served(origin, format!("/file/{id}/{}/", letter(look.adapt()))),
+            None => render::Files::Embedded(&resolve),
+        };
+        Ok(render::page(&info.meta.format, &articles, &look, from))
+    }
+
+    /// Answers a web view that loads articles from an address of the app:
+    /// `/page/<dictionary>/<word>?<look as JSON>` and `/file/<dictionary>/<colours>/<name>`.
+    /// Then big pictures do not hold back the text, and a style sheet is read once.
+    pub fn serve(&self, origin: &str, path: &str) -> Option<(&'static str, Arc<Vec<u8>>)> {
+        let mut parts = path.trim_start_matches('/').splitn(3, '/');
+        let (kind, id, rest) = (parts.next()?, parts.next()?, parts.next()?);
+        if kind == "page" {
+            let (word, look) = rest.split_once('?').unwrap_or((rest, ""));
+            let look = serde_json::from_str(&render::url_decode(look)).unwrap_or_default();
+            let page = self.page(id, &render::url_decode(word), look, Some(origin));
+            let html = page.unwrap_or_else(|e| format!("<!doctype html><script>parent.postMessage({{type:'failed',text:{}}},'*')</script>", json!(e.to_string())));
+            return Some(("text/html", Arc::new(html.into_bytes())));
+        }
+        let (letter, name) = rest.split_once('/').filter(|_| kind == "file")?;
+        let name = render::url_decode(name.split(['?', '#']).next()?);
+        let key = format!("{id}/{letter}/{name}");
+        let mut kept = self.served.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(i) = kept.iter().position(|k| k.0 == key) {
+            let hit = kept.remove(i);
+            kept.push(hit.clone());
+            return Some((render::mime(&name), hit.1));
+        }
+        drop(kept);
+        let live = self.live(id).ok()?.1;
+        let files = self.files.read().unwrap().clone();
+        // Style sheets name files next to themselves or in the root of the dictionary.
+        let mut places = std::iter::successors(Some(name.as_str()), |n| Some(n.split_once('/')?.1));
+        let found = places.find_map(|n| live.resource(&files, n))?;
+        let data = Arc::new(render::served(&name, found, adapt_of(letter)));
+        // Styles, scripts and icons come with every article; big pictures do not.
+        if data.len() < 1 << 20 {
+            let mut kept = self.served.lock().unwrap_or_else(|e| e.into_inner());
+            kept.push((key, data.clone()));
+            while kept.len() > 40 {
+                kept.remove(0);
+            }
+        }
+        Some((render::mime(&name), data))
     }
 
     fn media(&self, id: &str, name: &str) -> Result<Value> {
@@ -683,6 +737,17 @@ impl Engine {
         };
         Ok(packed(mime, &data))
     }
+}
+
+fn letter(a: Adapt) -> &'static str {
+    match a {
+        Adapt::No => "n",
+        Adapt::Dark => "d",
+        Adapt::Light => "l",
+    }
+}
+fn adapt_of(letter: &str) -> Adapt {
+    [Adapt::Dark, Adapt::Light].into_iter().find(|a| self::letter(*a) == letter).unwrap_or(Adapt::No)
 }
 
 fn packed(mime: &str, data: &[u8]) -> Value {
