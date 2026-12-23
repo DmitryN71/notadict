@@ -6,6 +6,7 @@
 
 use crate::formats::dsl::escape;
 use base64::Engine as _;
+use serde::Deserialize;
 
 pub type Resolver<'a> = dyn Fn(&str) -> Option<Vec<u8>> + 'a;
 
@@ -16,7 +17,34 @@ const POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; script-src 
 /// Enough for any sane article; keeps a broken one from eating all memory.
 const EMBED_LIMIT: usize = 24 << 20;
 
-pub fn page(format: &str, articles: &[String], dark: bool, resolve: &Resolver) -> String {
+/// How the reader wants articles to look.
+#[derive(Deserialize)]
+#[serde(default)]
+pub struct Look {
+    pub dark: bool,
+    /// Font size in percent.
+    pub scale: u32,
+    /// No margins, tighter lines.
+    pub condensed: bool,
+    /// Show optional parts (usually examples) without asking.
+    pub extra: bool,
+    /// Mark stressed vowels with colour instead of an accent.
+    pub stress: bool,
+    /// Whose text colours to use: 0 the dictionary's, 1 adapted in the dark
+    /// theme, 2 always adapted.
+    pub colors: u8,
+    /// Tapping a word looks it up.
+    pub tap: bool,
+    /// The user's own style sheet, last in the page.
+    pub css: String,
+}
+impl Default for Look {
+    fn default() -> Self {
+        Look { dark: false, scale: 100, condensed: false, extra: true, stress: false, colors: 1, tap: false, css: String::new() }
+    }
+}
+
+pub fn page(format: &str, articles: &[String], look: &Look, resolve: &Resolver) -> String {
     let mut inliner = Inliner { resolve, left: EMBED_LIMIT };
     let mut body = String::new();
     for a in articles {
@@ -24,13 +52,24 @@ pub fn page(format: &str, articles: &[String], dark: bool, resolve: &Resolver) -
         body.push_str(&inliner.html(a));
         body.push_str("</article>");
     }
-    let theme = if dark { "dark" } else { "light" };
+    let theme = if look.dark { "dark" } else { "light" };
     let format = format.to_lowercase();
+    let mut attrs = format!("data-theme=\"{theme}\" data-format=\"{format}\" data-colors=\"{}\"", look.colors);
+    for (on, name) in [(look.condensed, "condensed"), (look.extra, "extra"), (look.stress, "stress"), (look.tap, "tap")] {
+        if on {
+            attrs.push_str(&format!(" data-{name}"));
+        }
+    }
+    let user = match look.css.trim() {
+        "" => String::new(),
+        css => format!("<style>{}</style>", css.replace("</", "<\\/")),
+    };
+    let zoom = look.scale.clamp(25, 500);
     format!(
-        "<!doctype html><html data-theme=\"{theme}\" data-format=\"{format}\"><head><meta charset=\"utf-8\">\
+        "<!doctype html><html {attrs}><head><meta charset=\"utf-8\">\
          <meta http-equiv=\"Content-Security-Policy\" content=\"{POLICY}\">\
          <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
-         <style>{FRAME_CSS}</style><script>{FRAME_JS}</script></head><body>{body}</body></html>"
+         <style>{FRAME_CSS}</style><script>{FRAME_JS}</script></head><body style=\"zoom:{zoom}%\">{body}{user}</body></html>"
     )
 }
 

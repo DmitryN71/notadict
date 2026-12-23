@@ -16,6 +16,18 @@ h4{font-size:1.05em;margin:14px 0 4px}
 .p{font-style:italic}
 .com{color:var(--dim)}
 .t{font-family:"Noto Sans","Doulos SIL","Lucida Sans Unicode",sans-serif}
-.acc{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
+[data-stress] .acc{color:#d32f2f}
+[data-stress][data-theme=dark] .acc{color:#ff8a80}
+:root:not([data-extra]) article:not(.all) .opt{display:none}
+.more{width:30px;height:30px;margin:0 0 0 10px;padding:0;border:0;border-radius:50%;vertical-align:middle;background:#7f8c9c33;background:color-mix(in srgb,var(--link) 14%,transparent);cursor:pointer}
+.more::before{content:"";display:block;width:14px;height:14px;margin:auto;background:linear-gradient(var(--link),var(--link)) center/14px 2px no-repeat,linear-gradient(var(--link),var(--link)) center/2px 14px no-repeat}
+.all .more::before{background:linear-gradient(var(--link),var(--link)) center/14px 2px no-repeat}
+[data-condensed] article{padding:0 10px 6px;line-height:1.3}
+[data-condensed]:is([data-format=dsl],[data-format=lsd]) [class^=m]{margin-left:0}
+[data-condensed] .heads h3{margin:2px 0}
+article{overflow-x:auto;overflow-y:hidden}
+img.full-size{max-width:none}
+mark{background:#ffe08a;color:#1d1b20;border-radius:2px}
+mark.on{background:#ff9d3c}
 a.snd{display:inline-flex;width:30px;height:30px;margin:0 4px;border-radius:50%;background:#7f8c9c33;background:color-mix(in srgb,var(--link) 14%,transparent);vertical-align:middle}
 a.snd::before{content:"";margin:auto;width:16px;height:16px;background:var(--link);clip-path:polygon(0 32%,28% 32%,62% 4%,62% 96%,28% 68%,0 68%)}

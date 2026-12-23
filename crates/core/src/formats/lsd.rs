@@ -304,7 +304,7 @@ impl Dictionary for Lsd {
     }
 
     fn article(&self, word: &str, loc: (u64, u64)) -> Result<Article> {
-        Ok(Article::Html(dsl::to_html(&self.text(loc.0)?, word)))
+        Ok(Article::Html(dsl::heads_html(&[word]) + &dsl::to_html(&self.text(loc.0)?, word)))
     }
 
     fn resource(&self, name: &str) -> Result<Option<Vec<u8>>> {

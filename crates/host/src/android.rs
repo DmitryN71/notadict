@@ -38,6 +38,10 @@ struct Picked {
     picked: bool,
 }
 #[derive(Deserialize)]
+struct Text {
+    text: String,
+}
+#[derive(Deserialize)]
 struct Query {
     query: Option<String>,
 }
@@ -71,6 +75,14 @@ impl<R: Runtime> Host<R> {
 
     pub fn open_url(&self, url: &str) -> Result<(), String> {
         self.run::<serde_json::Value>("openUrl", json!({ "url": url })).map(drop)
+    }
+
+    pub fn paste(&self) -> Result<String, String> {
+        Ok(self.run::<Text>("paste", json!({}))?.text)
+    }
+
+    pub fn save(&self, name: &str, text: &str) -> Result<bool, String> {
+        Ok(self.run::<Picked>("save", json!({ "name": name, "text": text }))?.picked)
     }
 
     pub fn take_query(&self) -> Result<Option<String>, String> {

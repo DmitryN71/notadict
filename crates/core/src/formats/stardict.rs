@@ -1,6 +1,6 @@
 //! StarDict: `.ifo` + `.idx[.gz]` + `.dict[.dz]` + optional `.syn`, files in `res/`.
 
-use super::{base_name, dsl::escape, dsl::url_encode, Article, Dictionary, Meta, Sink};
+use super::{base_name, dsl::{escape, heads_html, url_encode}, Article, Dictionary, Meta, Sink};
 use crate::{bad, engine::Vfs, io, Result, Source};
 use std::collections::HashMap;
 
@@ -87,9 +87,7 @@ impl Dictionary for StarDict {
     fn article(&self, word: &str, (at, len): (u64, u64)) -> Result<Article> {
         let data = io::read_vec(&*self.dict, at, len)?;
         let mut rest = &data[..];
-        let mut html = String::from("<div class=\"heads\"><h3>");
-        escape(&mut html, word);
-        html.push_str("</h3></div>");
+        let mut html = heads_html(&[word]);
         let mut types = self.types.chars();
         while !rest.is_empty() {
             // Without a common type list each field starts with its type.
@@ -171,7 +169,7 @@ fn xdxf(out: &mut String, text: &str) {
             ("k", true) => out.push_str("</b>"),
             ("abr" | "abbr", false) => out.push_str("<span class=\"p\">"),
             ("tr", false) => out.push_str("<span class=\"t\">"),
-            ("ex", false) => out.push_str("<span class=\"ex\">"),
+            ("ex", false) => out.push_str("<span class=\"ex opt\">"),
             ("co", false) => out.push_str("<span class=\"com\">"),
             ("abr" | "abbr" | "tr" | "ex" | "co", true) => out.push_str("</span>"),
             ("c", false) => {

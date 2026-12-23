@@ -2,6 +2,7 @@
 import { invoke } from '@tauri-apps/api/core';
 // Left out of app builds, see vite.config.ts.
 import { browser } from '#browser';
+import type { Look } from './settings.svelte';
 
 export interface Dict {
   id: string;
@@ -31,7 +32,7 @@ interface Methods {
   arrange: [{ order: string[]; off: string[] }, Dict[]];
   suggest: [{ query: string; limit?: number }, Suggestions];
   lookup: [{ word: string }, Found];
-  article: [{ id: string; word: string; dark: boolean }, { html: string; count: number }];
+  article: [{ id: string; word: string; look: Look }, { html: string; count: number }];
   media: [{ id: string; name: string }, { mime: string; data: string }];
 }
 
@@ -45,6 +46,10 @@ export interface Backend {
   remove(path: string): Promise<void>;
   speak(text: string, lang: string): Promise<void>;
   open(url: string): void;
+  /** Text from the clipboard. */
+  paste(): Promise<string>;
+  /** Offers to save a text file. False when the user changed their mind. */
+  save(name: string, text: string): Promise<boolean>;
   /** Tells the system what colour surrounds the page. */
   theme(dark: boolean, color: string): void;
   /** Words sent from other apps. */
@@ -60,6 +65,8 @@ const app: Backend = {
   remove: async () => {},
   speak: (text, lang) => invoke('speak', { text, lang }),
   open: (url) => void invoke('open_url', { url }),
+  paste: () => invoke('paste'),
+  save: (name, text) => invoke('save', { name, text }),
   theme: (dark, color) => void invoke('theme', { dark, color }),
   onQuery: (f) => {
     // The command hands a word over once, so asking too often is harmless.

@@ -1,23 +1,35 @@
 <script lang="ts">
   // One dictionary's articles for a word, in a frame of its own.
   import { backend } from './backend';
+  import { untrack } from 'svelte';
   import { t } from './i18n';
   import Icon from './Icon.svelte';
+  import type { Look } from './settings.svelte';
   import { play } from './sound';
 
   export type FrameMessage =
     | { type: 'lookup'; word: string }
     | { type: 'open'; url: string }
     | { type: 'select'; text: string }
-    | { type: 'scroll'; top: number }
+    | { type: 'scroll'; top: number; center?: boolean }
+    | { type: 'scale'; value: number }
+    | { type: 'found'; id: string; count: number }
     | { type: 'voice'; id: string; name: string };
 
-  let { id, name, word, dark, eager, open = $bindable(), onmessage, onsize }: {
+  let { id, name, word, dark, look, scale, colored, eager, finding, mark, open = $bindable(), onmessage, onsize }: {
     id: string;
     name: string;
     word: string;
     dark: boolean;
+    look: Omit<Look, 'scale'>;
+    scale: number;
+    /** A colour of its own for the heading. */
+    colored: boolean;
     eager: boolean;
+    /** Text to find in the article. */
+    finding: string;
+    /** The match to go to, or -1. */
+    mark: number;
     open: boolean;
     onmessage: (m: FrameMessage) => void;
     onsize: () => void;
@@ -44,12 +56,27 @@
     if (!near || !open) return;
     let stale = false;
     ready = false;
-    backend.call('article', { id, word, dark }).then(
+    backend.call('article', { id, word, look: { ...look, scale: untrack(() => scale) } }).then(
       (a) => !stale && (html = a.html),
       (e) => !stale && (error = String(e)),
     );
     return () => (stale = true);
   });
+
+  const send = (m: object) => frame?.contentWindow?.postMessage(m, '*');
+  $effect(() => {
+    if (ready) send({ type: 'scale', value: scale });
+  });
+  let searched = '';
+  $effect(() => {
+    if (!open) return void (searched && onmessage({ type: 'found', id, count: 0 }));
+    if (ready && (finding || searched)) send({ type: 'find', text: (searched = finding) });
+  });
+  $effect(() => {
+    // Again after every new search: the frame forgets the current match.
+    if (ready && finding) send({ type: 'mark', index: mark });
+  });
+  let hue = $derived(parseInt(id.slice(0, 6), 16) % 360);
 
   function receive(e: MessageEvent) {
     if (!frame || e.source !== frame.contentWindow) return;
@@ -61,9 +88,13 @@
       ready = true;
       if (m.sound) onmessage({ type: 'voice', id, name: m.sound });
     }
-    else if (m.type === 'scroll') onmessage({ type: 'scroll', top: frame.getBoundingClientRect().top + m.y });
+    else if (m.type === 'scroll') onmessage({ type: 'scroll', top: frame.getBoundingClientRect().top + m.y, center: m.center });
+    else if (m.type === 'found') {
+      if (m.text === finding || !m.count) onmessage({ type: 'found', id, count: m.count });
+      if (mark >= 0) send({ type: 'mark', index: mark });
+    }
     else if (m.type === 'sound') void sound(m.name);
-    else if (m.type === 'lookup' || m.type === 'open' || m.type === 'select') onmessage(m);
+    else if (m.type === 'lookup' || m.type === 'open' || m.type === 'select' || m.type === 'scale') onmessage(m);
   }
 
   async function sound(file: string) {
@@ -79,7 +110,8 @@
 <svelte:window onmessage={receive} />
 
 <section bind:this={card} data-dict={id}>
-  <button class="head" onclick={() => (open = !open)} aria-expanded={open}>
+  <button class="head" style:background={colored ? `hsl(${hue} ${dark ? '32% 22%' : '62% 88%'})` : null}
+    style:color={colored ? `hsl(${hue} ${dark ? '50% 80%' : '60% 25%'})` : null} onclick={() => (open = !open)} aria-expanded={open}>
     <span>{name}</span>
     <i class={{ open }}><Icon name="down" /></i>
   </button>

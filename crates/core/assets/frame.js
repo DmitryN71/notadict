@@ -35,6 +35,155 @@
     post({ type: 'select', text: String(getSelection()).trim().slice(0, 200) });
   });
 
+  // ---- Text as the reader sees it: text nodes with null wherever a line ends.
+  const inline = (el) => getComputedStyle(el).display.startsWith('inline');
+  function texts(top) {
+    const out = [];
+    const walk = (el) => {
+      for (const n of el.childNodes) {
+        if (n.nodeType === 3) out.push(n);
+        else if (n.nodeType !== 1 || /^(SCRIPT|STYLE|SVG)$/i.test(n.tagName)) continue;
+        else if (n.tagName === 'BR') out.push(null);
+        else if (getComputedStyle(n).display !== 'none') {
+          const line = !inline(n);
+          if (line) out.push(null);
+          walk(n);
+          if (line) out.push(null);
+        }
+      }
+    };
+    walk(top);
+    return out;
+  }
+
+  // ---- A tap on a word looks it up.
+  const letter = /[\p{L}\p{M}\p{N}'’-]/u;
+  function wordAt(x, y) {
+    const r = document.caretRangeFromPoint?.(x, y);
+    const p = r ? null : document.caretPositionFromPoint?.(x, y);
+    const node = r ? r.startContainer : p?.offsetNode;
+    const at = r ? r.startOffset : p?.offset;
+    if (node?.nodeType !== 3) return '';
+    let block = node.parentElement;
+    while (inline(block) && block.parentElement) block = block.parentElement;
+    // The word may be split between elements: a stressed vowel has its own.
+    const list = texts(block);
+    const me = list.indexOf(node);
+    if (me < 0) return '';
+    const range = document.createRange();
+    const edge = (step) => {
+      let i = me, o = at;
+      for (;;) {
+        const s = list[i].data;
+        const next = step < 0 ? o - 1 : o;
+        if (next >= 0 && next < s.length) {
+          // Halves of a surrogate pair count as letters.
+          if (!letter.test(s[next]) && !/[\ud800-\udfff]/.test(s[next])) return [list[i], o];
+          o += step;
+        } else if (list[i + step]) {
+          i += step;
+          o = step < 0 ? list[i].length : 0;
+        } else return [list[i], o];
+      }
+    };
+    range.setStart(...edge(-1));
+    range.setEnd(...edge(1));
+    if (![...range.getClientRects()].some((b) => x >= b.left - 3 && x <= b.right + 3 && y >= b.top - 3 && y <= b.bottom + 3)) return '';
+    let word = String(range);
+    // Languages without spaces need a dictionary of the browser to find words.
+    if (window.Intl?.Segmenter && /[\u0e00-\u0eff\u3040-\u30ff\u3400-\u9fff]/.test(word)) {
+      const before = document.createRange();
+      before.setStart(range.startContainer, range.startOffset);
+      before.setEnd(node, at);
+      const n = Math.min(String(before).length, word.length - 1);
+      word = new Intl.Segmenter(undefined, { granularity: 'word' }).segment(word).containing(n)?.segment ?? word;
+    }
+    return word.replace(/\u0301/g, '').replace(/^[-'’]+|[-'’]+$/g, '');
+  }
+  let selecting = false;
+  addEventListener('pointerdown', () => (selecting = !getSelection().isCollapsed), true);
+  addEventListener('click', (e) => {
+    const el = e.target;
+    if (el.tagName === 'IMG' && !el.closest('a')) return el.classList.toggle('full-size');
+    if (!('tap' in root.dataset) || e.defaultPrevented || selecting || !getSelection().isCollapsed) return;
+    // Buttons and folding sections of the dictionary keep their own meaning.
+    if (el.closest('a,button,input,select,textarea,label,summary,svg,audio,video,[onclick]') || getComputedStyle(el).cursor === 'pointer') return;
+    const word = wordAt(e.clientX, e.clientY);
+    if (word) post({ type: 'lookup', word });
+  });
+
+  // ---- Find on page. The app drives it, since a page is made of many frames.
+  let marks = [];
+  const plain = (c) => c.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  function find(query) {
+    for (const m of marks.flat()) {
+      const parent = m.parentNode;
+      m.replaceWith(...m.childNodes);
+      parent.normalize();
+    }
+    marks = [];
+    const want = [...query].map(plain).join('');
+    if (!want) return;
+    let hay = '';
+    const from = []; // where each character of `hay` came from
+    for (const node of texts(document.body)) {
+      if (!node) { hay += '\n'; from.push(null); continue; }
+      for (let i = 0; i < node.length; i++) {
+        for (const c of /\s/.test(node.data[i]) ? ' ' : plain(node.data[i])) { hay += c; from.push([node, i]); }
+      }
+    }
+    const hits = [];
+    for (let at = hay.indexOf(want); at >= 0 && hits.length < 2000; at = hay.indexOf(want, at + want.length)) hits.push(at);
+    // From the end, so that splitting a node does not move what is before.
+    for (const at of hits.reverse()) {
+      const parts = new Map();
+      for (const [node, i] of from.slice(at, at + want.length)) {
+        const p = parts.get(node);
+        if (p) p[1] = i + 1; else parts.set(node, [i, i + 1]);
+      }
+      marks.unshift([...parts].map(([node, [a, b]]) => {
+        const piece = node.splitText(a);
+        piece.splitText(b - a);
+        const m = document.createElement('mark');
+        piece.replaceWith(m);
+        m.append(piece);
+        return m;
+      }));
+    }
+  }
+
+  addEventListener('message', (e) => {
+    if (e.source !== parent) return;
+    const m = e.data;
+    if (m.type === 'scale') document.body.style.zoom = `${m.value}%`;
+    else if (m.type === 'find') {
+      find(m.text);
+      post({ type: 'found', text: m.text, count: marks.length });
+    } else if (m.type === 'mark') {
+      document.querySelectorAll('mark.on').forEach((x) => x.classList.remove('on'));
+      const hit = marks[m.index];
+      if (!hit) return;
+      hit.forEach((x) => x.classList.add('on'));
+      post({ type: 'scroll', y: hit[0].getBoundingClientRect().top, center: true });
+    }
+  });
+
+  // ---- Two fingers change the font size.
+  let pinch = null;
+  const gap = (e) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  addEventListener('touchmove', (e) => {
+    if (e.touches.length !== 2) return;
+    e.preventDefault();
+    const now = gap(e);
+    pinch ??= { gap: now, from: parseFloat(document.body.style.zoom) || 100 };
+    pinch.to = Math.round(Math.min(300, Math.max(50, pinch.from * now / pinch.gap)) / 5) * 5;
+    document.body.style.zoom = `${pinch.to}%`;
+  }, { passive: false });
+  addEventListener('touchend', () => {
+    if (pinch) post({ type: 'scale', value: pinch.to });
+    pinch = null;
+  });
+
   // Dictionaries are drawn for white paper. In the dark theme keep their hues
   // but move lightness to where it can be read.
   const parse = (c) => {
@@ -65,6 +214,23 @@
     let l = 0.6 + (1 - s) * 0.27;
     while (l < 0.88 && 0.299 * at(0, l) + 0.587 * at(8, l) + 0.114 * at(4, l) < 0.68) l += 0.02;
     return css(c, s, l);
+  }
+
+  // For pale colours on a light page.
+  const darker = (c) => css(c, Math.min(1, c.s * 1.1), c.s < 0.1 ? 0.4 : c.h > 40 && c.h < 200 ? 0.27 : 0.38);
+
+  function adaptLight() {
+    const jobs = [];
+    for (const el of [...document.body.querySelectorAll('*')].slice(0, 20000)) {
+      const st = getComputedStyle(el);
+      const c = parse(st.color);
+      if (!c || c.y < 0.5) continue;
+      // Pale text on a dark badge is fine as it is.
+      let up = el, bg;
+      while (up && !(bg = parse(getComputedStyle(up).backgroundColor))?.a) up = up.parentElement;
+      if (!up || !bg || bg.y > 0.75) jobs.push([el, darker(c)]);
+    }
+    for (const [el, value] of jobs) el.style.setProperty('color', value, 'important');
   }
 
   function adapt() {
@@ -99,7 +265,22 @@
       const hide = () => { img.style.display = 'none'; };
       if (img.complete && !img.naturalWidth) hide(); else img.addEventListener('error', hide);
     }
-    if (dark) adapt();
+    if ('stress' in root.dataset) for (const el of document.querySelectorAll('.acc')) {
+      const last = el.lastChild;
+      if (last?.nodeType === 3) last.data = last.data.replace(/\u0301$/, '');
+    }
+    // Optional parts hide behind a button of their article.
+    if (!('extra' in root.dataset)) for (const a of document.querySelectorAll('article')) {
+      if (!a.querySelector('.opt')) continue;
+      const b = document.createElement('button');
+      b.className = 'more';
+      b.setAttribute('aria-label', '+');
+      b.onclick = () => a.classList.toggle('all');
+      (a.querySelector('.heads h3:last-child') ?? a).append(b);
+    }
+    const colors = root.dataset.colors;
+    if (dark && colors !== '0') adapt();
+    if (!dark && colors === '2') adaptLight();
     new ResizeObserver(size).observe(root);
     size();
     // The first recording, so that the app can play it without a tap in here.

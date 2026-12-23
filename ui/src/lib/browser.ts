@@ -34,6 +34,15 @@ export function browser(): Backend {
       speechSynthesis.speak(u);
     },
     open: (url) => void window.open(url, '_blank', 'noopener'),
+    paste: () => navigator.clipboard.readText(),
+    save: async (name, text) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      return false;
+    },
     theme: (_, color) => document.querySelector('meta[name=theme-color]')?.setAttribute('content', color),
     onQuery: (f) => {
       const q = new URLSearchParams(location.search).get('q');

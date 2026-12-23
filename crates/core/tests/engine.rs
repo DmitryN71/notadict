@@ -48,7 +48,7 @@ fn engine(store: Arc<Mem>) -> (Engine, HashMap<String, String>) {
 }
 fn html(e: &Engine, id: &str, word: &str) -> String {
     let page = e.call("article", &json!({ "id": id, "word": word })).unwrap();
-    page["html"].as_str().unwrap().split_once("<body>").unwrap().1.to_string()
+    page["html"].as_str().unwrap().split_once("%\">").unwrap().1.to_string()
 }
 
 #[test]

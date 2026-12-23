@@ -183,15 +183,7 @@ impl Dictionary for Dsl {
             rest = rest.split_once('\n').map_or("", |r| r.1);
         }
         let main = heads.first().map_or(word, String::as_str);
-        let mut html = String::from("<div class=\"heads\">");
-        for h in &heads {
-            html.push_str("<h3>");
-            escape(&mut html, h);
-            html.push_str("</h3>");
-        }
-        html.push_str("</div>");
-        html.push_str(&to_html(rest, main));
-        Ok(Article::Html(html))
+        Ok(Article::Html(heads_html(&heads) + &to_html(rest, main)))
     }
 
     fn resource(&self, name: &str) -> Result<Option<Vec<u8>>> {
@@ -200,6 +192,17 @@ impl Dictionary for Dsl {
             None => Ok(None),
         }
     }
+}
+
+/// Headwords above an article.
+pub(crate) fn heads_html(heads: &[impl AsRef<str>]) -> String {
+    let mut html = String::from("<div class=\"heads\">");
+    for h in heads {
+        html.push_str("<h3>");
+        escape(&mut html, h.as_ref());
+        html.push_str("</h3>");
+    }
+    html + "</div>"
 }
 
 /// A headword line: `{to }colo(u)r` is shown as "to colo(u)r" and found as
@@ -496,6 +499,10 @@ fn tag_html<'a>(
         if el == "span" { t.1 == start } else { t.1.starts_with(&class) && t.0 == el }
     };
     if let Some(i) = open.iter().rposition(is_match) {
+        if name == "'" && html.ends_with(char::is_alphabetic) {
+            // The frame turns this accent into colour when the reader prefers that.
+            html.push('\u{301}');
+        }
         for t in open[i..].iter().rev() {
             html.push_str(&format!("</{}>", t.0));
         }
@@ -553,6 +560,7 @@ mod tests {
         assert_eq!(to_html("[b]1[i]2[/b]3[/i]", ""), "<div class=\"m0\"><b>1<i>2</i></b><i>3</i></div>");
         assert_eq!(to_html("[b]1\n2[/b]", ""), "<div class=\"m0\"><b>1</b></div><div class=\"m0\"><b>2</b></div>");
         assert_eq!(to_html(r"\[x\] <i> [zz]", ""), "<div class=\"m0\">[x] &lt;i&gt; [zz]</div>");
+        assert_eq!(to_html("к[']о[/']т", ""), "<div class=\"m0\">к<span class=\"acc\">о\u{301}</span>т</div>");
         assert_eq!(to_html("[*]a[p]n[/p][/*]b", ""), "<div class=\"m0\"><span class=\"opt\">a<span class=\"p\">n</span></span>b</div>");
     }
 

@@ -1,0 +1,81 @@
+// What the reader has chosen. Kept in the browser storage of the app itself.
+export const load = <T,>(key: string, or: T): T => {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? '') ?? or;
+  } catch {
+    return or;
+  }
+};
+export const store = (key: string, v: unknown) => localStorage.setItem(key, JSON.stringify(v));
+
+export interface Palette {
+  bg?: string;
+  card?: string;
+  accent?: string;
+}
+const defaults = {
+  theme: '' as 'light' | 'dark' | '',
+  scale: 100,
+  condensed: false,
+  /** Optional parts of articles are visible from the start. */
+  extra: false,
+  stress: false,
+  /** 0 the dictionary's own colours, 1 adapted in the dark theme, 2 always. */
+  colors: 1,
+  colored: false,
+  collapseAfter: 0,
+  stopAfter: 0,
+  autoplay: false,
+  tapWord: true,
+  /** The middle button opens the keyboard, a long press pronounces. */
+  centerTypes: false,
+  /** Theme and find on page instead of arrows in the bottom bar. */
+  altBar: false,
+  hideBars: false,
+  historySize: 500,
+  matches: 50,
+  cssLight: '',
+  cssDark: '',
+  light: {} as Palette,
+  dark: {} as Palette,
+};
+export type Prefs = typeof defaults;
+
+export const prefs: Prefs = $state({ ...defaults, theme: load('theme', ''), ...load('prefs', {}) });
+
+$effect.root(() => {
+  $effect(() => store('prefs', prefs));
+});
+
+/** Black or white, whichever is readable on the colour. */
+export function ink(color: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#111' : '#fff';
+}
+
+/** Applies the colours to the app; articles get the rest through `look`. */
+export function paint(dark: boolean) {
+  const root = document.documentElement;
+  const p = dark ? prefs.dark : prefs.light;
+  root.dataset.theme = dark ? 'dark' : 'light';
+  const set = (name: string, v?: string) => (v ? root.style.setProperty(name, v) : root.style.removeProperty(name));
+  set('--bg', p.bg);
+  set('--card', p.card);
+  set('--accent', p.accent);
+  set('--on-accent', p.accent && ink(p.accent));
+  return getComputedStyle(root).getPropertyValue('--bg').trim();
+}
+
+export function look(dark: boolean) {
+  const accent = (dark ? prefs.dark : prefs.light).accent;
+  return {
+    dark,
+    condensed: prefs.condensed,
+    extra: prefs.extra,
+    stress: prefs.stress,
+    colors: prefs.colors,
+    tap: prefs.tapWord,
+    css: (accent ? `:root{--link:${accent}!important}` : '') + (dark ? prefs.cssDark : prefs.cssLight),
+  };
+}
+export type Look = ReturnType<typeof look> & { scale: number };

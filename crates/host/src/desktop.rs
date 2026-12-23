@@ -70,6 +70,15 @@ impl<R: Runtime> Host<R> {
         std::process::Command::new(program).args(args).arg(url).spawn().map(drop).map_err(|e| e.to_string())
     }
 
+    pub fn paste(&self) -> Result<String, String> {
+        arboard::Clipboard::new().and_then(|mut c| c.get_text()).map_err(|e| e.to_string())
+    }
+
+    pub fn save(&self, name: &str, text: &str) -> Result<bool, String> {
+        let Some(path) = rfd::FileDialog::new().set_file_name(name).save_file() else { return Ok(false) };
+        std::fs::write(path, text).map(|_| true).map_err(|e| e.to_string())
+    }
+
     pub fn take_query(&self) -> Result<Option<String>, String> {
         Ok(None)
     }

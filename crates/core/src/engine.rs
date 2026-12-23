@@ -133,7 +133,7 @@ impl Engine {
             "arrange" => self.arrange(args),
             "suggest" => self.suggest(s("query"), args["limit"].as_u64().unwrap_or(50) as usize),
             "lookup" => self.lookup(s("word")),
-            "article" => self.article(s("id"), s("word"), args["dark"].as_bool().unwrap_or(false)),
+            "article" => self.article(s("id"), s("word"), serde_json::from_value(args["look"].clone()).unwrap_or_default()),
             "media" => self.media(s("id"), s("name")),
             _ => bad(format!("unknown method {method}")),
         };
@@ -327,13 +327,13 @@ impl Engine {
     }
 
     /// A complete page with all articles of one dictionary for a word.
-    fn article(&self, id: &str, word: &str, dark: bool) -> Result<Value> {
+    fn article(&self, id: &str, word: &str, look: render::Look) -> Result<Value> {
         let (info, live) = self.live(id)?;
         let mut articles = Vec::new();
         let mut seen = HashSet::new();
         live.collect(word, false, &mut seen, &mut articles, 0)?;
         let files = self.files.read().unwrap().clone();
-        let html = render::page(&info.meta.format, &articles, dark, &|name| live.resource(&files, name));
+        let html = render::page(&info.meta.format, &articles, &look, &|name| live.resource(&files, name));
         Ok(json!({ "html": html, "count": articles.len() }))
     }
 

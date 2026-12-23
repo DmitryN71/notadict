@@ -54,6 +54,16 @@ async fn open_url(app: AppHandle, url: String) -> Answer<()> {
 }
 
 #[tauri::command]
+async fn paste(app: AppHandle) -> Answer<String> {
+    spawn_blocking(move || app.host().paste()).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn save(app: AppHandle, name: String, text: String) -> Answer<bool> {
+    spawn_blocking(move || app.host().save(&name, &text)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn take_query(app: AppHandle) -> Answer<Option<String>> {
     spawn_blocking(move || app.host().take_query()).await.map_err(|e| e.to_string())?
 }
@@ -74,7 +84,7 @@ pub fn run() {
             app.manage(Arc::new(Engine::new(Arc::new(files), Arc::new(Cache(dir)))));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![call, add_folder, speak, open_url, take_query, theme])
+        .invoke_handler(tauri::generate_handler![call, add_folder, speak, open_url, paste, save, take_query, theme])
         .run(tauri::generate_context!())
         .expect("the app could not start");
 }

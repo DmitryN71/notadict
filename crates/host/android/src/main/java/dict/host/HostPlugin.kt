@@ -1,6 +1,7 @@
 package dict.host
 
 import android.app.Activity
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -40,6 +41,12 @@ class SpeakArgs {
 class ThemeArgs {
     var dark = false
     lateinit var color: String
+}
+
+@InvokeArg
+class SaveArgs {
+    lateinit var name: String
+    lateinit var text: String
 }
 
 @TauriPlugin
@@ -176,6 +183,38 @@ class HostPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve()
         } catch (e: Exception) {
             invoke.reject(e.message ?: e.toString())
+        }
+    }
+
+    @Command
+    fun paste(invoke: Invoke) {
+        activity.runOnUiThread {
+            val clip = activity.getSystemService(ClipboardManager::class.java).primaryClip
+            val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(activity) else ""
+            invoke.resolve(JSObject().put("text", text.toString()))
+        }
+    }
+
+    @Command
+    fun save(invoke: Invoke) {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_TITLE, invoke.parseArgs(SaveArgs::class.java).name)
+        startActivityForResult(invoke, intent, "placeChosen")
+    }
+
+    @ActivityCallback
+    fun placeChosen(invoke: Invoke, result: ActivityResult) {
+        val uri = result.data?.data ?: return invoke.resolve(JSObject().put("picked", false))
+        thread {
+            try {
+                val out = resolver.openOutputStream(uri, "wt") ?: throw Exception("cannot write there")
+                out.use { it.write(invoke.parseArgs(SaveArgs::class.java).text.toByteArray()) }
+                invoke.resolve(JSObject().put("picked", true))
+            } catch (e: Exception) {
+                invoke.reject(e.message ?: e.toString())
+            }
         }
     }
 

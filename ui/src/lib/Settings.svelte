@@ -1,0 +1,180 @@
+<script lang="ts">
+  import { t, type Key } from './i18n';
+  import { prefs, type Prefs } from './settings.svelte';
+
+  let { history, onsave, onclear }: { history: number; onsave: () => void; onclear: () => void } = $props();
+
+  type Of<T> = { [K in keyof Prefs]: Prefs[K] extends T ? K : never }[keyof Prefs];
+  const few = [1, 2, 3, 5, 7, 10, 15, 20].map((n) => [n, String(n)] as const);
+</script>
+
+{#snippet toggle(key: Of<boolean>, name: Key, about?: Key)}
+  <label class="row">
+    <span>{t(name)}{#if about}<small>{t(about)}</small>{/if}</span>
+    <input type="checkbox" role="switch" bind:checked={prefs[key] as boolean} />
+  </label>
+{/snippet}
+{#snippet choose(key: Of<number>, name: Key, options: readonly (readonly [number, string])[], about?: Key)}
+  <label class="row">
+    <span>{t(name)}{#if about}<small>{t(about)}</small>{/if}</span>
+    <select bind:value={prefs[key]}>{#each options as [v, text] (v)}<option value={v}>{text}</option>{/each}</select>
+  </label>
+{/snippet}
+{#snippet color(theme: 'light' | 'dark', key: 'bg' | 'card' | 'accent', name: Key, now: string)}
+  <div class="row">
+    <span>{t(name)}</span>
+    {#if prefs[theme][key]}<button class="reset" onclick={() => delete prefs[theme][key]}>{t('reset')}</button>{/if}
+    <input type="color" aria-label={t(name)} value={prefs[theme][key] ?? now} oninput={(e) => (prefs[theme][key] = e.currentTarget.value)} />
+  </div>
+{/snippet}
+
+<div class="settings">
+  <h1>{t('settings')}</h1>
+
+  <h2>{t('setArticle')}</h2>
+  <section>
+    <label class="row wrap">
+      <span>{t('fontSize')}</span><output>{prefs.scale}%</output>
+      <input type="range" min="50" max="300" step="5" bind:value={prefs.scale} />
+    </label>
+    {@render toggle('extra', 'setExtra', 'setExtraAbout')}
+    {@render toggle('condensed', 'setCondensed', 'setCondensedAbout')}
+    {@render toggle('stress', 'setStress', 'setStressAbout')}
+    {@render choose('colors', 'setColors', [[0, t('colorsOwn')], [1, t('colorsDark')], [2, t('colorsAll')]])}
+    {@render toggle('colored', 'setColored', 'setColoredAbout')}
+    {@render choose('collapseAfter', 'setCollapse', [[0, t('all')], ...few])}
+    {@render choose('stopAfter', 'setStop', [[0, t('all')], ...few])}
+  </section>
+
+  <h2>{t('setActions')}</h2>
+  <section>
+    {@render toggle('tapWord', 'setTap', 'setTapAbout')}
+    {@render toggle('autoplay', 'setAutoplay', 'setAutoplayAbout')}
+    {@render toggle('centerTypes', 'setCenter', prefs.centerTypes ? 'setCenterOn' : 'setCenterOff')}
+    {@render toggle('altBar', 'setAltBar', 'setAltBarAbout')}
+    {@render toggle('hideBars', 'setHideBars')}
+  </section>
+
+  <h2>{t('setSearch')}</h2>
+  <section>
+    {@render choose('matches', 'setMatches', [20, 50, 100, 200, 500].map((n) => [n, String(n)] as const))}
+    {@render choose('historySize', 'setHistory', [[0, t('off')], ...[50, 100, 250, 500, 1000].map((n) => [n, String(n)] as const)])}
+    <div class="row">
+      <span>{t('history')}<small>{history}</small></span>
+      <button class="reset" disabled={!history} onclick={onsave}>{t('save')}</button>
+      <button class="reset" disabled={!history} onclick={onclear}>{t('clear')}</button>
+    </div>
+  </section>
+
+  <h2>{t('setLook')}</h2>
+  <section>
+    <label class="row">
+      <span>{t('setTheme')}</span>
+      <select bind:value={prefs.theme}>
+        <option value="">{t('themeSystem')}</option><option value="light">{t('themeLight')}</option><option value="dark">{t('themeDark')}</option>
+      </select>
+    </label>
+  </section>
+  {#each [['light', 'lightColors', '#f5f3ef', '#fffefc', '#12655f'], ['dark', 'darkColors', '#141615', '#1e2120', '#7fd1c8']] as const as [theme, title, bg, card, accent] (theme)}
+    <details>
+      <summary>{t(title)}</summary>
+      <section>
+        {@render color(theme, 'bg', 'colorBg', bg)}
+        {@render color(theme, 'card', 'colorCard', card)}
+        {@render color(theme, 'accent', 'colorAccent', accent)}
+        <label class="row wrap">
+          <span>{t('customCss')}<small>{t('customCssAbout')}</small></span>
+          <textarea rows="5" spellcheck="false" autocapitalize="off" placeholder={'.heads h3 { font-size: 1.6em }\na { color: #304ffe }'}
+            bind:value={prefs[theme === 'light' ? 'cssLight' : 'cssDark']}></textarea>
+        </label>
+      </section>
+    </details>
+  {/each}
+</div>
+
+<style>
+  .settings {
+    padding-bottom: 24px;
+  }
+  h1 {
+    font-size: 26px;
+    margin: 10px 24px 14px;
+  }
+  h2,
+  summary {
+    margin: 20px 24px 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  summary {
+    cursor: pointer;
+    padding: 8px 0;
+    margin-bottom: 0;
+  }
+  section {
+    margin: 0 12px;
+    border-radius: 18px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 9px 16px;
+  }
+  .row + .row {
+    border-top: 1px solid var(--line);
+  }
+  .wrap {
+    flex-wrap: wrap;
+  }
+  span {
+    flex: 1;
+    min-width: 0;
+  }
+  small {
+    display: block;
+    margin-top: 2px;
+    color: var(--dim);
+    font-size: 13px;
+  }
+  select {
+    max-width: 46%;
+  }
+  output {
+    color: var(--dim);
+  }
+  input[type='range'],
+  textarea {
+    width: 100%;
+  }
+  input[type='range'] {
+    accent-color: var(--accent);
+    height: 32px;
+    margin: 0;
+  }
+  input[type='color'] {
+    width: 52px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  textarea {
+    font: 13px/1.5 monospace;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--soft);
+    color: var(--fg);
+    resize: vertical;
+  }
+  .reset {
+    color: var(--accent);
+    padding: 8px;
+  }
+</style>

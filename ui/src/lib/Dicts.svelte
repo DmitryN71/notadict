@@ -190,33 +190,6 @@
       background-position-x: 160%;
     }
   }
-  input[role='switch'] {
-    appearance: none;
-    width: 46px;
-    height: 28px;
-    margin: 0 0 0 8px;
-    border-radius: 14px;
-    background: var(--off);
-    position: relative;
-    transition: background 0.15s;
-    flex: none;
-    cursor: pointer;
-  }
-  input[role='switch']::after {
-    content: '';
-    position: absolute;
-    inset: 4px auto 4px 4px;
-    width: 20px;
-    border-radius: 50%;
-    background: #fff;
-    transition: transform 0.15s;
-  }
-  input[role='switch']:checked {
-    background: var(--accent);
-  }
-  input[role='switch']:checked::after {
-    transform: translateX(18px);
-  }
   .busy {
     text-align: center;
     color: var(--dim);
