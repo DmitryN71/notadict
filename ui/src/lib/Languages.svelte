@@ -34,7 +34,7 @@
     <fieldset>
       <legend>{t(title)}</legend>
       {#each list(key) as code (code)}
-        <label class={{ none: !(key === 'from' ? count(code, prefs.to) : count(prefs.from, code)) }}>
+        <label class={{ on: prefs[key] === code, none: !(key === 'from' ? count(code, prefs.to) : count(prefs.from, code)) }}>
           <input type="radio" name={key} checked={prefs[key] === code}
             onchange={() => (key === 'from' ? set(code, prefs.to) : set(prefs.from, code))} />
           {code ? languageName(code) : t('langAny')}
@@ -96,7 +96,7 @@
     border-radius: 12px;
     overflow-wrap: anywhere;
   }
-  fieldset label:has(:checked) {
+  fieldset .on {
     background: var(--soft);
     color: var(--accent);
     font-weight: 600;

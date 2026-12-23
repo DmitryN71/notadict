@@ -1,6 +1,7 @@
 package dict.host
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Color
@@ -35,6 +36,12 @@ class FullArgs { var full = false }
 
 @InvokeArg
 class WordArgs { lateinit var word: String }
+
+@InvokeArg
+class NamesArgs {
+    var codes: List<String> = listOf()
+    var lang: String = "en"
+}
 
 @InvokeArg
 class UriArgs { lateinit var uri: String }
@@ -268,6 +275,25 @@ class HostPlugin(private val first: Activity) : Plugin(first) {
             val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(activity) else ""
             invoke.resolve(JSObject().put("text", text.toString()))
         }
+    }
+
+    @Command
+    fun copy(invoke: Invoke) {
+        val activity = window(invoke)
+        val text = invoke.parseArgs(WordArgs::class.java).word
+        activity.runOnUiThread {
+            activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(text, text))
+            invoke.resolve()
+        }
+    }
+
+    /** Names of languages: the browser inside older systems knows only codes. */
+    @Command
+    fun languageNames(invoke: Invoke) {
+        val args = invoke.parseArgs(NamesArgs::class.java)
+        val names = JSObject()
+        for (code in args.codes) names.put(code, Locale(code).getDisplayLanguage(Locale(args.lang)))
+        invoke.resolve(names)
     }
 
     @Command

@@ -1,15 +1,20 @@
 package dict.host
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.webkit.WebView
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
@@ -33,6 +38,59 @@ fun prepare(activity: Activity, webView: WebView) {
         )
         v.setPadding(b.left, b.top, b.right, b.bottom)
         WindowInsetsCompat.CONSUMED
+    }
+    pinch(webView)
+    takeBack(activity, webView)
+}
+
+/**
+ * The back button asks the page, which knows its own history better than the
+ * WebView: that one skips pages opened without a touch. Called again whenever
+ * the history changes, because the last handler added wins, and Tauri's own one
+ * works with a single window only.
+ */
+fun takeBack(activity: Activity, webView: WebView) {
+    (webView.tag as? OnBackPressedCallback)?.remove()
+    val handler = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() = webView.evaluateJavascript("window.goBack ? goBack() : false") {
+            if (it != "true") {
+                if (activity is Popup) activity.finish() else activity.moveTaskToBack(true)
+            }
+        }
+    }
+    webView.tag = handler
+    (activity as ComponentActivity).onBackPressedDispatcher.addCallback(activity, handler)
+}
+
+/** Two fingers may rest on different articles, and then no article sees both. */
+@SuppressLint("ClickableViewAccessibility")
+private fun pinch(webView: WebView) {
+    var taken = false
+    val detector = ScaleGestureDetector(webView.context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        private var ratio = 1f
+        override fun onScaleBegin(d: ScaleGestureDetector): Boolean {
+            ratio = 1f
+            taken = true
+            webView.evaluateJavascript("window.pinch?.(0)", null)
+            return true
+        }
+        override fun onScale(d: ScaleGestureDetector): Boolean {
+            ratio *= d.scaleFactor
+            webView.evaluateJavascript("window.pinch?.($ratio)", null)
+            return true
+        }
+    })
+    webView.setOnTouchListener { view, e ->
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) taken = false
+        val before = taken
+        detector.onTouchEvent(e)
+        if (taken && !before) {
+            // The page must not scroll meanwhile.
+            val cancel = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
+            view.onTouchEvent(cancel)
+            cancel.recycle()
+        }
+        taken
     }
 }
 

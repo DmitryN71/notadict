@@ -94,6 +94,15 @@ impl<R: Runtime> Host<R> {
         arboard::Clipboard::new().and_then(|mut c| c.get_text()).map_err(|e| e.to_string())
     }
 
+    pub fn copy(&self, _: &WebviewWindow<R>, text: &str) -> Result<(), String> {
+        arboard::Clipboard::new().and_then(|mut c| c.set_text(text)).map_err(|e| e.to_string())
+    }
+
+    /// The browser engines of desktops know the names themselves.
+    pub fn language_names(&self, _codes: &[String], _lang: &str) -> Result<serde_json::Value, String> {
+        Ok(serde_json::json!({}))
+    }
+
     pub fn save(&self, _: &WebviewWindow<R>, name: &str, text: &str) -> Result<bool, String> {
         let Some(path) = rfd::FileDialog::new().set_file_name(name).save_file() else { return Ok(false) };
         std::fs::write(path, text).map(|_| true).map_err(|e| e.to_string())

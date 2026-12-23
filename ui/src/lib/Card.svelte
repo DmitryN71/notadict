@@ -1,6 +1,6 @@
 <script lang="ts">
   // One dictionary's articles for a word, in a frame of its own.
-  import { backend } from './backend';
+  import { backend, native } from './backend';
   import { untrack } from 'svelte';
   import DictIcon from './DictIcon.svelte';
   import { t } from './i18n';
@@ -66,7 +66,8 @@
 
   const send = (m: object) => frame?.contentWindow?.postMessage(m, '*');
   $effect(() => {
-    if (ready) send({ type: 'scale', value: scale });
+    // In the app the window itself follows two fingers.
+    if (ready) send({ type: 'scale', value: scale, pinch: !native });
   });
   let searched = '';
   $effect(() => {

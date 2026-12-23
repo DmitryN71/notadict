@@ -96,6 +96,15 @@ impl<R: Runtime> Host<R> {
         Ok(self.run_in::<Text>(w, "paste", json!({}))?.text)
     }
 
+    pub fn copy(&self, w: &WebviewWindow<R>, text: &str) -> Result<(), String> {
+        self.run_in::<Value>(w, "copy", json!({ "word": text })).map(drop)
+    }
+
+    /// `{ code: name }` in the language `lang`.
+    pub fn language_names(&self, codes: &[String], lang: &str) -> Result<Value, String> {
+        self.run("languageNames", json!({ "codes": codes, "lang": lang }))
+    }
+
     pub fn save(&self, w: &WebviewWindow<R>, name: &str, text: &str) -> Result<bool, String> {
         Ok(self.run_in::<Picked>(w, "save", json!({ "name": name, "text": text }))?.picked)
     }

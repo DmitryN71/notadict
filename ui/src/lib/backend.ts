@@ -78,6 +78,9 @@ export interface Backend {
   open(url: string): void;
   /** Text from the clipboard. */
   paste(): Promise<string>;
+  copy(text: string): Promise<void>;
+  /** Names for language codes, for browsers that do not know them. */
+  languageNames(codes: string[], lang: string): Promise<Record<string, string>>;
   /** Offers to save a text file. False when the user changed their mind. */
   save(name: string, text: string): Promise<boolean>;
   /** Tells the system what colour surrounds the page. */
@@ -105,6 +108,8 @@ const app: Backend = {
   speak: (text, lang) => invoke('speak', { text, lang }),
   open: (url) => void invoke('open_url', { url }),
   paste: () => invoke('paste'),
+  copy: (text) => invoke('copy', { text }),
+  languageNames: (codes, lang) => invoke('language_names', { codes, lang }),
   save: (name, text) => invoke('save', { name, text }),
   theme: (dark, color) => void invoke('theme', { dark, color }),
   onQuery: (f) => {

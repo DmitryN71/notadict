@@ -176,8 +176,10 @@
   addEventListener('message', (e) => {
     if (e.source !== parent) return;
     const m = e.data;
-    if (m.type === 'scale') document.body.style.zoom = `${m.value}%`;
-    else if (m.type === 'find') {
+    if (m.type === 'scale') {
+      document.body.style.zoom = `${m.value}%`;
+      pinching = m.pinch !== false;
+    } else if (m.type === 'find') {
       find(m.text);
       post({ type: 'found', text: m.text, count: marks.length });
     } else if (m.type === 'mark') {
@@ -190,10 +192,10 @@
   });
 
   // ---- Two fingers change the font size.
-  let pinch = null;
+  let pinch = null, pinching = true;
   const gap = (e) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
   addEventListener('touchmove', (e) => {
-    if (e.touches.length !== 2) return;
+    if (e.touches.length !== 2 || !pinching) return;
     e.preventDefault();
     const now = gap(e);
     pinch ??= { gap: now, from: parseFloat(document.body.style.zoom) || 100 };

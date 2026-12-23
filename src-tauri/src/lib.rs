@@ -75,6 +75,14 @@ async fn paste(window: WebviewWindow) -> Answer<String> {
     on_host(window, |h, w| h.paste(w)).await
 }
 #[tauri::command]
+async fn copy(window: WebviewWindow, text: String) -> Answer<()> {
+    on_host(window, move |h, w| h.copy(w, &text)).await
+}
+#[tauri::command]
+async fn language_names(window: WebviewWindow, codes: Vec<String>, lang: String) -> Answer<Value> {
+    on_host(window, move |h, _| h.language_names(&codes, &lang)).await
+}
+#[tauri::command]
 async fn save(window: WebviewWindow, name: String, text: String) -> Answer<bool> {
     on_host(window, move |h, w| h.save(w, &name, &text)).await
 }
@@ -111,7 +119,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            call, add_folder, folders, forget_folder, delete_files, speak, open_url, paste, save, take_query, theme, popup_full,
+            call, add_folder, folders, forget_folder, delete_files, speak, open_url, paste, copy, language_names, save, take_query, theme, popup_full,
             open_main, close
         ])
         .build(tauri::generate_context!())

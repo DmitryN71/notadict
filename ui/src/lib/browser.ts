@@ -37,6 +37,8 @@ export function browser(): Backend {
     },
     open: (url) => void window.open(url, '_blank', 'noopener'),
     paste: () => navigator.clipboard.readText(),
+    copy: (text) => navigator.clipboard.writeText(text),
+    languageNames: async () => ({}),
     save: async (name, text) => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));

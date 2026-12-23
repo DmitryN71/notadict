@@ -4,9 +4,9 @@
   import Card, { type FrameMessage } from './lib/Card.svelte';
   import DictInfo from './lib/DictInfo.svelte';
   import Dicts from './lib/Dicts.svelte';
-  import { t } from './lib/i18n';
+  import { count, t } from './lib/i18n';
   import Icon from './lib/Icon.svelte';
-  import { pairName } from './lib/lang';
+  import { learnNames, pairName } from './lib/lang';
   import Languages from './lib/Languages.svelte';
   import Settings from './lib/Settings.svelte';
   import Sheet from './lib/Sheet.svelte';
@@ -100,6 +100,20 @@
     history.pushState({ screen: $state.snapshot(screen), index, scroll: main?.scrollTop ?? 0, overlay } satisfies Entry, '');
   }
   const lower = () => history.back();
+  Object.assign(window, {
+    /** The system's back button. False when there is nothing to go back to. */
+    goBack() {
+      const can = index > 0 || !!overlay;
+      if (can) history.back();
+      return can;
+    },
+    /** Two fingers: 0 when they come down, then how much farther apart they are. */
+    pinch(ratio: number) {
+      if (!ratio) pinchFrom = prefs.scale;
+      else if (reading) prefs.scale = Math.round(Math.min(300, Math.max(50, pinchFrom * ratio)) / 5) * 5;
+    },
+  });
+  let pinchFrom = 100;
 
   // ---- search
 
@@ -280,12 +294,14 @@
     const word = screen.at === 'word' && found?.dicts.length;
     if (!word || long !== prefs.centerTypes) {
       query = word ? query : '';
+      // Focused already, it would not bring the keyboard back.
+      input.blur();
       input.focus();
     } else void speak();
   }
 
   async function copy() {
-    await navigator.clipboard.writeText(found?.word ?? query).then(() => say(t('copied')), fail);
+    await backend.copy(found?.word ?? query).then(() => say(t('copied')), fail);
   }
   async function paste() {
     const text = (await backend.paste().catch(() => ''))?.trim().slice(0, 200);
@@ -307,12 +323,11 @@
     const id = voices[current] ? current : found?.dicts.find((d) => voices[d.id])?.id;
     if (id && (await play(id, voices[id]).then(() => true, () => false))) return;
     const word = found?.word ?? query;
-    const cyrillic = /[а-яё]/i.test(word);
-    const from = dicts.find((d) => d.id === current)?.from.toLowerCase() ?? '';
-    const known: Record<string, string> = {
-      german: 'de-DE', french: 'fr-FR', spanish: 'es-ES', italian: 'it-IT', polish: 'pl-PL', portuguese: 'pt-PT', ukrainian: 'uk-UA',
-    };
-    const lang = Object.entries(known).find(([k]) => from.startsWith(k))?.[1] ?? (cyrillic ? 'ru-RU' : 'en-US');
+    const from = dicts.find((d) => d.id === current)?.from ?? '';
+    const cyrillic = /\p{Script=Cyrillic}/u.test(word);
+    // Dictionaries that work both ways name only one of their languages.
+    const fits = from && cyrillic === /^(ru|uk|be|bg|sr|mk|kk|ky|tg|tt|ba|mn)$/.test(from);
+    const lang = fits ? from : cyrillic ? 'ru' : 'en';
     await backend.speak(word, lang).catch(() => say(t('noSpeech')));
   }
 
@@ -361,7 +376,9 @@
     working = d.id;
     const done = await backend.call('index', { id: d.id, again: true }).catch(fail);
     working = '';
-    if (done) dicts[dicts.findIndex((x) => x.id === d.id)] = done;
+    if (!done) return;
+    dicts[dicts.findIndex((x) => x.id === d.id)] = done;
+    if (done.state === 'ready') say(count('words', done.words));
   }
   async function remove(d: Dict) {
     const paths = await backend.call('files', { id: d.id }).catch(fail);
@@ -384,6 +401,7 @@
   /** A small window over another app. */
   let popup = $state(false);
   void backend.start().catch(() => ({}) as { query?: string; popup?: boolean }).then(async (start) => {
+    await learnNames().catch(() => {});
     popup = !!start.popup;
     // What was known last time is enough to begin with.
     await refresh(true);
@@ -396,6 +414,15 @@
   $effect(() => backend.popupFull(prefs.popupFull));
 
   let broad = $state(innerWidth >= 900);
+  /** The on-screen keyboard takes a part of the window. */
+  let typing = $state(false);
+  let tallest = innerHeight, widest = innerWidth;
+  function onresize() {
+    broad = innerWidth >= 900;
+    tallest = innerWidth === widest ? Math.max(tallest, innerHeight) : innerHeight;
+    widest = innerWidth;
+    typing = innerHeight < tallest * 0.8;
+  }
   let wide = $derived(broad && !popup);
   let multilingual = $derived(dicts.some((d) => d.from || d.to));
   /** The pair in use: it may have been turned around for this word. */
@@ -406,7 +433,7 @@
   let showMain = $derived(screen.at !== 'search' || wide);
 </script>
 
-<svelte:window {onpopstate} {ondrop} ondragover={(e) => e.preventDefault()} onresize={() => (broad = innerWidth >= 900)} onstorage={(e) => e.key === 'recent' && (recent = load('recent', []))}
+<svelte:window {onpopstate} {ondrop} ondragover={(e) => e.preventDefault()} {onresize} onstorage={(e) => e.key === 'recent' && (recent = load('recent', []))}
   onkeydown={(e) => {
     if (e.key === '/' && document.activeElement !== input) { e.preventDefault(); input.focus(); }
     if (e.key === 'Escape' && (overlay || (screen.at === 'search' && index))) history.back();
@@ -516,7 +543,7 @@
     <button class="notice" onclick={() => go({ at: 'dicts' })}>{t('indexing')} {dicts.find((d) => d.id === working)?.name}</button>
   {/if}
 
-  {#if (screen.at !== 'search' || wide) && overlay !== 'find'}
+  {#if (screen.at !== 'search' || wide || !typing) && overlay !== 'find'}
     <footer>
       <button class="icon" aria-label={t('jumpTo')} disabled={!reading} onclick={() => raise('toc')}><Icon name="list" /></button>
       {#if prefs.altBar}
