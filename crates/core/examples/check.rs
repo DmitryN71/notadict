@@ -45,7 +45,7 @@ fn values<'a>(html: &'a str, start: &'a str) -> impl Iterator<Item = &'a str> {
 }
 
 /// Markup that was meant to be converted but is shown to the reader.
-fn leftovers(text: &str) -> Option<&'static str> {
+fn leftovers(text: &str, dsl: bool) -> Option<&'static str> {
     let tag = |open: char, close: char| {
         text.split(open).skip(1).any(|s| {
             let Some((t, _)) = s.split_once(close) else { return false };
@@ -57,7 +57,7 @@ fn leftovers(text: &str) -> Option<&'static str> {
         Some("wrong characters")
     } else if text.chars().any(|c| c.is_control() && !matches!(c, '\n' | '\t' | '\r')) {
         Some("control characters")
-    } else if tag('[', ']') {
+    } else if dsl && tag('[', ']') {
         Some("DSL tags in the text")
     } else if tag('<', '>') {
         Some("HTML tags in the text")
@@ -98,6 +98,7 @@ fn main() {
         }
         let total = d["words"].as_u64().unwrap_or(0);
         let mut troubles: BTreeMap<String, (u64, Vec<String>)> = BTreeMap::new();
+        let mut pictured = false;
         let (mut looked, mut slowest, mut spent, mut kept) = (0u64, (0, String::new()), 0u128, 0);
         for k in 0..samples.min(total) {
             let from = k * total / samples.min(total);
@@ -123,8 +124,9 @@ fn main() {
                     if text.trim().lines().count() < 2 && !body.contains("<img") && !body.contains("sound:") {
                         found.push("nothing but the word".into());
                     }
-                    found.extend(leftovers(text).map(String::from));
-                    if values(body, "src=\"").any(|s| !s.starts_with("data:")) {
+                    // Brackets in other formats are just brackets.
+                    found.extend(leftovers(text, d["format"] == "DSL" || d["format"] == "LSD").map(String::from));
+                    if values(body, " src=\"").any(|s| !s.starts_with("data:")) {
                         found.push("missing picture".into());
                     }
                     if let Some(s) = values(body, "href=\"").find(|s| s.starts_with("sound:")) {
@@ -142,14 +144,17 @@ fn main() {
                     t.1.push(word.clone());
                 }
             }
-            // Three ordinary articles from the middle, and the first of every trouble.
+            let html = shown.as_ref().ok().and_then(|v| v["html"].as_str()).unwrap_or("");
+            let picture = !pictured && values(html, " src=\"").any(|s| s.starts_with("data:"));
+            pictured |= picture;
+            // Three ordinary articles from the middle, the first with a picture, and the first of every trouble.
             let ordinary = kept < 3 && k >= samples.min(total) / 4 * (kept + 1);
-            if new || ordinary {
+            if new || ordinary || picture {
                 kept += ordinary as u64;
                 for dark in [false, true] {
                     let look = json!({ "dark": dark });
                     if let Ok(v) = call("article", &json!({ "id": id, "word": word, "look": look })) {
-                        let kind = if new { "trouble" } else { "plain" };
+                        let kind = if new { "trouble" } else if picture { "picture" } else { "plain" };
                         let name = format!("{nth:02}-{kind}-{k}-{}.html", if dark { "dark" } else { "light" });
                         let _ = std::fs::write(pages.join(name), v["html"].as_str().unwrap());
                     }

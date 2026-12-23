@@ -2,7 +2,7 @@
 //! format; the project uses no code of other readers.
 
 use super::{base_name, dsl::{escape, heads_html}, resource_key, Article, Dictionary, Meta, Sink};
-use crate::{bad, engine::Vfs, io::{Gzip, ReadAt}, text, Result};
+use crate::{bad, engine::Vfs, fold::fold, io::{Gzip, ReadAt}, text, Result};
 use encoding_rs::*;
 
 type Enc = &'static Encoding;
@@ -319,7 +319,14 @@ impl Dictionary for Bgl {
         let Some(e) = entry((len & 15) as u8, &raw) else { return bad("an article is cut") };
         let (text, extra) = split(e.text);
         let title = plain(&decode(extra.title, self.from));
-        let mut html = heads_html(&[if title.is_empty() { self.word(e.word) } else { title }]);
+        let title = if title.is_empty() { self.word(e.word) } else { title };
+        let body: String = decode(text, self.to).chars().filter_map(|c| match c {
+            '\n' => Some('\n'),
+            // Among them the marks around names of pictures.
+            c if c.is_control() => None,
+            c => Some(c),
+        }).collect();
+        let mut html = if has_heading(&body, &title) { String::new() } else { heads_html(&[title]) };
         let sound = plain(&decode(extra.sound, WINDOWS_1252));
         if !sound.is_empty() {
             html.push_str("<div class=\"t\">[");
@@ -329,14 +336,7 @@ impl Dictionary for Bgl {
         if !extra.speech.is_empty() {
             html.push_str(&format!("<span class=\"p\">{}</span> ", extra.speech));
         }
-        for c in decode(text, self.to).chars() {
-            match c {
-                '\n' => html.push_str("<br>"),
-                // Among them the marks around names of pictures.
-                c if c.is_control() => {}
-                c => html.push(c),
-            }
-        }
+        html.push_str(&body.replace('\n', "<br>"));
         Ok(Article::Html(html))
     }
 
@@ -354,6 +354,22 @@ impl Dictionary for Bgl {
     }
 }
 
+/// Converted books often begin an article with its title: "107 [a] bit" for 107.
+fn has_heading(body: &str, title: &str) -> bool {
+    let text = crate::text::plain(body);
+    let (first, title) = (fold(text.trim_start().lines().next().unwrap_or("")), fold(title));
+    // Tags before the first letter of the text.
+    let mut rest = body.trim_start();
+    let mut stands_out = false;
+    while let Some((tag, tail)) = rest.strip_prefix('<').and_then(|r| r.split_once('>')) {
+        let name = tag.split(char::is_whitespace).next().unwrap_or("").to_lowercase();
+        stands_out |= matches!(name.as_str(), "b" | "strong" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6");
+        rest = tail.trim_start();
+    }
+    let follows = first.strip_prefix(&title);
+    !title.is_empty() && follows.is_some_and(|f| f.is_empty() || stands_out && f.starts_with(' '))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -368,6 +384,18 @@ mod tests {
             out.extend((d.len() as u16).to_be_bytes());
         }
         out.extend(d);
+    }
+
+    #[test]
+    fn does_not_repeat_the_title() {
+        assert!(has_heading("<H3><B>107 [a] bit</B></H3>\n<P>We use", "107"));
+        assert!(has_heading("<b>Honestly</b><br>text", "honestly"));
+        assert!(has_heading("<P><B><B>honestly</B></B> (discourse marker) <a href=x>157</a></P>", "honestly"));
+        assert!(has_heading("<DIV><FONT color=brown> <H3><B>422 past <SPAN>(2)</SPAN></B></H3></FONT>", "422"));
+        assert!(!has_heading("<b>cat</b>egory", "cat"));
+        assert!(!has_heading("bit by bit<br>text", "bit"));
+        assert!(!has_heading("<H3>1078 x</H3>", "107"));
+        assert!(!has_heading("", "107"));
     }
 
     #[test]

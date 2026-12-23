@@ -292,23 +292,23 @@
   // For pale colours on a light page.
   const darker = (c) => css(c, Math.min(1, c.s * 1.1), c.s < 0.1 ? 0.4 : c.h > 40 && c.h < 200 ? 0.27 : 0.38);
 
-  function adaptLight() {
+  function adaptLight(els) {
     const jobs = [];
-    for (const el of [...document.body.querySelectorAll('*')].slice(0, 20000)) {
+    for (const el of els) {
       const st = getComputedStyle(el);
       const c = parse(st.color);
       if (!c || c.y < 0.5) continue;
       // Pale text on a dark badge is fine as it is.
       let up = el, bg;
       while (up && !(bg = parse(getComputedStyle(up).backgroundColor))?.a) up = up.parentElement;
-      if (!up || !bg || bg.y > 0.75) jobs.push([el, darker(c)]);
+      if (!up || !bg || bg.y > 0.75) jobs.push([el, 'color', darker(c)]);
     }
-    for (const [el, value] of jobs) el.style.setProperty('color', value, 'important');
+    return jobs;
   }
 
-  function adapt() {
+  function adaptDark(els) {
     const jobs = [];
-    for (const el of [document.body, ...document.body.querySelectorAll('*')].slice(0, 20000)) {
+    for (const el of els) {
       if (el.closest('svg') || el.tagName === 'IMG' || el.tagName === 'SCRIPT' || el.tagName === 'STYLE') continue;
       const st = getComputedStyle(el);
       const c = parse(st.color);
@@ -324,7 +324,97 @@
         }
       }
     }
-    for (const [el, prop, value] of jobs) el.style.setProperty(prop, value, 'important');
+    return jobs;
+  }
+
+  /** What the elements had of their own before we changed their colours. */
+  const own = new Map();
+  function adapt(els) {
+    for (const el of els) {
+      for (const [prop, value, priority] of own.get(el) ?? []) el.style.setProperty(prop, value, priority);
+      own.delete(el);
+    }
+    for (const [el, prop, value] of (dark ? adaptDark : adaptLight)(els)) {
+      if (!own.has(el)) own.set(el, []);
+      own.get(el).push([prop, el.style.getPropertyValue(prop), el.style.getPropertyPriority(prop)]);
+      el.style.setProperty(prop, value, 'important');
+    }
+  }
+
+  // Sections that open on a tap get other colours from their style sheet, and
+  // scripts add new elements. Both need the same care as the page had at first.
+  function keepAdapted() {
+    const all = (el) => [el, ...el.querySelectorAll('*')];
+    const ours = (el) => el.nodeType !== 1 || el.closest('mark, .tip') || el.tagName === 'IMG';
+    const watch = new MutationObserver((records) => {
+      const els = new Set();
+      const add = (list) => list.slice(0, 20000).forEach((el) => els.add(el));
+      const tops = new Set();
+      for (const { type, target, attributeName, addedNodes } of records) {
+        if (type === 'childList') for (const n of addedNodes) ours(n) || tops.add(n);
+        // A script that moves something changes its style many times.
+        else if (attributeName === 'style') ours(target) || target === document.body || els.add(target);
+        // The class of one element often opens the next one.
+        else if (!ours(target)) tops.add(target === document.body ? target : target.parentElement);
+      }
+      for (const top of tops) if (top && document.body.contains(top)) add(all(top));
+      adapt([...els]);
+      watch.takeRecords();
+    });
+    watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'open'] });
+    // Until a transition is over, the browser reports the colours before it.
+    const still = document.createElement('style');
+    still.textContent = '*,*::before,*::after{transition:none!important}';
+    document.head.append(still);
+  }
+
+  // Icons drawn in dark ink only, such as a navy loudspeaker. One that has a
+  // light part too brings its own contrast.
+  const probe = document.createElement('i');
+  const ink = (name) => {
+    probe.style.color = '';
+    probe.style.color = name;
+    return probe.style.color ? parse(getComputedStyle(probe).color) : null;
+  };
+  const repainted = new Map();
+  function repaint(url) {
+    const m = url.match(/^data:image\/svg\+xml;base64,([\w+/=]+)$/);
+    if (!m) return url;
+    if (repainted.has(url)) return repainted.get(url);
+    let svg = atob(m[1]), any = false, light = false;
+    const inks = /\b(fill|stroke|stop-color)(\s*[:=]\s*["']?\s*)(#\w+|rgb\([^)]*\)|[a-z]+)/gi;
+    const now = svg.replace(inks, (all, key, gap, name) => {
+      const c = /^(none|inherit|currentcolor|transparent|url)$/i.test(name) ? null : ink(name);
+      if (!c) return all;
+      any = true;
+      light = light || c.y > 0.55;
+      return key + gap + readable(c);
+    });
+    // Without any colour it is black.
+    if (!any) svg = svg.replace(/<svg\b/i, `<svg fill="${readable({ h: 0, s: 0, a: 1 })}"`);
+    else if (!light) svg = now;
+    const out = `data:image/svg+xml;base64,${btoa(svg)}`;
+    repainted.set(url, out);
+    return out;
+  }
+
+  function adaptIcons() {
+    root.append(probe);
+    const walk = (rules) => {
+      for (const rule of rules) {
+        if (rule.cssRules) walk(rule.cssRules);
+        if (!rule.style) continue;
+        for (const prop of ['background-image', 'list-style-image', 'content']) {
+          const value = rule.style.getPropertyValue(prop);
+          if (!value.includes('data:image/svg')) continue;
+          const next = value.replace(/data:image\/svg[^"')]*/g, repaint);
+          rule.style.setProperty(prop, next, rule.style.getPropertyPriority(prop));
+        }
+      }
+    };
+    for (const sheet of document.styleSheets) walk(sheet.cssRules);
+    for (const img of document.images) if (img.src.startsWith('data:image/svg')) img.src = repaint(img.src);
+    probe.remove();
   }
 
   let last = -1;
@@ -352,8 +442,11 @@
       (a.querySelector('.heads h3:last-child') ?? a).append(b);
     }
     const colors = root.dataset.colors;
-    if (dark && colors !== '0') adapt();
-    if (!dark && colors === '2') adaptLight();
+    if (dark ? colors !== '0' : colors === '2') {
+      adapt([document.body, ...document.body.querySelectorAll('*')].slice(0, 20000));
+      if (dark) adaptIcons();
+      keepAdapted();
+    }
     new ResizeObserver(size).observe(root);
     size();
     // The first recording, so that the app can play it without a tap in here.

@@ -4,6 +4,7 @@
 use super::{base_name, resource_key, zip::Zip, Abbreviations, Article, Dictionary, Meta, Sink};
 use crate::{bad, engine::Vfs, fold::fold, io, Result, Source};
 use encoding_rs::{Encoding, UTF_16BE, UTF_16LE, UTF_8, WINDOWS_1250, WINDOWS_1251, WINDOWS_1252};
+use std::borrow::Cow;
 
 pub struct Dsl {
     src: Source,
@@ -342,6 +343,47 @@ pub(crate) fn is_sound(name: &str) -> bool {
     [".wav", ".mp3", ".ogg", ".oga", ".opus", ".spx", ".m4a", ".aac", ".flac"].iter().any(|e| n.ends_with(e))
 }
 
+/// Converters cut transcriptions into pieces of one colour with a space between
+/// them: `\[[c blue]d[/c] [c blue]a[/c] [c blue]ɪˈvɜː[/c]\]` is one word.
+fn tighten(line: &str, is_phrase: bool) -> Cow<'_, str> {
+    const GAP: &str = "[/c] [c ";
+    // The American voiced t, with its mark torn off.
+    const TORN: &str = "t \u{32c}";
+    if line.contains(TORN) {
+        return tighten(&line.replace(TORN, "t\u{32c}"), is_phrase).into_owned().into();
+    }
+    if !line.contains(GAP) {
+        return line.into();
+    }
+    let mut out = String::new();
+    let mut rest = line;
+    while let Some((at, len)) = rest.find("\\[").and_then(|at| Some((at, rest[at..].find("\\]")?))) {
+        out.push_str(&rest[..at]);
+        let sounds = &rest[at..at + len];
+        rest = &rest[at + len..];
+        let mut colors = sounds.split("[c ").skip(1).map(|s| s.split(']').next());
+        let first = colors.next();
+        if !sounds.contains(|c| "ɪəæɑɒɔʊʌɜɛɚɝːˈˌʃʒθðŋɡ".contains(c)) || !colors.all(|c| Some(c) == first) {
+            out.push_str(sounds);
+            continue;
+        }
+        let mut pieces = sounds.split(GAP);
+        out.push_str(pieces.next().unwrap());
+        for p in pieces {
+            // The next word of a phrase begins with a stress.
+            let is_word = is_phrase && p.split_once(']').is_some_and(|p| p.1.starts_with(['ˈ', 'ˌ']));
+            out.push_str(if is_word { GAP } else { "[/c][c " });
+            out.push_str(p);
+        }
+        // The bracket itself is a piece as well.
+        if out.ends_with("[/c] ") {
+            out.pop();
+        }
+    }
+    out.push_str(rest);
+    out.into()
+}
+
 /// Converts the body of a card. Tags may cross line ends in DSL; in the output
 /// every line is a block, and open tags are closed and opened again around it.
 pub fn to_html(body: &str, word: &str, abbr: &Abbreviations) -> String {
@@ -350,7 +392,7 @@ pub fn to_html(body: &str, word: &str, abbr: &Abbreviations) -> String {
     let mut margin = 0u32;
     let mut in_comment = false;
     for line in body.lines() {
-        let line = line.trim();
+        let line = &*tighten(line.trim(), word.contains(' '));
         if let Some(sub) = line.strip_prefix('@') {
             // A sub-card. A lone "@" only ends the previous one.
             let sub = Heading::parse(sub.trim(), Some(word)).shown;
@@ -620,6 +662,19 @@ mod tests {
         assert_eq!(to_html(r"\[x\] <i> [zz]", ""), "<div class=\"m0\">[x] &lt;i&gt; [zz]</div>");
         assert_eq!(to_html("к[']о[/']т", ""), "<div class=\"m0\">к<span class=\"acc\">о\u{301}</span>т</div>");
         assert_eq!(to_html("[*]a[p]n[/p][/*]b", ""), "<div class=\"m0\"><span class=\"opt\">a<span class=\"p\">n</span></span>b</div>");
+    }
+
+    #[test]
+    fn transcriptions_in_pieces() {
+        let c = |s: &str| s.replace('<', "[c darkcyan]").replace('>', "[/c]");
+        assert_eq!(tighten(&c("<\\[><d> <a> <ɪˈvɜː.ʃ> <ə> <n><\\]> x"), false), c("<\\[><d><a><ɪˈvɜː.ʃ><ə><n><\\]> x"));
+        assert_eq!(tighten(&c("<\\[><ˈwɔː.tə> <r> <\\]> <a> <b>"), false), c("<\\[><ˈwɔː.tə><r><\\]> <a> <b>"));
+        assert_eq!(tighten(&c("<\\[><ˈwɔː.tə> <r> <ˌpɪs.t> <ə> <l><\\]>"), true), c("<\\[><ˈwɔː.tə><r> <ˌpɪs.t><ə><l><\\]>"));
+        assert_eq!(tighten("ˈwɑː.t \u{32c}ɚ", false), "ˈwɑː.t\u{32c}ɚ");
+        // Words in brackets, and pieces that differ, stay as they are.
+        for s in ["<\\[><not> <this><\\]>", "<\\[><ə> [c red]ɪ><\\]>", "<ə> <l>", "<\\[><ə> <l>"] {
+            assert_eq!(tighten(&c(s), false), c(s));
+        }
     }
 
     #[test]
