@@ -1,7 +1,7 @@
 {
   "name": "dict-app",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "wasm": "cargo build -p dict-wasm --release --target wasm32-unknown-unknown && wasm-bindgen --target web --out-dir ui/src/wasm target/wasm32-unknown-unknown/release/dict_wasm.wasm",

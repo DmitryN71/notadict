@@ -8,15 +8,19 @@ import android.graphics.Outline
 import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
 import android.view.MotionEvent
-import android.view.ScaleGestureDetector
+import android.os.Build
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewOutlineProvider
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import kotlin.math.abs
+import kotlin.math.hypot
 
 /** Marks the activity that shows words over other apps. */
 interface Popup
@@ -39,6 +43,8 @@ fun prepare(activity: Activity, webView: WebView) {
         v.setPadding(b.left, b.top, b.right, b.bottom)
         WindowInsetsCompat.CONSUMED
     }
+    // They may have been handed out before the page was ready.
+    ViewCompat.requestApplyInsets(content)
     pinch(webView)
     takeBack(activity, webView)
 }
@@ -62,36 +68,49 @@ fun takeBack(activity: Activity, webView: WebView) {
     (activity as ComponentActivity).onBackPressedDispatcher.addCallback(activity, handler)
 }
 
-/** Two fingers may rest on different articles, and then no article sees both. */
+/**
+ * Two fingers may rest on different articles, and then no article sees both.
+ * ScaleGestureDetector would only notice fingers that are 27 mm apart.
+ */
 @SuppressLint("ClickableViewAccessibility")
 private fun pinch(webView: WebView) {
+    val slop = ViewConfiguration.get(webView.context).scaledTouchSlop
+    var start = 0f
     var taken = false
-    val detector = ScaleGestureDetector(webView.context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
-        private var ratio = 1f
-        override fun onScaleBegin(d: ScaleGestureDetector): Boolean {
-            ratio = 1f
-            taken = true
-            webView.evaluateJavascript("window.pinch?.(0)", null)
-            return true
-        }
-        override fun onScale(d: ScaleGestureDetector): Boolean {
-            ratio *= d.scaleFactor
-            webView.evaluateJavascript("window.pinch?.($ratio)", null)
-            return true
-        }
-    })
     webView.setOnTouchListener { view, e ->
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) taken = false
-        val before = taken
-        detector.onTouchEvent(e)
-        if (taken && !before) {
-            // The page must not scroll meanwhile.
-            val cancel = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
-            view.onTouchEvent(cancel)
-            cancel.recycle()
+        val span = if (e.pointerCount == 2) hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1)) else 0f
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                taken = false
+                start = 0f
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> if (!taken) start = span
+            MotionEvent.ACTION_MOVE -> if (span > 0 && start > 0) {
+                if (!taken && abs(span - start) > slop) {
+                    taken = true
+                    start = span
+                    // The page must not scroll meanwhile.
+                    val cancel = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
+                    view.onTouchEvent(cancel)
+                    cancel.recycle()
+                    webView.evaluateJavascript("window.pinch?.(0)", null)
+                }
+                if (taken) webView.evaluateJavascript("window.pinch?.(${span / start})", null)
+            }
+            // A finger lifted and put down again would make the size jump.
+            MotionEvent.ACTION_POINTER_UP -> start = 0f
         }
         taken
     }
+}
+
+/** Height of the bar with system buttons at the bottom of the screen. */
+private fun buttons(activity: Activity): Int {
+    if (Build.VERSION.SDK_INT >= 30) {
+        return activity.windowManager.currentWindowMetrics.windowInsets.getInsets(WindowInsets.Type.navigationBars()).bottom
+    }
+    val id = activity.resources.getIdentifier("navigation_bar_height", "dimen", "android")
+    return if (id > 0) activity.resources.getDimensionPixelSize(id) else 0
 }
 
 /**
@@ -117,7 +136,9 @@ fun shape(activity: Activity) {
     window.attributes = window.attributes.apply {
         this.gravity = gravity
         x = intent.getIntExtra(if (atLeft) "EXTRA_MARGIN_LEFT" else "EXTRA_MARGIN_RIGHT", 0)
-        y = intent.getIntExtra(if (atTop) "EXTRA_MARGIN_TOP" else "EXTRA_MARGIN_BOTTOM", margin)
+        y = intent.getIntExtra(if (atTop) "EXTRA_MARGIN_TOP" else "EXTRA_MARGIN_BOTTOM", margin) +
+            // Above the buttons of the system, whose colour a small window cannot choose.
+            if (atTop) 0 else buttons(activity)
         dimAmount = 0.35f
     }
     window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)

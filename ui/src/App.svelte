@@ -238,7 +238,7 @@
       id = c.dataset.dict!;
     }
     if (pinned) id = pinned;
-    else if (at > 0 && at + main.clientHeight >= main.scrollHeight - 2) id = shown.at(-1)?.id ?? id;
+    else if (at > 0 && at + main.clientHeight >= main.scrollHeight - 2) id = shown[shown.length - 1]?.id ?? id;
     if (id !== current) {
       current = id;
       const chip = chips?.querySelector<HTMLElement>(`[data-chip="${id}"]`);

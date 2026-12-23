@@ -198,7 +198,7 @@
     if (e.touches.length !== 2 || !pinching) return;
     e.preventDefault();
     const now = gap(e);
-    pinch ??= { gap: now, from: parseFloat(document.body.style.zoom) || 100 };
+    pinch = pinch || { gap: now, from: parseFloat(document.body.style.zoom) || 100 };
     pinch.to = Math.round(Math.min(300, Math.max(50, pinch.from * now / pinch.gap)) / 5) * 5;
     document.body.style.zoom = `${pinch.to}%`;
   }, { passive: false });
