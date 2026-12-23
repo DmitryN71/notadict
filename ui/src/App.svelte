@@ -473,7 +473,7 @@
           <Settings history={recent.length} onsave={saveHistory} onclear={clearHistory} />
         {:else if screen.at === 'dicts' || (loaded && !dicts.length)}
           {#if dicts.length}<h1>{t('dicts')}</h1>{/if}
-          <Dicts bind:dicts {working} {busy} onadd={add} onfolders={() => refresh()} oninfo={(d) => { about = d.id; raise('dict'); }} />
+          <Dicts bind:dicts {dark} {working} {busy} onadd={add} onfolders={() => refresh()} oninfo={(d) => { about = d.id; raise('dict'); }} />
         {:else if screen.at === 'word' && found}
           {#if found.dicts.length}
             {#if shown.length > 1}

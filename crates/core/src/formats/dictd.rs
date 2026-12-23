@@ -1,0 +1,165 @@
+//! dictd: `.index` with base-64 positions, `.dict[.dz]` with plain text.
+
+use super::{base_name, dsl::{escape, heads_html, url_encode}, Article, Dictionary, Meta, Sink};
+use crate::{bad, engine::Vfs, fold::fold, io, Result, Source};
+
+pub struct Dictd {
+    index: Source,
+    dict: Source,
+    meta: Meta,
+}
+
+/// Entries about the dictionary itself.
+fn is_service(word: &str) -> bool {
+    word.starts_with("00database") || word.starts_with("00-database")
+}
+
+fn number(s: &str) -> Option<u64> {
+    s.bytes().try_fold(0u64, |v, b| {
+        let digit = match b {
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        v.checked_mul(64)?.checked_add(digit as u64)
+    })
+}
+
+/// `word, position, length[, how the word is really written]`
+fn line(l: &str) -> Option<(&str, (u64, u64))> {
+    let mut parts = l.trim_end_matches('\r').split('\t');
+    let (word, at, len) = (parts.next()?, number(parts.next()?)?, number(parts.next()?)?);
+    Some((parts.next().filter(|w| !w.is_empty()).unwrap_or(word), (at, len)))
+}
+
+impl Dictd {
+    pub fn open(vfs: &dyn Vfs, path: &str) -> Result<Self> {
+        let base = &path[..path.len() - ".index".len()];
+        let dict = match vfs.open(&format!("{base}.dict.dz")) {
+            Ok(dz) => io::open_gz(dz)?,
+            Err(_) => vfs.open(&format!("{base}.dict"))?,
+        };
+        let index = vfs.open(path)?;
+        let mut name = String::new();
+        // They sort before everything else.
+        let head = io::read_vec(&*index, 0, index.len().min(64 * 1024))?;
+        for (word, (at, len)) in String::from_utf8_lossy(&head).lines().filter_map(line) {
+            if is_service(word) && word.replace('-', "").starts_with("00databaseshort") {
+                let text = io::read_vec(&*dict, at, len)?;
+                let text = String::from_utf8_lossy(&text);
+                name = text.lines().map(str::trim).rfind(|l| !l.is_empty() && !is_service(l)).unwrap_or("").to_string();
+                break;
+            }
+        }
+        if name.is_empty() {
+            name = base_name(path).into();
+        }
+        Ok(Dictd { index, dict, meta: Meta { name, format: "dictd".into(), ..Meta::default() } })
+    }
+}
+
+impl Dictionary for Dictd {
+    fn meta(&self) -> &Meta {
+        &self.meta
+    }
+
+    fn scan(&self, sink: &mut dyn Sink) -> Result<()> {
+        let data = io::read_all(&*self.index)?;
+        let mut found = false;
+        for l in data.split(|&b| b == b'\n') {
+            let l = String::from_utf8_lossy(l);
+            let Some((word, loc)) = line(&l) else { continue };
+            found = true;
+            if !is_service(word) {
+                sink.word(word, loc);
+            }
+        }
+        if !found { bad("not a dictd index") } else { Ok(()) }
+    }
+
+    fn article(&self, word: &str, (at, len): (u64, u64)) -> Result<Article> {
+        let data = io::read_vec(&*self.dict, at, len)?;
+        let text = String::from_utf8_lossy(&data);
+        let text = text.trim_end();
+        // The first line is usually the word again.
+        let (first, rest) = text.split_once('\n').unwrap_or((text, ""));
+        let (first, rest) = if fold(first) == fold(word) && !rest.is_empty() { (first.trim(), rest) } else { (word, text) };
+        let mut html = heads_html(&[first]);
+        for (indent, line) in unwrap(rest) {
+            // No deep indents: phones are narrow.
+            html.push_str(&format!("<div class=\"m{}\">", indent.div_ceil(4).min(3)));
+            links(&mut html, &line);
+            html.push_str("</div>");
+        }
+        Ok(Article::Html(html))
+    }
+}
+
+/// Lines were broken at some 70 characters. Puts them together again.
+fn unwrap(text: &str) -> Vec<(usize, String)> {
+    let mut out: Vec<(usize, String)> = Vec::new();
+    let mut last = 0;
+    for l in text.lines() {
+        let line = l.trim();
+        let first = line.split(' ').next().unwrap_or("");
+        let item = first.len() < 5 && first.starts_with(|c: char| c.is_ascii_digit());
+        match out.last_mut() {
+            // The next word would not have fitted.
+            Some((_, prev)) if !line.is_empty() && !item && last + 1 + first.chars().count() > 64 => {
+                prev.push(' ');
+                prev.push_str(line);
+            }
+            _ if line.is_empty() => {}
+            _ => out.push((l.len() - l.trim_start().len(), line.to_string())),
+        }
+        last = l.trim_end().chars().count();
+    }
+    out
+}
+
+/// `{word}` is a link.
+fn links(html: &mut String, text: &str) {
+    let mut rest = text;
+    while let Some((before, tail)) = rest.split_once('{') {
+        escape(html, before);
+        match tail.split_once('}').filter(|t| !t.0.is_empty() && t.0.len() < 200 && !t.0.contains('{')) {
+            Some((target, tail)) => {
+                html.push_str(&format!("<a href=\"entry://{}\">", url_encode(target)));
+                escape(html, target);
+                html.push_str("</a>");
+                rest = tail;
+            }
+            None => {
+                html.push('{');
+                rest = tail;
+            }
+        }
+    }
+    escape(html, rest);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::testing::{DirVfs, Words};
+
+    #[test]
+    fn index_and_links() {
+        let dir = tempfile::tempdir().unwrap();
+        let info = "00-database-short\n     Little Test\n";
+        let cat = "cat\n  1: a <pet> that likes to sleep in the sun for hours, see also {big\n     dog}\n  2: a whip\n";
+        std::fs::write(dir.path().join("a.dict"), format!("{info}{cat}")).unwrap();
+        assert_eq!((info.len(), cat.len()), (35, 95));
+        std::fs::write(dir.path().join("a.index"), "00-database-short\tA\tj\ncat\tj\tBf\nkitty\tj\tBA\tKitty\nnonsense\n").unwrap();
+        let d = Dictd::open(&DirVfs(dir.path().into()), "a.index").unwrap();
+        assert_eq!(d.meta().name, "Little Test");
+        let mut words = Words::default();
+        d.scan(&mut words).unwrap();
+        assert_eq!(words.0, [("cat".to_string(), (35, 95)), ("Kitty".into(), (35, 64))]);
+        let Article::Html(h) = d.article("cat", (35, 95)).unwrap() else { panic!() };
+        assert_eq!(h, "<div class=\"heads\"><h3>cat</h3></div><div class=\"m1\">1: a &lt;pet&gt; that likes to sleep in the sun for hours, see also <a href=\"entry://big%20dog\">big dog</a></div><div class=\"m1\">2: a whip</div>");
+    }
+}

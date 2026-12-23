@@ -1,7 +1,10 @@
 //! Dictionary file formats behind one interface.
 
+mod bgl;
 mod bits;
+mod dictd;
 pub mod dsl;
+mod lsa;
 mod lsd;
 mod mdx;
 mod stardict;
@@ -44,6 +47,10 @@ pub trait Dictionary: Send + Sync {
     fn resource_at(&self, _loc: (u64, u64)) -> Result<Vec<u8>> {
         Err(Error::Bad("no such resource".into()))
     }
+    /// A picture of the dictionary that is kept inside it.
+    fn icon(&self) -> Option<Vec<u8>> {
+        None
+    }
 }
 
 /// Meanings of the abbreviations a dictionary uses, from its `_abrv` file.
@@ -54,13 +61,14 @@ pub fn resource_key(path: &str) -> String {
     path.replace('\\', "/").trim_start_matches(['.', '/']).to_lowercase()
 }
 
-/// Files that start a dictionary. The rest are its companions.
+/// Files that start a dictionary. The rest are its companions. An `.index` only
+/// counts with a `.dict` next to it, which is for the caller to check.
 pub fn is_main_file(path: &str) -> bool {
     let p = path.to_lowercase();
     let p = p.strip_suffix(".dz").unwrap_or(&p);
     let name = p.rsplit('/').next().unwrap_or(p);
     !name.starts_with('.')
-        && [".dsl", ".lsd", ".mdx", ".ifo"].iter().any(|e| p.ends_with(e))
+        && [".dsl", ".lsd", ".mdx", ".ifo", ".bgl", ".index", ".lsa"].iter().any(|e| p.ends_with(e))
         && !["_abrv.dsl", "_abrv.lsd", "_abrv.ifo"].iter().any(|e| p.ends_with(e))
 }
 
@@ -71,18 +79,25 @@ pub fn stem(path: &str) -> &str {
     p[name..].rfind('.').map_or(p, |n| &p[..name + n])
 }
 
+/// Endings of a picture next to a dictionary that serves as its icon.
+pub const ICONS: [&str; 4] = [".png", ".bmp", ".ico", ".jpg"];
+
 /// Whether a file belongs to a dictionary; `tail` is what follows their common
 /// stem, in lower case.
 pub fn is_companion(main: &str, tail: &str) -> bool {
     let main = main.to_lowercase();
     let tail = tail.strip_prefix("_abrv").unwrap_or(tail);
     let plain = tail.strip_suffix(".dz").or(tail.strip_suffix(".gz")).unwrap_or(tail);
-    let picture = [".bmp", ".png", ".ico", ".jpg", ".ann"].contains(&plain);
+    let picture = plain == ".ann" || ICONS.contains(&plain);
     let own: &[&str] = if main.ends_with(".mdx") {
         // Big ones come in parts: name.mdd, name.1.mdd...
         return picture || plain.strip_suffix(".mdd").is_some_and(|n| n.trim_start_matches('.').bytes().all(|b| b.is_ascii_digit()));
     } else if main.ends_with(".ifo") {
         &[".idx", ".dict", ".syn", ".ifo"]
+    } else if main.ends_with(".index") {
+        &[".dict"]
+    } else if main.ends_with(".bgl") || main.ends_with(".lsa") {
+        &[]
     } else if main.ends_with(".lsd") {
         &[".lsd"]
     } else {
@@ -99,6 +114,12 @@ pub fn open(vfs: &dyn Vfs, path: &str) -> Result<Box<dyn Dictionary>> {
         Box::new(mdx::Mdx::open(vfs, path)?)
     } else if p.ends_with(".ifo") {
         Box::new(stardict::StarDict::open(vfs, path)?)
+    } else if p.ends_with(".bgl") {
+        Box::new(bgl::Bgl::open(vfs, path)?)
+    } else if p.ends_with(".index") {
+        Box::new(dictd::Dictd::open(vfs, path)?)
+    } else if p.ends_with(".lsa") {
+        Box::new(lsa::Lsa::open(vfs, path)?)
     } else if p.ends_with(".dsl") || p.ends_with(".dsl.dz") {
         Box::new(dsl::Dsl::open(vfs, path)?)
     } else {

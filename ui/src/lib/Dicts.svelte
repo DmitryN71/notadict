@@ -1,11 +1,13 @@
 <script lang="ts">
   import { backend, type Dict, type Folder } from './backend';
-  import { t } from './i18n';
+  import DictIcon from './DictIcon.svelte';
+  import { count, t } from './i18n';
   import Icon from './Icon.svelte';
   import { pairName } from './lang';
 
-  let { dicts = $bindable(), working, busy, onadd, oninfo, onfolders }: {
+  let { dicts = $bindable(), dark, working, busy, onadd, oninfo, onfolders }: {
     dicts: Dict[];
+    dark: boolean;
     /** Id of the dictionary being indexed. */
     working: string;
     busy: string;
@@ -68,7 +70,7 @@
     input.value = '';
   };
   const status = (d: Dict) =>
-    d.id === working ? t('indexing') : d.state === 'new' ? t('waiting') : d.state === 'error' ? d.error : `${d.words.toLocaleString()} ${t('words')}`;
+    d.id === working ? t('indexing') : d.state === 'new' ? t('waiting') : d.state === 'error' ? d.error : count('words', d.words);
 </script>
 
 {#if dicts.length === 0}
@@ -85,6 +87,7 @@
         <button
           class="grip" aria-label={t('drag')} onpointerdown={(e) => drag(e, d.id)} onpointermove={move}
           onpointerup={drop} onpointercancel={drop} onkeydown={(e) => shift(e, i)}><Icon name="drag" /></button>
+        <DictIcon id={d.id} name={d.name} {dark} ready={d.state === 'ready'} />
         <button class="text" onclick={() => oninfo(d)}>
           <b>{d.name}</b>
           <small class={{ bad: d.state === 'error' }}><em>{d.format}{#if d.from || d.to}&ensp;{pairName(d.from, d.to, '?')}{/if}</em>&ensp;{status(d)}</small>
@@ -189,7 +192,7 @@
     opacity: 0.5;
   }
   .grip {
-    width: 48px;
+    width: 40px;
     align-self: stretch;
     display: grid;
     place-items: center;
@@ -200,7 +203,7 @@
   .text {
     flex: 1;
     min-width: 0;
-    padding: 10px 8px 10px 0;
+    padding: 10px 8px 10px 12px;
     text-align: left;
   }
   b {

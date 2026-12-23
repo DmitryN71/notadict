@@ -7,7 +7,7 @@ article+article{border-top:1px solid var(--line);padding-top:10px}
 a{color:var(--link);text-decoration:none}
 img{max-width:100%;height:auto}
 table{max-width:100%}
-[data-format=dsl] .heads h3,[data-format=lsd] .heads h3,[data-format=stardict] .heads h3{font-size:1.3em;line-height:1.3;margin:6px 0;font-weight:650}
+[data-format] .heads h3{font-size:1.3em;line-height:1.3;margin:6px 0;font-weight:650}
 h4{font-size:1.05em;margin:14px 0 4px}
 .pre{white-space:pre-wrap}
 .m1{margin-left:0}.m2{margin-left:1em}.m3{margin-left:2em}.m4{margin-left:3em}.m5{margin-left:4em}.m6{margin-left:5em}.m7{margin-left:6em}.m8{margin-left:7em}.m9{margin-left:8em}

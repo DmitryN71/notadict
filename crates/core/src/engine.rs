@@ -5,7 +5,7 @@ use crate::{
     index::{Entry, Index, IndexBuilder},
     io, lang,
     morph::Morph,
-    render, Error, Result, Source,
+    render, sound, Error, Result, Source,
 };
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
@@ -186,6 +186,7 @@ impl Engine {
             "lookup" => self.lookup(s("word"), &Pair::of(args)),
             "article" => self.article(s("id"), s("word"), serde_json::from_value(args["look"].clone()).unwrap_or_default()),
             "media" => self.media(s("id"), s("name")),
+            "icon" => self.icon(s("id")),
             _ => bad(format!("unknown method {method}")),
         };
         r.map_err(|e| e.to_string())
@@ -200,6 +201,12 @@ impl Engine {
         let list = self.vfs.list(quick);
         let mut paths: Vec<_> = list.iter().filter(|f| formats::is_main_file(&f.0)).cloned().collect();
         paths.sort();
+        let names: HashSet<String> = list.iter().map(|f| f.0.to_lowercase()).collect();
+        // Many programs have files called `.index`.
+        paths.retain(|f| match f.0.to_lowercase().strip_suffix(".index") {
+            Some(base) => [".dict", ".dict.dz"].iter().any(|e| names.contains(&format!("{base}{e}"))),
+            None => true,
+        });
         let mut affs: Vec<_> = list.iter().filter(|f| f.0.to_lowercase().ends_with(".aff")).map(|f| (f.0.clone(), OnceLock::new())).collect();
         affs.sort_by(|a, b| a.0.cmp(&b.0));
         *self.morphs.write().unwrap() = Arc::new(Morphs(affs));
@@ -517,14 +524,42 @@ impl Engine {
         let (_, live) = self.live(id)?;
         let name = render::local_name(name).unwrap_or_default();
         let files = self.files.read().unwrap().clone();
-        match live.resource(&files, &name) {
-            Some(data) => Ok(json!({
-                "mime": render::mime(&name),
-                "data": base64::engine::general_purpose::STANDARD.encode(data),
-            })),
-            None => bad(format!("{name} is not in the dictionary")),
-        }
+        // Lingvo keeps recordings for all of its dictionaries in separate archives.
+        let data = live.resource(&files, &name).or_else(|| {
+            let sounds = self.active().into_iter().filter(|(i, l)| i.meta.format == "LSA" && !Arc::ptr_eq(l, &live));
+            sounds.into_iter().find_map(|(_, l)| l.resource(&files, &name))
+        });
+        let Some(data) = data else { return bad(format!("{name} is not in the dictionary")) };
+        let (mime, data) = match sound::speex_to_wav(&data) {
+            Some(wav) => ("audio/wav", wav),
+            // An archive cuts its recordings out as .wav, whatever their names say.
+            None if data.starts_with(b"RIFF") => ("audio/wav", data),
+            None => (render::mime(&name), data),
+        };
+        Ok(packed(mime, &data))
     }
+
+    /// The picture of a dictionary: from a file next to it or from inside.
+    fn icon(&self, id: &str) -> Result<Value> {
+        let (info, live) = self.live(id)?;
+        let files = self.files.read().unwrap().clone();
+        let stem = formats::stem(&info.path);
+        let near = formats::ICONS.iter().find_map(|e| io::read_all(&*files.open(&format!("{stem}{e}")).ok()?).ok());
+        let Some(data) = near.or_else(|| live.dict.icon()) else { return Ok(Value::Null) };
+        let mime = match &data[..] {
+            [0x89, b'P', b'N', b'G', ..] => "image/png",
+            [b'B', b'M', ..] => "image/bmp",
+            [0, 0, 1, 0, ..] => "image/x-icon",
+            [0xff, 0xd8, ..] => "image/jpeg",
+            [b'G', b'I', b'F', b'8', ..] => "image/gif",
+            _ => return Ok(Value::Null),
+        };
+        Ok(packed(mime, &data))
+    }
+}
+
+fn packed(mime: &str, data: &[u8]) -> Value {
+    json!({ "mime": mime, "data": base64::engine::general_purpose::STANDARD.encode(data) })
 }
 
 /// Languages to search in; empty means any.

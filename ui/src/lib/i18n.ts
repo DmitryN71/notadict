@@ -11,13 +11,13 @@ const ru = {
   welcome: 'Добавьте словари',
   welcomeApp: 'Выберите папку со словарями. Они останутся на месте, копировать ничего не нужно.',
   welcomeWeb: 'Выберите или перетащите файлы словарей. Они сохранятся в этом браузере и никуда не отправляются.',
-  formats: 'Поддерживаются DSL, LSD, MDX/MDD и StarDict',
+  formats: 'Поддерживаются DSL, LSD, MDX, StarDict, BGL, dictd и звуковые архивы LSA',
   similar: 'Точного совпадения нет. Похожие слова:',
   nothing: 'Ничего не нашлось',
   notIn: 'Нет ни в одном включённом словаре',
   baseForm: 'Показана начальная форма для «{0}»',
   find: 'Найти «{0}»',
-  words: 'слов',
+  words: '{0} слово|{0} слова|{0} слов',
   indexing: 'Индексация…',
   copying: 'Копирование: {0}',
   waiting: 'В очереди',
@@ -141,13 +141,13 @@ const en: typeof ru = {
   welcome: 'Add your dictionaries',
   welcomeApp: 'Choose the folder with your dictionaries. They stay where they are, nothing is copied.',
   welcomeWeb: 'Choose or drop dictionary files. They are kept in this browser and never sent anywhere.',
-  formats: 'DSL, LSD, MDX/MDD and StarDict are supported',
+  formats: 'DSL, LSD, MDX, StarDict, BGL, dictd and LSA sound archives are supported',
   similar: 'No exact match. Similar words:',
   nothing: 'Nothing found',
   notIn: 'Not in any of the enabled dictionaries',
   baseForm: 'Showing the base form of “{0}”',
   find: 'Look up “{0}”',
-  words: 'words',
+  words: '{0} word|{0} words',
   indexing: 'Indexing…',
   copying: 'Copying: {0}',
   waiting: 'Waiting',
@@ -264,3 +264,11 @@ document.documentElement.lang = table === ru ? 'ru' : 'en';
 
 export type Key = keyof typeof ru;
 export const t = (key: Key, arg = '') => table[key].replace('{0}', arg);
+
+const plural = new Intl.PluralRules(document.documentElement.lang);
+/** Text with a form for each kind of number: "one|few|many". */
+export function count(key: Key, n: number) {
+  const forms = table[key].split('|');
+  const at = { one: 0, few: 1 }[plural.select(n) as string] ?? forms.length - 1;
+  return forms[at].replace('{0}', n.toLocaleString());
+}

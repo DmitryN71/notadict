@@ -60,6 +60,7 @@ interface Methods {
   forget: [{ id: string }, null];
   article: [{ id: string; word: string; look: Look }, { html: string; count: number }];
   media: [{ id: string; name: string }, { mime: string; data: string }];
+  icon: [{ id: string }, { mime: string; data: string } | null];
 }
 
 export interface Backend {

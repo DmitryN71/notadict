@@ -11,6 +11,11 @@
 | LSD | `.lsd` | Lingvo 11, 12, x3, x5, x6, картинки внутри файла |
 | MDict | `.mdx`, `.mdd` | версии 1.x и 2.x, zlib и LZO, скрытый индекс; стили, скрипты, картинки, звук |
 | StarDict | `.ifo`, `.idx`, `.dict(.dz)`, `.syn` | текст, HTML, XDXF |
+| Babylon | `.bgl` | кодировки, формы слов, картинки внутри файла |
+| dictd | `.index`, `.dict(.dz)` | ссылки; строки, разорванные под ширину терминала, склеиваются |
+| Lingvo LSA | `.lsa` | записи слов; подходят и для словарей, у которых своих записей нет |
+
+Кроме того: сокращения из `_abrv.dsl`, `_abrv.lsd` и `_abrv.ifo`, морфология Hunspell (`.aff` и `.dic` рядом со словарями), звук Speex (`.spx`), значок словаря из файла с тем же именем (`.png`, `.bmp`, `.ico`, `.jpg`).
 
 ## Устройство
 
@@ -26,7 +31,7 @@
 
 ## Сборка
 
-Нужны Rust, Node 22 и `wasm-bindgen-cli` той же версии, что в `crates/wasm/Cargo.toml`. Для Android ещё JDK 17+, SDK и NDK.
+Нужны Rust 1.95 или новее, Node 22 и `wasm-bindgen-cli` той же версии, что в `crates/wasm/Cargo.toml`. Для Android ещё JDK 17+, SDK и NDK.
 
 ```sh
 npm ci

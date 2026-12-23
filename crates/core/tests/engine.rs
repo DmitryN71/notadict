@@ -183,3 +183,40 @@ fn languages_phrases_typos_and_forms() {
 
     assert_eq!(call("files", json!({ "id": one })), json!(["d/enru.dsl", "d/enru.dsl.files/a.png", "d/enru_abrv.dsl"]));
 }
+
+#[test]
+fn icons_sounds_and_stray_indexes() {
+    let spx = std::fs::read(root().join("sound/tone.spx")).unwrap();
+    struct Raw(HashMap<&'static str, Vec<u8>>);
+    impl Vfs for Raw {
+        fn list(&self, _: bool) -> Vec<(String, u64)> {
+            self.0.iter().map(|(n, d)| (n.to_string(), d.len() as u64)).collect()
+        }
+        fn open(&self, path: &str) -> Result<Source> {
+            Ok(Arc::new(self.0[path].clone()))
+        }
+    }
+    let e = Engine::new(
+        Arc::new(Raw(HashMap::from([
+            ("a.dsl", "#NAME \"A\"\n\ncat\n\t[s]cat.spx[/s]\n".into()),
+            ("A.BMP", b"BM picture".to_vec()),
+            ("cat.spx", spx),
+            ("b.dsl", "#NAME \"B\"\n\ncat\n\tb\n".into()),
+            (".git/x.index", b"DIRC".to_vec()),
+            ("c.index", b"cat\tA\tD\n".to_vec()),
+            ("c.dict", b"cat".to_vec()),
+        ]))),
+        Arc::new(Mem::default()),
+    );
+    let call = |m: &str, a: Value| e.call(m, &a).unwrap();
+    let mut ids = HashMap::new();
+    for d in call("refresh", json!({})).as_array().unwrap() {
+        let d = call("index", json!({ "id": d["id"] }));
+        assert_eq!(d["state"], "ready", "{d}");
+        ids.insert(d["path"].as_str().unwrap().to_string(), d["id"].clone());
+    }
+    assert_eq!(ids.len(), 3);
+    assert_eq!(call("icon", json!({ "id": ids["a.dsl"] }))["mime"], "image/bmp");
+    assert_eq!(call("icon", json!({ "id": ids["b.dsl"] })), Value::Null);
+    assert_eq!(call("media", json!({ "id": ids["a.dsl"], "name": "cat.spx" }))["mime"], "audio/wav");
+}

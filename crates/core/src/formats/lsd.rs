@@ -34,6 +34,7 @@ pub struct Lsd {
     files: HashMap<String, (u64, u32)>,
     tables: OnceLock<Tables>,
     abbr: Abbreviations,
+    icon: Vec<u8>,
 }
 
 struct Tables {
@@ -103,9 +104,10 @@ impl Lsd {
         let capitals = r.bits(32)?.swap_bytes();
         let capitals = if capitals > 0x10000 { return bad("header") } else { capitals };
         r.text(capitals as usize)?;
+        let mut icon = Vec::new();
         if version > 0x120000 {
-            let icon = r.u16_le()? as usize;
-            r.bytes(icon)?;
+            let n = r.u16_le()? as usize;
+            icon = r.bytes(n)?;
         }
         if version > 0x140000 {
             r.bytes(4)?;
@@ -126,7 +128,7 @@ impl Lsd {
             from: language(from),
             to: language(to),
         };
-        Ok(Lsd { src, meta, kind, tables_at, articles_at, pages_at, pages, entries, files, tables: OnceLock::new(), abbr: Abbreviations::new() })
+        Ok(Lsd { src, meta, kind, tables_at, articles_at, pages_at, pages, entries, files, tables: OnceLock::new(), abbr: Abbreviations::new(), icon })
     }
 
     fn reader(&self, pos: u64) -> BitReader<'_> {
@@ -308,6 +310,10 @@ fn heading_dsl(sorted: &[u16], extra: &[(u32, u16)]) -> String {
 impl Dictionary for Lsd {
     fn meta(&self) -> &Meta {
         &self.meta
+    }
+
+    fn icon(&self) -> Option<Vec<u8>> {
+        Some(self.icon.clone())
     }
 
     fn scan(&self, sink: &mut dyn Sink) -> Result<()> {

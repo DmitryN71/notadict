@@ -2,6 +2,7 @@
   // One dictionary's articles for a word, in a frame of its own.
   import { backend } from './backend';
   import { untrack } from 'svelte';
+  import DictIcon from './DictIcon.svelte';
   import { t } from './i18n';
   import Icon from './Icon.svelte';
   import type { Look } from './settings.svelte';
@@ -112,7 +113,8 @@
 <section bind:this={card} data-dict={id}>
   <button class="head" style:background={colored ? `hsl(${hue} ${dark ? '32% 22%' : '62% 88%'})` : null}
     style:color={colored ? `hsl(${hue} ${dark ? '50% 80%' : '60% 25%'})` : null} onclick={() => (open = !open)} aria-expanded={open}>
-    <span>{name}</span>
+    <DictIcon {id} {name} {dark} size={22} />
+    <b>{name}</b>
     <i class={{ open }}><Icon name="down" /></i>
   </button>
   {#if error}<p class="error">{error}</p>{/if}
@@ -138,15 +140,17 @@
   .head {
     display: flex;
     align-items: center;
+    gap: 10px;
     width: 100%;
     min-height: 46px;
-    padding: 0 10px 0 16px;
+    padding: 0 10px 0 14px;
     text-align: left;
     font-size: 13px;
     font-weight: 600;
     color: var(--accent);
   }
-  .head span {
+  .head b {
+    font-weight: inherit;
     flex: 1;
     overflow: hidden;
     text-overflow: ellipsis;

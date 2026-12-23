@@ -2,8 +2,11 @@
 
 use crate::{bad, Result};
 use flate2::{Decompress, FlushDecompress};
-use std::io::Read;
-use std::sync::{Arc, Mutex};
+use miniz_oxide::inflate::{
+    core::{decompress, inflate_flags::TINFL_FLAG_HAS_MORE_INPUT, DecompressorOxide},
+    TINFLStatus,
+};
+use std::sync::{Arc, Mutex, OnceLock};
 
 pub trait ReadAt: Send + Sync {
     fn len(&self) -> u64;
@@ -75,16 +78,144 @@ pub fn read_all(src: &dyn ReadAt) -> Result<Vec<u8>> {
     read_vec(src, 0, src.len())
 }
 
-/// Opens `.dz`/`.gz` transparently. Dictzip files are read by chunks; a plain
-/// gzip has no chunk table and has to be unpacked into memory.
+/// Opens `.dz`/`.gz` transparently.
 pub fn open_gz(src: Source) -> Result<Source> {
     match DictZip::open(src.clone())? {
         Some(dz) => Ok(Arc::new(dz)),
-        None => {
-            let mut out = Vec::new();
-            flate2::read::MultiGzDecoder::new(&read_all(&*src)?[..]).read_to_end(&mut out)?;
-            Ok(Arc::new(out))
+        None => Ok(Arc::new(Gzip::open(src, 0)?)),
+    }
+}
+
+/// Where the packed data begins in a gzip member that starts at `pos`.
+fn gz_body(src: &dyn ReadAt, pos: u64) -> Result<u64> {
+    let head = read_vec(src, pos, src.len().saturating_sub(pos).min(80_000))?;
+    if head.len() < 18 || head[..3] != [0x1f, 0x8b, 8] {
+        return bad("no gzip signature");
+    }
+    let flags = head[3];
+    let mut p = 10;
+    if flags & 4 != 0 {
+        p += 2 + u16::from_le_bytes([head[10], head[11]]) as usize;
+    }
+    for bit in [8u8, 16] {
+        if flags & bit != 0 {
+            match head.get(p..).and_then(|h| h.iter().position(|&b| b == 0)) {
+                Some(n) => p += n + 1,
+                None => return bad("gzip header is cut"),
+            }
         }
+    }
+    Ok(pos + p as u64 + if flags & 2 != 0 { 2 } else { 0 })
+}
+
+const WINDOW: usize = 32 * 1024;
+/// How far apart the places are from which unpacking can start.
+const STEP: u64 = 2 << 20;
+
+/// A gzip without a chunk table. The unpacker's state is remembered every
+/// [`STEP`] bytes, so that reading at random never starts from the beginning.
+/// Checksums are ignored: Babylon files often have wrong ones.
+pub struct Gzip {
+    src: Source,
+    state: Mutex<(Unpacker, Vec<Unpacker>)>,
+    len: OnceLock<u64>,
+}
+
+#[derive(Clone)]
+struct Unpacker {
+    inflate: DecompressorOxide,
+    /// The last 32 KiB of output, which wrap around.
+    window: Vec<u8>,
+    input: u64,
+    out: u64,
+    end: bool,
+}
+
+impl Unpacker {
+    /// Unpacks a little more, up to the end of the window.
+    fn step(&mut self, src: &dyn ReadAt, packed: &mut (u64, Vec<u8>)) -> std::io::Result<()> {
+        if !(packed.0..packed.0 + packed.1.len() as u64).contains(&self.input) {
+            let n = src.len().saturating_sub(self.input).min(64 * 1024);
+            *packed = (self.input, vec![0; n as usize]);
+            src.read_at(self.input, &mut packed.1)?;
+        }
+        let input = &packed.1[(self.input - packed.0) as usize..];
+        let more = packed.0 + (packed.1.len() as u64) < src.len();
+        let flags = if more { TINFL_FLAG_HAS_MORE_INPUT } else { 0 };
+        let at = self.out as usize % WINDOW;
+        let (status, read, written) = decompress(&mut self.inflate, input, &mut self.window, at, flags);
+        self.input += read as u64;
+        self.out += written as u64;
+        match status {
+            TINFLStatus::Done => {
+                // Another member may follow the checksum.
+                match gz_body(src, self.input + 8) {
+                    Ok(p) => (self.inflate, self.input) = (DecompressorOxide::new(), p),
+                    Err(_) => self.end = true,
+                }
+                Ok(())
+            }
+            TINFLStatus::NeedsMoreInput | TINFLStatus::HasMoreOutput if read + written > 0 => Ok(()),
+            _ => Err(std::io::Error::other("damaged gzip data")),
+        }
+    }
+}
+
+impl Gzip {
+    /// Opens the gzip data that begins at `pos` of a file.
+    pub fn open(src: Source, pos: u64) -> Result<Self> {
+        let first = Unpacker { inflate: DecompressorOxide::new(), window: vec![0; WINDOW], input: gz_body(&*src, pos)?, out: 0, end: false };
+        Ok(Gzip { src, state: Mutex::new((first.clone(), vec![first])), len: OnceLock::new() })
+    }
+
+    fn advance(&self, now: &mut Unpacker, points: &mut Vec<Unpacker>, packed: &mut (u64, Vec<u8>)) -> std::io::Result<()> {
+        now.step(&*self.src, packed)?;
+        if now.out >= points.last().unwrap().out + STEP {
+            points.push(now.clone());
+        }
+        Ok(())
+    }
+}
+
+impl ReadAt for Gzip {
+    /// Slow the first time, because everything has to be unpacked.
+    fn len(&self) -> u64 {
+        *self.len.get_or_init(|| {
+            let mut state = self.state.lock().unwrap();
+            let (now, points) = &mut *state;
+            let last = points.last().unwrap();
+            if last.out > now.out {
+                *now = last.clone();
+            }
+            let mut packed = (0, vec![]);
+            while !now.end && self.advance(now, points, &mut packed).is_ok() {}
+            now.out
+        })
+    }
+
+    fn read_at(&self, mut pos: u64, mut buf: &mut [u8]) -> std::io::Result<()> {
+        let mut state = self.state.lock().unwrap();
+        let (now, points) = &mut *state;
+        let mut packed = (0, vec![]);
+        while !buf.is_empty() {
+            if pos < now.out && now.out - pos <= WINDOW as u64 {
+                let from = pos as usize % WINDOW;
+                let n = buf.len().min((now.out - pos) as usize).min(WINDOW - from);
+                buf[..n].copy_from_slice(&now.window[from..from + n]);
+                pos += n as u64;
+                buf = &mut buf[n..];
+                continue;
+            }
+            let near = &points[points.partition_point(|p| p.out <= pos) - 1];
+            if pos < now.out || near.out > now.out {
+                *now = near.clone();
+            }
+            if now.end {
+                return Err(std::io::ErrorKind::UnexpectedEof.into());
+            }
+            self.advance(now, points, &mut packed)?;
+        }
+        Ok(())
     }
 }
 
@@ -135,19 +266,7 @@ impl DictZip {
         let Some((chunk_len, sizes)) = table.filter(|t| t.0 > 0) else {
             return Ok(None);
         };
-        let mut p = extra_end;
-        for bit in [8u8, 16] {
-            if flags & bit != 0 {
-                match head.get(p..).and_then(|h| h.iter().position(|&b| b == 0)) {
-                    Some(n) => p += n + 1,
-                    None => return bad("gzip header is cut"),
-                }
-            }
-        }
-        if flags & 2 != 0 {
-            p += 2;
-        }
-        let mut offsets = vec![p as u64];
+        let mut offsets = vec![gz_body(&*src, 0)?];
         for s in sizes {
             offsets.push(offsets.last().unwrap() + s as u64);
         }
@@ -202,5 +321,39 @@ impl ReadAt for DictZip {
             buf = &mut buf[n..];
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn gzip_at_random() {
+        // Noise mixed with repetition, in two members.
+        let mut x = 1u32;
+        let data: Vec<u8> = (0..9_000_000u32)
+            .map(|i| {
+                x = x.wrapping_mul(1664525).wrapping_add(1013904223);
+                if i / 5000 % 3 == 0 { (x >> 24) as u8 } else { (i % 251) as u8 }
+            })
+            .collect();
+        let mut file = b"head".to_vec();
+        for part in [&data[..5_000_000], &data[5_000_000..]] {
+            let mut z = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+            z.write_all(part).unwrap();
+            file.extend(z.finish().unwrap());
+        }
+        file.extend(b"tail that is not gzip");
+        let gz = Gzip::open(Arc::new(file), 4).unwrap();
+        for at in [8_500_000usize, 10, 4_999_990, 6_300_000, 6_250_000, 0] {
+            let mut buf = vec![0; 100_000];
+            gz.read_at(at as u64, &mut buf).unwrap();
+            assert!(buf == data[at..at + 100_000], "at {at}");
+        }
+        assert_eq!(gz.len(), data.len() as u64);
+        assert!(gz.read_at(data.len() as u64 - 1, &mut [0; 2]).is_err());
+        assert_eq!(gz.state.lock().unwrap().1.len(), 5);
     }
 }

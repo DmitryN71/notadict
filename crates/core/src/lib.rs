@@ -12,6 +12,7 @@ mod io;
 mod lang;
 mod morph;
 mod render;
+mod sound;
 
 pub use engine::{Engine, Store, Vfs};
 pub use fold::fold;
