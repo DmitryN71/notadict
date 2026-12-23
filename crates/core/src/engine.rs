@@ -2,6 +2,7 @@ use crate::{
     bad,
     fold::{base_forms, fold},
     formats::{self, resource_key, Article, Dictionary, Meta, Sink},
+    fulltext,
     guess::{distance, edits, readings},
     index::{Entry, Index, IndexBuilder},
     io, lang,
@@ -16,6 +17,8 @@ use std::{
     collections::{BTreeMap, HashMap, HashSet},
     sync::{Arc, Mutex, OnceLock, RwLock},
 };
+
+mod texts;
 
 /// The files the user gave us. Paths use `/` and are relative.
 pub trait Vfs: Send + Sync {
@@ -70,6 +73,8 @@ struct Info {
     enabled: bool,
     state: State,
     error: String,
+    /// The text of its articles can be searched.
+    texts: bool,
 }
 
 #[derive(Clone)]
@@ -84,6 +89,8 @@ struct Live {
     /// Phrases by their second, third and further words.
     inner: Option<Index>,
     resources: Option<Index>,
+    /// Words of articles, when the user asked for that.
+    texts: Option<Vec<fulltext::Part>>,
     /// Folders to look for loose files in, most specific first.
     dirs: Vec<String>,
 }
@@ -110,6 +117,7 @@ pub struct Engine {
     morphs: RwLock<Arc<Morphs>>,
     /// Several windows may want the same index.
     indexing: Mutex<()>,
+    job: Mutex<Option<texts::Job>>,
 }
 
 /// Words inside a phrase that can lead to it.
@@ -152,7 +160,7 @@ impl Engine {
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
         let files = Files { vfs: vfs.clone(), real: HashMap::new() };
-        Engine { vfs, store, files: RwLock::new(Arc::new(files)), slots: RwLock::default(), settings: Mutex::new(settings), morphs: RwLock::default(), indexing: Mutex::default() }
+        Engine { vfs, store, files: RwLock::new(Arc::new(files)), slots: RwLock::default(), settings: Mutex::new(settings), morphs: RwLock::default(), indexing: Mutex::default(), job: Mutex::default() }
     }
 
     /// One entry point for every host. Errors come back as text for the user.
@@ -174,6 +182,7 @@ impl Engine {
                 let slots = self.slots.read().unwrap();
                 if let Some(slot) = slots.iter().find(|x| x.info.id == s("id")) {
                     ["words", "inner", "files"].iter().for_each(|k| self.store.remove(&Self::cache_name(&slot.info, k)));
+                    self.drop_texts(&slot.info);
                 }
                 Ok(Value::Null)
             }
@@ -186,6 +195,9 @@ impl Engine {
                 &self.chosen(args),
             ),
             "lookup" => self.lookup(s("word"), &self.chosen(args)),
+            "texts" => self.texts(s("query"), &self.chosen(args), &args["from"], args["limit"].as_u64().unwrap_or(40) as usize),
+            "index_text" => self.index_text(s("id"), args["again"].as_bool().unwrap_or(false)),
+            "forget_text" => self.forget_text(s("id")),
             "gist" => self.gist(s("word"), &self.chosen(args)),
             "headwords" => self.headwords(s("id"), s("filter"), args["from"].as_u64().unwrap_or(0) as u32, args["limit"].as_u64().unwrap_or(200) as usize),
             "article" => self.article(s("id"), s("word"), serde_json::from_value(args["look"].clone()).unwrap_or_default()),
@@ -237,6 +249,7 @@ impl Engine {
                 enabled: true,
                 state: State::New,
                 error: String::new(),
+                texts: false,
                 path,
             };
             let live = match self.open_indexed(&files, &mut info) {
@@ -283,10 +296,12 @@ impl Engine {
         info.words = words.count;
         info.state = State::Ready;
         info.error.clear();
+        let texts = self.open_texts(info);
+        info.texts = texts.is_some();
         let dir = info.path.rsplit_once('/').map_or(String::new(), |d| format!("{}/", d.0));
         let stem = info.path.strip_suffix(".dz").unwrap_or(&info.path);
         let dirs = vec![format!("{stem}.files/"), format!("{dir}res/"), dir];
-        Ok(Some(Arc::new(Live { dict, words, inner, resources, dirs })))
+        Ok(Some(Arc::new(Live { dict, words, inner, resources, texts, dirs })))
     }
 
     /// Builds the index of one dictionary. Long: up to a minute on a phone.
@@ -303,6 +318,8 @@ impl Engine {
             let dict = formats::open(&*files, &info.path)?;
             let mut b = Builders { words: Default::default(), inner: Default::default(), resources: Default::default(), has_resources: false };
             dict.scan(&mut b)?;
+            // It refers to entries by their numbers.
+            self.drop_texts(&info);
             if b.has_resources {
                 self.store.put(&Self::cache_name(&info, "files"), &b.resources.build())?;
             }

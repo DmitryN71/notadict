@@ -4,12 +4,15 @@
   import { t } from './i18n';
   import { languageName } from './lang';
 
-  let { dict, onchange, onreindex, onremove, onwords }: {
+  let { dict, onchange, onreindex, onremove, onwords, onbuild, building }: {
     dict: Dict;
     onchange: (all: Dict[]) => void;
     onreindex: () => void;
     onremove: () => void;
     onwords: () => void;
+    /** Index the text of articles. */
+    onbuild: () => void;
+    building: boolean;
   } = $props();
 
   let codes = $state<string[]>([]);
@@ -40,7 +43,10 @@
 {#if dict.own}
   <button class="item" onclick={() => set()}>{t('langOwn', `${languageName(dict.own[0])} → ${languageName(dict.own[1])}`)}</button>
 {/if}
-{#if dict.state === 'ready'}<button class="item" onclick={onwords}>{t('allWords')}</button>{/if}
+{#if dict.state === 'ready'}<button class="item" onclick={onwords}>{t('allWords')}</button>
+  {#if dict.texts}<button class="item" onclick={async () => onchange(await backend.call('forget_text', { id: dict.id }))}>{t('textsForget')}</button>
+  {:else}<button class="item" disabled={building} onclick={onbuild}>{t('textsBuildOne')}</button>{/if}
+{/if}
 <button class="item" onclick={onreindex}>{t('reindex')}</button>
 <button class="item bad" onclick={onremove}>{t(backend.copies ? 'remove' : 'deleteFiles')}</button>
 

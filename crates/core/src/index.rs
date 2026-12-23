@@ -11,6 +11,7 @@
 //! ```
 
 use crate::{bad, fold, io::read_vec, Result, Source};
+use std::sync::{Arc, Mutex};
 
 const MAGIC: &[u8; 8] = b"DICTIX02";
 const HEAD: usize = 24;
@@ -89,6 +90,8 @@ pub struct Index {
     /// Position and first key of each block.
     blocks: Vec<(u64, Box<str>)>,
     end: u64,
+    /// The block read last: neighbours are often asked for one by one.
+    last: Mutex<(usize, Arc<Vec<u8>>)>,
 }
 
 impl Index {
@@ -106,7 +109,7 @@ impl Index {
         for _ in 0..n {
             blocks.push((p.var()?, p.str()?.into()));
         }
-        Ok(Index { src, count, blocks, end })
+        Ok(Index { src, count, blocks, end, last: Default::default() })
     }
 
     /// Visits entries from the given number on, in order, until `f` returns false.
@@ -126,10 +129,25 @@ impl Index {
         Ok(())
     }
 
-    fn block(&self, i: usize) -> Result<Vec<u8>> {
+    /// The entry with a number that `walk` told.
+    pub fn get(&self, n: u32) -> Result<Option<Entry>> {
+        let mut out = None;
+        self.walk(n, |_, e| {
+            out = Some(e);
+            false
+        })?;
+        Ok(out)
+    }
+
+    fn block(&self, i: usize) -> Result<Arc<Vec<u8>>> {
+        let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
+        if last.0 == i && !last.1.is_empty() {
+            return Ok(last.1.clone());
+        }
         let from = self.blocks[i].0;
         let to = self.blocks.get(i + 1).map_or(self.end, |b| b.0);
-        read_vec(&*self.src, from, to.saturating_sub(from))
+        *last = (i, Arc::new(read_vec(&*self.src, from, to.saturating_sub(from))?));
+        Ok(last.1.clone())
     }
 
     /// Visits entries whose key starts with `prefix`, in order, until `f`
@@ -168,7 +186,7 @@ impl Index {
     }
 }
 
-fn put_var(out: &mut Vec<u8>, mut v: u64) {
+pub fn put_var(out: &mut Vec<u8>, mut v: u64) {
     while v >= 0x80 {
         out.push(v as u8 | 0x80);
         v >>= 7;
@@ -223,7 +241,6 @@ impl<'a> Parser<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
 
     #[test]
     fn finds_every_word_across_blocks() {

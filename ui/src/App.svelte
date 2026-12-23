@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { backend, native, type Dict, type Found, type Suggestions } from './lib/backend';
+  import { backend, native, type Dict, type Found, type Suggestions, type TextHit } from './lib/backend';
   import Card, { type FrameMessage } from './lib/Card.svelte';
   import DictInfo from './lib/DictInfo.svelte';
   import Dicts from './lib/Dicts.svelte';
@@ -20,11 +20,13 @@
   import TabCards from './lib/TabCards.svelte';
   import type { Tab } from './lib/tabs';
   import TabStrip from './lib/TabStrip.svelte';
+  import Texts from './lib/Texts.svelte';
 
   // Every screen is a history entry, so the system back button just works.
   type Screen =
     | { at: 'home' | 'search' | 'dicts' | 'settings' | 'tabs' | 'favorites' }
     | { at: 'group' | 'headwords'; id: string }
+    | { at: 'texts'; query: string }
     | { at: 'word'; word: string; tab: number };
   type Overlay = '' | 'menu' | 'toc' | 'find' | 'groups' | 'dict' | 'folders';
   type Entry = { screen: Screen; index: number; scroll: number; overlay?: Overlay };
@@ -38,6 +40,7 @@
   let asked = $state('');
   let dicts = $state<Dict[]>([]);
   let loaded = $state(false);
+  /** Id of the dictionary being indexed. */
   let working = $state('');
   let busy = $state('');
   interface Action { label: string; run: () => void }
@@ -156,6 +159,7 @@
     selection = '';
     bars = true;
     if (next.at !== 'search') input?.blur();
+    if (next.at === 'texts') query = next.query;
     if (next.at === 'word') settle(next.word, next.tab);
     if (same && found) return;
     wantScroll = scroll;
@@ -262,10 +266,43 @@
     if (r.dicts.length) {
       recent = [word, ...recent.filter((w) => w !== word)].slice(0, prefs.historySize);
       store('recent', recent);
+      if (sought) {
+        const { id, text } = sought;
+        void tick().then(() => {
+          if (r.dicts.length > 1 && r.dicts.some((d) => d.id === id)) jump(id);
+          wanted = text;
+          raise('find');
+        });
+      }
     } else {
       suggestions = { words: [], similar: false };
       void suggest();
     }
+    sought = undefined;
+  }
+
+  // ---- the text of articles
+
+  /** What to show in the article that is being opened. */
+  let sought: { id: string; text: string } | undefined;
+  function openHit(h: TextHit, e?: Event) {
+    const before = index;
+    open(h.word, e);
+    if (index > before) sought = { id: h.id, text: h.text[1] ?? '' };
+  }
+  let building = $state<{ id: string; part: number }>();
+  async function build(ids: string[]) {
+    for (const id of ids) {
+      building = { id, part: 0 };
+      while (building.part < 1) {
+        const r = await backend.call('index_text', { id }).catch(fail);
+        if (!r) break;
+        building.part = r.done;
+      }
+      const d = dicts.find((d) => d.id === id);
+      if (d && building.part === 1) d.texts = true;
+    }
+    building = undefined;
   }
 
   // ---- articles
@@ -570,6 +607,7 @@
     typing = innerHeight < tallest * 0.8;
   }
   let wide = $derived(broad && !popup);
+  let here = $derived(within(dicts));
   let choosable = $derived(!!prefs.groups.length || dicts.length > 1);
   let strip = $derived((wide || prefs.tabs === 'strip') && !popup && tabs.length > 1);
   /** With one tab there is nothing to switch to, unless it is not the one in use. */
@@ -604,6 +642,7 @@
         <span>{s.word}</span>{#if s.dicts > 1}<small>{s.dicts}</small>{/if}
       </button>
     {/each}
+    <button class="word deeper" onclick={() => go({ at: 'texts', query: query.trim() })}><Icon name="search" /><span>{t('textsFind', query.trim())}</span></button>
   {:else}
     {#if recent.length}
       <p class="hint">{t('recent')}<button onclick={clearHistory}>{t('clear')}</button></p>
@@ -632,7 +671,7 @@
         {:else}<i class="lens"><Icon name="search" /></i>{/if}
         <input bind:this={input} bind:value={query} {oninput} {onfocus} type="text" inputmode="search" enterkeyhint="search"
           placeholder={t('search')} aria-label={t('search')} autocomplete="off" autocapitalize="off" spellcheck="false" />
-        {#if choosable && (wide || !prefs.groups.length || screen.at === 'word')}
+        {#if choosable && (wide || !prefs.groups.length || screen.at === 'word' || screen.at === 'texts')}
           <button type="button" class={['group', { on: prefs.group || muted.ids.length }]} aria-label={t('groups')} onclick={() => raise('groups')}>{group()?.name ?? t('groupEvery')}</button>
         {/if}
         {#if screen.at === 'word' && reading}
@@ -673,6 +712,8 @@
           {#if edited}<GroupEdit group={edited} {dicts} {dark} onremove={() => removeGroup(edited!)} />{/if}
         {:else if screen.at === 'headwords'}
           {#each dicts.filter((d) => screen.at === 'headwords' && d.id === screen.id) as d (d.id)}<Headwords dict={d} onopen={open} onsay={say} />{/each}
+        {:else if screen.at === 'texts'}
+          <Texts query={screen.query} {dicts} within={here} {building} onopen={openHit} onbuild={build} />
         {:else if screen.at === 'word' && found}
           {#if found.dicts.length}
             {#if shown.length > 1}
@@ -720,6 +761,9 @@
   {/if}
   {#if notice}
     <p class="notice" role="status">{notice.text}{#if notice.action}<button onclick={() => { const run = notice!.action!.run; notice = undefined; run(); }}>{notice.action.label}</button>{/if}</p>
+  {/if}
+  {#if building && screen.at !== 'texts' && !working && !notice}
+    <p class="notice" role="status">{t('textsBuilding', dicts.find((d) => d.id === building?.id)?.name)} {Math.round(building.part * 100)}%</p>
   {/if}
   {#if working && screen.at !== 'dicts'}
     <button class="notice" onclick={() => go({ at: 'dicts' })}>{t('indexing')} {dicts.find((d) => d.id === working)?.name}</button>
@@ -779,7 +823,8 @@
   {:else if overlay === 'dict' && chosen}
     <Sheet title={chosen.name} onclose={lower}>
       <DictInfo dict={chosen} onchange={(all) => (dicts = all)} onreindex={() => reindex(chosen!)} onremove={() => remove(chosen!)}
-        onwords={() => go({ at: 'headwords', id: chosen!.id })} />
+        onwords={() => go({ at: 'headwords', id: chosen!.id })}
+        onbuild={() => { void build([chosen!.id]); lower(); }} building={building?.id === chosen.id} />
     </Sheet>
   {:else if overlay === 'toc'}
     <Sheet title={t('jumpTo')} onclose={lower}>
@@ -930,6 +975,13 @@
   .word span {
     flex: 1;
     overflow-wrap: anywhere;
+  }
+  .deeper {
+    color: var(--accent);
+  }
+  .deeper span {
+    margin-left: 12px;
+    font-size: 15px;
   }
   .word small {
     color: var(--dim);

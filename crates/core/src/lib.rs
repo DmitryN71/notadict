@@ -7,6 +7,7 @@
 mod engine;
 mod fold;
 pub mod formats;
+mod fulltext;
 mod guess;
 mod index;
 mod io;

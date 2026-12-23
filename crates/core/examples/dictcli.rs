@@ -50,6 +50,13 @@ fn main() {
             eprintln!("{} [{}] {} words, {:?} {}", r["name"], r["format"], r["words"], t.elapsed(), r["error"]);
         }
     }
+    if method == "texts" {
+        for d in e.call("dicts", &Value::Null).unwrap().as_array().unwrap().iter().filter(|d| d["texts"] == false) {
+            let t = Instant::now();
+            while e.call("index_text", &json!({ "id": d["id"] })).unwrap()["done"].as_f64() < Some(1.0) {}
+            eprintln!("{}: text {:?}", d["name"], t.elapsed());
+        }
+    }
     let args = rest.first().map_or(Value::Null, |s| serde_json::from_str(s).unwrap());
     let t = Instant::now();
     let r = e.call(method, &args).unwrap();

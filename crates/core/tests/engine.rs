@@ -192,6 +192,21 @@ fn languages_phrases_typos_and_forms() {
     assert_eq!((got, r["word"].as_str()), (vec!["cats", "cat"], Some("cats")));
     assert_eq!(call("lookup", json!({ "word": "собаки" }))["word"], "собака");
 
+    // The text of articles, once it is indexed.
+    let texts = |q: &str, from: Value| call("texts", json!({ "query": q, "from": from, "limit": 1 }));
+    assert_eq!(texts("собака", Value::Null)["missing"].as_array().unwrap().len(), 3);
+    for id in ids.values() {
+        assert_eq!(call("index_text", json!({ "id": id })), json!({ "done": 1 }));
+    }
+    let r = texts("ХОТ дог", Value::Null);
+    assert_eq!((&r["hits"][0]["word"], &r["hits"][0]["text"], &r["missing"]), (&json!("hot dog"), &json!(["hot dog ", "хот", "-", "дог", ""]), &json!([])));
+    let r = texts("dog", Value::Null);
+    assert_eq!(r["hits"][0]["word"], "собака");
+    let r = texts("dog", r["next"].clone());
+    assert_eq!((r["hits"][0]["word"].as_str(), r["next"].is_null()), (Some("dog"), false));
+    assert_eq!(call("forget_text", json!({ "id": one }))[1]["texts"], false);
+    assert_eq!(texts("хот", Value::Null)["hits"], json!([]));
+
     // Own languages can be replaced and come back.
     call("languages", json!({ "id": one, "from": "de", "to": "" }));
     let get = || call("dicts", json!({})).as_array().unwrap().iter().find(|d| d["id"] == *one).unwrap().clone();

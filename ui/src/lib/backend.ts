@@ -19,6 +19,8 @@ export interface Dict {
   enabled: boolean;
   state: 'new' | 'ready' | 'error';
   error: string;
+  /** The text of articles is indexed. */
+  texts: boolean;
 }
 export interface Suggestions {
   /** `inner` words have the query in the middle. */
@@ -42,6 +44,14 @@ export interface Found {
   parts: { text: string; word: string | null }[];
 }
 
+export interface TextHit {
+  id: string;
+  name: string;
+  word: string;
+  /** Every second piece is what was looked for. */
+  text: string[];
+}
+
 interface Methods {
   /** Looks for dictionaries; `quick` trusts the last look at the folders. */
   refresh: [{ quick?: boolean }, Dict[]];
@@ -52,6 +62,11 @@ interface Methods {
   lookup: [{ word: string } & Within, Found];
   /** How the first article for a word begins. */
   gist: [{ word: string } & Within, { text: string; name: string }];
+  /** Search in the text of articles; `missing` dictionaries have no index for it. */
+  texts: [{ query: string; from?: [number, number] | null; limit?: number } & Within, { hits: TextHit[]; next: [number, number] | null; missing: string[] }];
+  /** Does a part of the work and tells how much is done, 1 when all. */
+  index_text: [{ id: string; again?: boolean }, { done: number }];
+  forget_text: [{ id: string }, Dict[]];
   headwords: [{ id: string; filter?: string; from?: number; limit?: number }, { words: string[]; next: number | null }];
   codes: [{}, string[]];
   morphology: [{}, string[]];
