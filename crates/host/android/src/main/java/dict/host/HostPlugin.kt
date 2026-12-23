@@ -1,0 +1,208 @@
+package dict.host
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
+import android.speech.tts.TextToSpeech
+import android.view.View
+import android.webkit.WebView
+import androidx.activity.result.ActivityResult
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import app.tauri.annotation.ActivityCallback
+import app.tauri.annotation.Command
+import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSArray
+import app.tauri.plugin.JSObject
+import app.tauri.plugin.Plugin
+import java.util.Locale
+import kotlin.concurrent.thread
+
+@InvokeArg
+class UriArgs { lateinit var uri: String }
+
+@InvokeArg
+class UrlArgs { lateinit var url: String }
+
+@InvokeArg
+class SpeakArgs {
+    lateinit var text: String
+    var lang: String = "en-US"
+}
+
+@InvokeArg
+class ThemeArgs {
+    var dark = false
+    lateinit var color: String
+}
+
+@TauriPlugin
+class HostPlugin(private val activity: Activity) : Plugin(activity) {
+    private val resolver = activity.contentResolver
+    private var query: String? = null
+    private var speech: TextToSpeech? = null
+
+    override fun load(webView: WebView) {
+        // Sounds start after a tap in an article frame, which the page itself
+        // does not count as its own user gesture.
+        webView.settings.mediaPlaybackRequiresUserGesture = false
+        query = textOf(activity.intent)
+
+        // The window is drawn under the system bars. Older WebViews do not tell
+        // the page about them, so the space is taken here.
+        val content = activity.findViewById<View>(android.R.id.content)
+        ViewCompat.setOnApplyWindowInsetsListener(content) { v, insets ->
+            val b = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
+            )
+            v.setPadding(b.left, b.top, b.right, b.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+    }
+
+    /** Matches the system bars to the theme chosen in the app. */
+    @Command
+    fun theme(invoke: Invoke) {
+        val args = invoke.parseArgs(ThemeArgs::class.java)
+        activity.runOnUiThread {
+            val window = activity.window
+            window.decorView.setBackgroundColor(Color.parseColor(args.color))
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = !args.dark
+                isAppearanceLightNavigationBars = !args.dark
+            }
+            invoke.resolve()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        textOf(intent)?.let { query = it }
+    }
+
+    private fun textOf(intent: Intent?): String? {
+        // After a rotation or from the recents list the old intent comes again.
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        val text = when (intent.action) {
+            Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)
+            Intent.ACTION_SEND -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)
+            else -> null
+        }
+        return text?.toString()?.trim()?.take(200)?.ifEmpty { null }
+    }
+
+    @Command
+    fun takeQuery(invoke: Invoke) {
+        invoke.resolve(JSObject().apply { query?.let { put("query", it) } })
+        query = null
+    }
+
+    @Command
+    fun pickFolder(invoke: Invoke) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        startActivityForResult(invoke, intent, "folderPicked")
+    }
+
+    @ActivityCallback
+    fun folderPicked(invoke: Invoke, result: ActivityResult) {
+        val uri = result.data?.data
+        if (uri != null) resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        invoke.resolve(JSObject().put("picked", uri != null))
+    }
+
+    /** All files in all folders the user gave access to. */
+    @Command
+    fun list(invoke: Invoke) {
+        thread {
+            val files = JSArray()
+            for (p in resolver.persistedUriPermissions.filter { it.isReadPermission }.sortedBy { it.persistedTime }) {
+                try {
+                    val root = DocumentsContract.getTreeDocumentId(p.uri)
+                    walk(p.uri, root, root.substringAfterLast('/').substringAfterLast(':'), files)
+                } catch (e: Exception) {
+                    // The folder was deleted, or the memory card was taken out.
+                    android.util.Log.w("dict", "cannot list ${p.uri}", e)
+                }
+            }
+            invoke.resolve(JSObject().put("files", files))
+        }
+    }
+
+    private fun walk(tree: Uri, dir: String, path: String, out: JSArray) {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, dir)
+        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE)
+        val folders = mutableListOf<Pair<String, String>>()
+        resolver.query(children, columns, null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val id = c.getString(0)
+                val name = "$path/${c.getString(1)}"
+                if (c.getString(2) == Document.MIME_TYPE_DIR) {
+                    folders += id to name
+                } else {
+                    out.put(JSObject().apply {
+                        put("path", name)
+                        put("uri", DocumentsContract.buildDocumentUriUsingTree(tree, id).toString())
+                        put("size", c.getLong(3))
+                    })
+                }
+            }
+        }
+        for ((id, name) in folders) walk(tree, id, name, out)
+    }
+
+    @Command
+    fun open(invoke: Invoke) {
+        val uri = Uri.parse(invoke.parseArgs(UriArgs::class.java).uri)
+        thread {
+            try {
+                val fd = resolver.openFileDescriptor(uri, "r") ?: throw Exception("the file is gone")
+                invoke.resolve(JSObject().put("fd", fd.detachFd()))
+            } catch (e: Exception) {
+                invoke.reject(e.message ?: e.toString())
+            }
+        }
+    }
+
+    @Command
+    fun openUrl(invoke: Invoke) {
+        try {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(invoke.parseArgs(UrlArgs::class.java).url)))
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: e.toString())
+        }
+    }
+
+    @Command
+    fun speak(invoke: Invoke) {
+        val args = invoke.parseArgs(SpeakArgs::class.java)
+        val say = { tts: TextToSpeech ->
+            if (tts.setLanguage(Locale.forLanguageTag(args.lang)) < TextToSpeech.LANG_AVAILABLE) {
+                invoke.reject("no voice for ${args.lang}")
+            } else {
+                tts.speak(args.text, TextToSpeech.QUEUE_FLUSH, null, "word")
+                invoke.resolve()
+            }
+        }
+        speech?.let { return say(it) }
+        var created: TextToSpeech? = null
+        created = TextToSpeech(activity.applicationContext) { status ->
+            // Posted, because the callback may come before the constructor returns.
+            activity.runOnUiThread {
+                val tts = created
+                if (status == TextToSpeech.SUCCESS && tts != null) {
+                    speech = tts
+                    say(tts)
+                } else {
+                    invoke.reject("no speech engine")
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,17 @@
+[package]
+name = "dict-host"
+version.workspace = true
+edition.workspace = true
+links = "dict-host"
+description = "What the app needs from the operating system: folders, speech, links."
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = "2"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+rfd = "0.15"

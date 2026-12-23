@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler", "strict": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"], "types": ["svelte", "vite/client"],
+    "paths": { "#browser": ["./src/lib/browser.ts"] },
+    "skipLibCheck": true, "noEmit": true, "verbatimModuleSyntax": true, "allowImportingTsExtensions": true
+  },
+  "include": ["src"]
+}

@@ -1,0 +1,1 @@
+-keep class dict.host.** { *; }

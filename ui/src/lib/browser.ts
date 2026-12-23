@@ -1,0 +1,43 @@
+import type { Backend } from './backend';
+
+export function browser(): Backend {
+  const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+  const waiting = new Map<number, { ok: (v: any) => void; fail: (e: string) => void; progress?: (n: string, p: number) => void }>();
+  let last = 0;
+  worker.onmessage = ({ data }) => {
+    const w = waiting.get(data.id);
+    if (!w) return;
+    if ('progress' in data) return w.progress?.(data.name, data.progress);
+    waiting.delete(data.id);
+    if ('error' in data) w.fail(data.error);
+    else w.ok(data.result);
+  };
+  const send = (method: string, args: unknown, progress?: (n: string, p: number) => void) =>
+    new Promise<any>((ok, fail) => {
+      waiting.set(++last, { ok, fail, progress });
+      worker.postMessage({ id: last, method, args });
+    });
+  return {
+    copies: true,
+    call: (method, args) => send(method, args),
+    add: async (files, progress) => {
+      if (!files?.length) return false;
+      await send('import', files, progress);
+      return true;
+    },
+    remove: (paths) => send('remove', paths),
+    speak: async (text, lang) => {
+      if (!('speechSynthesis' in window)) throw 'no speech';
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = lang;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+    },
+    open: (url) => void window.open(url, '_blank', 'noopener'),
+    theme: (_, color) => document.querySelector('meta[name=theme-color]')?.setAttribute('content', color),
+    onQuery: (f) => {
+      const q = new URLSearchParams(location.search).get('q');
+      if (q) f(q);
+    },
+  };
+}

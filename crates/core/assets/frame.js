@@ -54,13 +54,26 @@
   };
   const css = (c, s, l) => `hsla(${c.h.toFixed()},${(s * 100).toFixed()}%,${(l * 100).toFixed()}%,${c.a})`;
 
+  // Raises lightness until the colour is bright to the eye, not just by number:
+  // blue needs far more than yellow.
+  function readable(c) {
+    const s = Math.min(c.s, 0.75);
+    const at = (n, l) => {
+      const k = (n + c.h / 30) % 12;
+      return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    };
+    let l = 0.6 + (1 - s) * 0.27;
+    while (l < 0.88 && 0.299 * at(0, l) + 0.587 * at(8, l) + 0.114 * at(4, l) < 0.68) l += 0.02;
+    return css(c, s, l);
+  }
+
   function adapt() {
     const jobs = [];
     for (const el of [document.body, ...document.body.querySelectorAll('*')].slice(0, 20000)) {
       if (el.closest('svg') || el.tagName === 'IMG' || el.tagName === 'SCRIPT' || el.tagName === 'STYLE') continue;
       const st = getComputedStyle(el);
       const c = parse(st.color);
-      if (c && c.y < 0.6) jobs.push([el, 'color', css(c, Math.min(c.s, 0.75), Math.min(0.9, 0.68 + (1 - c.s) * 0.2))]);
+      if (c && c.y < 0.6) jobs.push([el, 'color', readable(c)]);
       const bg = parse(st.backgroundColor);
       if (bg && bg.a > 0.05 && bg.y > 0.4) {
         jobs.push([el, 'background-color', bg.l > 0.97 ? 'transparent' : css(bg, Math.min(bg.s, 0.4), 0.2)]);

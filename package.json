@@ -1,0 +1,27 @@
+{
+  "name": "dict-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "wasm": "cargo build -p dict-wasm --release --target wasm32-unknown-unknown && wasm-bindgen --target web --out-dir ui/src/wasm target/wasm32-unknown-unknown/release/dict_wasm.wasm",
+    "dev": "vite ui",
+    "dev:web": "npm run wasm && vite ui --mode web",
+    "build": "vite build ui",
+    "build:web": "npm run wasm && vite build ui --mode web",
+    "preview": "vite preview ui",
+    "check": "svelte-check --tsconfig ui/tsconfig.json",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@tauri-apps/cli": "^2.13.1",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.5"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0"
+  }
+}
