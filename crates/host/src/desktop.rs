@@ -1,6 +1,6 @@
 use serde::de::DeserializeOwned;
 use std::{fs::File, io, marker::PhantomData, path::{Path, PathBuf}, sync::{Arc, RwLock}};
-use tauri::{plugin::PluginApi, AppHandle, Manager, Runtime};
+use tauri::{plugin::PluginApi, AppHandle, Manager, Runtime, WebviewWindow};
 
 pub struct Host<R: Runtime> {
     /// The list of chosen folders, one per line.
@@ -34,7 +34,7 @@ fn walk(dir: &Path, out: &mut Vec<(String, u64)>) {
 }
 
 impl<R: Runtime> Host<R> {
-    pub fn list(&self) -> Result<Vec<(String, u64)>, String> {
+    pub fn list(&self, _quick: bool) -> Result<Vec<(String, u64)>, String> {
         let mut out = Vec::new();
         self.folders.read().unwrap().iter().for_each(|f| walk(f, &mut out));
         Ok(out)
@@ -44,7 +44,7 @@ impl<R: Runtime> Host<R> {
         File::open(path)
     }
 
-    pub fn add_folder(&self) -> Result<bool, String> {
+    pub fn add_folder(&self, _: &WebviewWindow<R>) -> Result<bool, String> {
         let Some(dir) = rfd::FileDialog::new().pick_folder() else { return Ok(false) };
         let mut folders = self.folders.write().unwrap();
         if !folders.contains(&dir) {
@@ -79,7 +79,7 @@ impl<R: Runtime> Host<R> {
         Err("no speech on this platform yet".into())
     }
 
-    pub fn open_url(&self, url: &str) -> Result<(), String> {
+    pub fn open_url(&self, _: &WebviewWindow<R>, url: &str) -> Result<(), String> {
         let (program, args): (&str, &[&str]) = if cfg!(target_os = "macos") {
             ("open", &[])
         } else if cfg!(windows) {
@@ -90,20 +90,32 @@ impl<R: Runtime> Host<R> {
         std::process::Command::new(program).args(args).arg(url).spawn().map(drop).map_err(|e| e.to_string())
     }
 
-    pub fn paste(&self) -> Result<String, String> {
+    pub fn paste(&self, _: &WebviewWindow<R>) -> Result<String, String> {
         arboard::Clipboard::new().and_then(|mut c| c.get_text()).map_err(|e| e.to_string())
     }
 
-    pub fn save(&self, name: &str, text: &str) -> Result<bool, String> {
+    pub fn save(&self, _: &WebviewWindow<R>, name: &str, text: &str) -> Result<bool, String> {
         let Some(path) = rfd::FileDialog::new().set_file_name(name).save_file() else { return Ok(false) };
         std::fs::write(path, text).map(|_| true).map_err(|e| e.to_string())
     }
 
-    pub fn take_query(&self) -> Result<Option<String>, String> {
-        Ok(None)
+    pub fn take_query(&self, _: &WebviewWindow<R>) -> Result<serde_json::Value, String> {
+        Ok(serde_json::json!({ "popup": false }))
     }
 
-    pub fn theme(&self, _dark: bool, _color: &str) -> Result<(), String> {
+    pub fn popup_full(&self, _full: bool) -> Result<(), String> {
+        Ok(())
+    }
+
+    pub fn open_main(&self, _: &WebviewWindow<R>, _word: &str) -> Result<(), String> {
+        Ok(())
+    }
+
+    pub fn close(&self, w: &WebviewWindow<R>) -> Result<(), String> {
+        w.close().map_err(|e| e.to_string())
+    }
+
+    pub fn theme(&self, _: &WebviewWindow<R>, _dark: bool, _color: &str) -> Result<(), String> {
         Ok(())
     }
 }

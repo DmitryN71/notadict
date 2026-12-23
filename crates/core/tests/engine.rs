@@ -9,7 +9,7 @@ fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
 }
 impl Vfs for Fixtures {
-    fn list(&self) -> Vec<(String, u64)> {
+    fn list(&self, _: bool) -> Vec<(String, u64)> {
         let mut out = vec![];
         for dir in ["lsd", "mdx"] {
             for e in std::fs::read_dir(root().join(dir)).unwrap().flatten() {
@@ -114,7 +114,7 @@ fn a_lingvo_dictionary_from_file_to_page() {
 
 struct Texts(Vec<(&'static str, &'static str)>);
 impl Vfs for Texts {
-    fn list(&self) -> Vec<(String, u64)> {
+    fn list(&self, _: bool) -> Vec<(String, u64)> {
         self.0.iter().map(|f| (f.0.into(), f.1.len() as u64)).collect()
     }
     fn open(&self, path: &str) -> Result<Source> {

@@ -8,12 +8,8 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.speech.tts.TextToSpeech
-import android.view.View
-import android.webkit.WebView
 import androidx.activity.result.ActivityResult
-import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -22,10 +18,23 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import java.io.File
 import java.util.Locale
 import kotlin.concurrent.thread
 
 private const val BOTH = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+
+private const val WORD = "word"
+private const val TAKEN = "taken"
+
+@InvokeArg
+class ListArgs { var quick = false }
+
+@InvokeArg
+class FullArgs { var full = false }
+
+@InvokeArg
+class WordArgs { lateinit var word: String }
 
 @InvokeArg
 class UriArgs { lateinit var uri: String }
@@ -52,33 +61,19 @@ class SaveArgs {
 }
 
 @TauriPlugin
-class HostPlugin(private val activity: Activity) : Plugin(activity) {
-    private val resolver = activity.contentResolver
-    private var query: String? = null
+class HostPlugin(private val first: Activity) : Plugin(first) {
+    private val context = first.applicationContext
+    private val resolver = context.contentResolver
     private var speech: TextToSpeech? = null
 
-    override fun load(webView: WebView) {
-        // Sounds start after a tap in an article frame, which the page itself
-        // does not count as its own user gesture.
-        webView.settings.mediaPlaybackRequiresUserGesture = false
-        query = textOf(activity.intent)
-
-        // The window is drawn under the system bars. Older WebViews do not tell
-        // the page about them, so the space is taken here.
-        val content = activity.findViewById<View>(android.R.id.content)
-        ViewCompat.setOnApplyWindowInsetsListener(content) { v, insets ->
-            val b = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
-            )
-            v.setPadding(b.left, b.top, b.right, b.bottom)
-            WindowInsetsCompat.CONSUMED
-        }
-    }
+    /** The window a command came from. */
+    private fun window(invoke: Invoke): Activity = invoke.activity ?: first
 
     /** Matches the system bars to the theme chosen in the app. */
     @Command
     fun theme(invoke: Invoke) {
         val args = invoke.parseArgs(ThemeArgs::class.java)
+        val activity = window(invoke)
         activity.runOnUiThread {
             val window = activity.window
             window.decorView.setBackgroundColor(Color.parseColor(args.color))
@@ -90,25 +85,50 @@ class HostPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    override fun onNewIntent(intent: Intent) {
-        textOf(intent)?.let { query = it }
-    }
-
     private fun textOf(intent: Intent?): String? {
         // After a rotation or from the recents list the old intent comes again.
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
         val text = when (intent.action) {
             Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)
             Intent.ACTION_SEND -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)
-            else -> null
+            Intent.ACTION_MAIN -> intent.getStringExtra(WORD)
+            else -> intent.getStringExtra("EXTRA_QUERY")
         }
         return text?.toString()?.trim()?.take(200)?.ifEmpty { null }
     }
 
     @Command
     fun takeQuery(invoke: Invoke) {
-        invoke.resolve(JSObject().apply { query?.let { put("query", it) } })
-        query = null
+        val activity = window(invoke)
+        val intent = activity.intent
+        val result = JSObject().put("popup", activity is Popup)
+        if (intent?.getBooleanExtra(TAKEN, false) == false) {
+            textOf(intent)?.let { result.put("query", it) }
+            intent.putExtra(TAKEN, true)
+        }
+        invoke.resolve(result)
+    }
+
+    @Command
+    fun popupFull(invoke: Invoke) {
+        settings(context).edit().putBoolean("popupFull", invoke.parseArgs(FullArgs::class.java).full).apply()
+        invoke.resolve()
+    }
+
+    @Command
+    fun openMain(invoke: Invoke) {
+        val activity = window(invoke)
+        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+            .putExtra(WORD, invoke.parseArgs(WordArgs::class.java).word)
+        activity.startActivity(intent)
+        invoke.resolve()
+        activity.finish()
+    }
+
+    @Command
+    fun close(invoke: Invoke) {
+        invoke.resolve()
+        window(invoke).finish()
     }
 
     @Command
@@ -171,6 +191,13 @@ class HostPlugin(private val activity: Activity) : Plugin(activity) {
     /** All files in all folders the user gave access to. */
     @Command
     fun list(invoke: Invoke) {
+        // Asking the system about every folder is slow, and a popup cannot wait.
+        val saved = File(context.cacheDir, "files.json")
+        if (invoke.parseArgs(ListArgs::class.java).quick && saved.exists()) try {
+            return invoke.resolve(JSObject(saved.readText()))
+        } catch (e: Exception) {
+            android.util.Log.w("dict", "the saved list is damaged", e)
+        }
         thread {
             val files = JSArray()
             for (p in resolver.persistedUriPermissions.filter { it.isReadPermission }.sortedBy { it.persistedTime }) {
@@ -182,7 +209,9 @@ class HostPlugin(private val activity: Activity) : Plugin(activity) {
                     android.util.Log.w("dict", "cannot list ${p.uri}", e)
                 }
             }
-            invoke.resolve(JSObject().put("files", files))
+            val result = JSObject().put("files", files)
+            saved.writeText(result.toString())
+            invoke.resolve(result)
         }
     }
 
@@ -224,7 +253,7 @@ class HostPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun openUrl(invoke: Invoke) {
         try {
-            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(invoke.parseArgs(UrlArgs::class.java).url)))
+            window(invoke).startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(invoke.parseArgs(UrlArgs::class.java).url)))
             invoke.resolve()
         } catch (e: Exception) {
             invoke.reject(e.message ?: e.toString())
@@ -233,6 +262,7 @@ class HostPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun paste(invoke: Invoke) {
+        val activity = window(invoke)
         activity.runOnUiThread {
             val clip = activity.getSystemService(ClipboardManager::class.java).primaryClip
             val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(activity) else ""
@@ -276,9 +306,9 @@ class HostPlugin(private val activity: Activity) : Plugin(activity) {
         }
         speech?.let { return say(it) }
         var created: TextToSpeech? = null
-        created = TextToSpeech(activity.applicationContext) { status ->
+        created = TextToSpeech(context) { status ->
             // Posted, because the callback may come before the constructor returns.
-            activity.runOnUiThread {
+            first.runOnUiThread {
                 val tts = created
                 if (status == TextToSpeech.SUCCESS && tts != null) {
                     speech = tts

@@ -17,7 +17,8 @@ use std::{
 
 /// The files the user gave us. Paths use `/` and are relative.
 pub trait Vfs: Send + Sync {
-    fn list(&self) -> Vec<(String, u64)>;
+    /// With `quick` a remembered list will do, when looking again takes long.
+    fn list(&self, quick: bool) -> Vec<(String, u64)>;
     fn open(&self, path: &str) -> Result<Source>;
 }
 
@@ -34,7 +35,7 @@ struct Files {
     real: HashMap<String, (String, u64)>,
 }
 impl Vfs for Files {
-    fn list(&self) -> Vec<(String, u64)> {
+    fn list(&self, _: bool) -> Vec<(String, u64)> {
         self.real.values().cloned().collect()
     }
     fn open(&self, path: &str) -> Result<Source> {
@@ -69,6 +70,7 @@ struct Info {
     error: String,
 }
 
+#[derive(Clone)]
 struct Slot {
     info: Info,
     live: Option<Arc<Live>>,
@@ -104,6 +106,8 @@ pub struct Engine {
     slots: RwLock<Vec<Slot>>,
     settings: Mutex<Settings>,
     morphs: RwLock<Arc<Morphs>>,
+    /// Several windows may want the same index.
+    indexing: Mutex<()>,
 }
 
 /// Words inside a phrase that can lead to it.
@@ -146,16 +150,16 @@ impl Engine {
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
         let files = Files { vfs: vfs.clone(), real: HashMap::new() };
-        Engine { vfs, store, files: RwLock::new(Arc::new(files)), slots: RwLock::default(), settings: Mutex::new(settings), morphs: RwLock::default() }
+        Engine { vfs, store, files: RwLock::new(Arc::new(files)), slots: RwLock::default(), settings: Mutex::new(settings), morphs: RwLock::default(), indexing: Mutex::default() }
     }
 
     /// One entry point for every host. Errors come back as text for the user.
     pub fn call(&self, method: &str, args: &Value) -> std::result::Result<Value, String> {
         let s = |k: &str| args[k].as_str().unwrap_or("");
         let r = match method {
-            "refresh" => self.refresh(),
+            "refresh" => self.refresh(args["quick"].as_bool().unwrap_or(false)),
             "dicts" => Ok(self.dicts()),
-            "index" => self.index(s("id")),
+            "index" => self.index(s("id"), args["again"].as_bool().unwrap_or(false)),
             "arrange" => self.arrange(args),
             "codes" => Ok(json!(lang::codes().collect::<Vec<_>>())),
             "morphology" => Ok(json!(self.morphs.read().unwrap().0.iter().map(|m| &m.0).collect::<Vec<_>>())),
@@ -192,8 +196,8 @@ impl Engine {
     }
 
     /// Looks at the files again and opens every dictionary that has an index.
-    fn refresh(&self) -> Result<Value> {
-        let list = self.vfs.list();
+    fn refresh(&self, quick: bool) -> Result<Value> {
+        let list = self.vfs.list(quick);
         let mut paths: Vec<_> = list.iter().filter(|f| formats::is_main_file(&f.0)).cloned().collect();
         paths.sort();
         let mut affs: Vec<_> = list.iter().filter(|f| f.0.to_lowercase().ends_with(".aff")).map(|f| (f.0.clone(), OnceLock::new())).collect();
@@ -204,7 +208,8 @@ impl Engine {
         *self.files.write().unwrap() = files.clone();
 
         let mut old: HashMap<String, Slot> =
-            self.slots.write().unwrap().drain(..).map(|s| (s.info.id.clone(), s)).collect();
+            // Copies: other windows go on searching meanwhile.
+            self.slots.read().unwrap().iter().map(|s| (s.info.id.clone(), s.clone())).collect();
         let mut slots: Vec<Slot> = Vec::new();
         for (path, size) in paths {
             let id = hash(&path);
@@ -274,10 +279,14 @@ impl Engine {
     }
 
     /// Builds the index of one dictionary. Long: up to a minute on a phone.
-    fn index(&self, id: &str) -> Result<Value> {
+    fn index(&self, id: &str, again: bool) -> Result<Value> {
+        let _one = self.indexing.lock().unwrap_or_else(|e| e.into_inner());
         let Some(mut info) = self.slots.read().unwrap().iter().find(|s| s.info.id == id).map(|s| s.info.clone()) else {
             return bad("no such dictionary");
         };
+        if info.state == State::Ready && !again {
+            return Ok(json!(info));
+        }
         let files = self.files.read().unwrap().clone();
         let mut run = || -> Result<Option<Arc<Live>>> {
             let dict = formats::open(&*files, &info.path)?;
@@ -715,7 +724,7 @@ pub(crate) mod testing {
         }
     }
     impl Vfs for DirVfs {
-        fn list(&self) -> Vec<(String, u64)> {
+        fn list(&self, _: bool) -> Vec<(String, u64)> {
             vec![]
         }
         fn open(&self, path: &str) -> Result<Source> {

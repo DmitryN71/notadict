@@ -45,9 +45,10 @@ export interface Found {
 }
 
 interface Methods {
-  refresh: [{}, Dict[]];
+  /** Looks for dictionaries; `quick` trusts the last look at the folders. */
+  refresh: [{ quick?: boolean }, Dict[]];
   dicts: [{}, Dict[]];
-  index: [{ id: string }, Dict];
+  index: [{ id: string; again?: boolean }, Dict];
   arrange: [{ order: string[]; off: string[] }, Dict[]];
   suggest: [{ query: string; limit?: number; deep?: number } & Partial<Pair>, Suggestions];
   lookup: [{ word: string } & Partial<Pair>, Found];
@@ -80,8 +81,15 @@ export interface Backend {
   save(name: string, text: string): Promise<boolean>;
   /** Tells the system what colour surrounds the page. */
   theme(dark: boolean, color: string): void;
-  /** Words sent from other apps. */
+  /** Why the window was opened: a word from another app, over that app or not. */
+  start(): Promise<{ query?: string; popup?: boolean }>;
+  /** Words sent while the window is already there. */
   onQuery(f: (text: string) => void): void;
+  /** Words from other apps open on the whole screen. */
+  popupFull(full: boolean): void;
+  /** From the popup to the app itself. */
+  openMain(word: string): void;
+  close(): void;
 }
 
 export const native = '__TAURI_INTERNALS__' in window;
@@ -100,11 +108,14 @@ const app: Backend = {
   theme: (dark, color) => void invoke('theme', { dark, color }),
   onQuery: (f) => {
     // The command hands a word over once, so asking too often is harmless.
-    const take = () => invoke<string | null>('take_query').then((q) => q && f(q));
+    const take = () => app.start().then((s) => s.query && f(s.query));
     addEventListener('focus', take);
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && take());
-    void take();
   },
+  start: () => invoke('take_query'),
+  popupFull: (full) => void invoke('popup_full', { full }),
+  openMain: (word) => void invoke('open_main', { word }),
+  close: () => void invoke('close'),
 };
 
 export const backend: Backend = native ? app : browser();

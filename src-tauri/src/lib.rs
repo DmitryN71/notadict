@@ -2,12 +2,12 @@ use dict_core::{Engine, Error, Result, Source, Store, Vfs};
 use dict_host::{Host, HostExt};
 use serde_json::Value;
 use std::{path::PathBuf, sync::Arc};
-use tauri::{async_runtime::spawn_blocking, AppHandle, Manager, State, Wry};
+use tauri::{async_runtime::spawn_blocking, Manager, State, WebviewWindow, Wry};
 
 struct Files(Host<Wry>);
 impl Vfs for Files {
-    fn list(&self) -> Vec<(String, u64)> {
-        self.0.list().unwrap_or_default()
+    fn list(&self, quick: bool) -> Vec<(String, u64)> {
+        self.0.list(quick).unwrap_or_default()
     }
     fn open(&self, path: &str) -> Result<Source> {
         Ok(Arc::new(self.0.open(path).map_err(Error::Io)?))
@@ -32,64 +32,71 @@ impl Store for Cache {
 
 type Answer<T> = std::result::Result<T, String>;
 
+/// Runs something slow away from the threads that serve the interface.
+async fn on_host<T: Send + 'static>(w: WebviewWindow, f: impl FnOnce(&Host<Wry>, &WebviewWindow) -> Answer<T> + Send + 'static) -> Answer<T> {
+    spawn_blocking(move || f(w.host().inner(), &w)).await.map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 async fn call(engine: State<'_, Arc<Engine>>, method: String, args: Value) -> Answer<Value> {
     let engine = engine.inner().clone();
     spawn_blocking(move || engine.call(&method, &args)).await.map_err(|e| e.to_string())?
 }
-
 #[tauri::command]
-async fn add_folder(app: AppHandle) -> Answer<bool> {
-    spawn_blocking(move || app.host().add_folder()).await.map_err(|e| e.to_string())?
+async fn add_folder(window: WebviewWindow) -> Answer<bool> {
+    on_host(window, |h, w| h.add_folder(w)).await
 }
-
 #[tauri::command]
-async fn folders(app: AppHandle) -> Answer<Value> {
-    spawn_blocking(move || app.host().folders()).await.map_err(|e| e.to_string())?
+async fn folders(window: WebviewWindow) -> Answer<Value> {
+    on_host(window, |h, _| h.folders()).await
 }
-
 #[tauri::command]
-async fn forget_folder(app: AppHandle, id: String) -> Answer<()> {
-    spawn_blocking(move || app.host().forget_folder(&id)).await.map_err(|e| e.to_string())?
+async fn forget_folder(window: WebviewWindow, id: String) -> Answer<()> {
+    on_host(window, move |h, _| h.forget_folder(&id)).await
 }
-
 /// Deletes dictionaries from the user's folder for good. The interface asks first.
 #[tauri::command]
-async fn delete_files(app: AppHandle, paths: Vec<String>) -> Answer<()> {
-    spawn_blocking(move || paths.iter().try_for_each(|p| app.host().delete(p))).await.map_err(|e| e.to_string())?
+async fn delete_files(window: WebviewWindow, paths: Vec<String>) -> Answer<()> {
+    on_host(window, move |h, _| paths.iter().try_for_each(|p| h.delete(p))).await
 }
-
 #[tauri::command]
-async fn speak(app: AppHandle, text: String, lang: String) -> Answer<()> {
-    spawn_blocking(move || app.host().speak(&text, &lang)).await.map_err(|e| e.to_string())?
+async fn speak(window: WebviewWindow, text: String, lang: String) -> Answer<()> {
+    on_host(window, move |h, _| h.speak(&text, &lang)).await
 }
-
 #[tauri::command]
-async fn open_url(app: AppHandle, url: String) -> Answer<()> {
+async fn open_url(window: WebviewWindow, url: String) -> Answer<()> {
     if !["http://", "https://", "mailto:"].iter().any(|s| url.starts_with(s)) {
         return Err("only web links can be opened".into());
     }
-    spawn_blocking(move || app.host().open_url(&url)).await.map_err(|e| e.to_string())?
+    on_host(window, move |h, w| h.open_url(w, &url)).await
 }
-
 #[tauri::command]
-async fn paste(app: AppHandle) -> Answer<String> {
-    spawn_blocking(move || app.host().paste()).await.map_err(|e| e.to_string())?
+async fn paste(window: WebviewWindow) -> Answer<String> {
+    on_host(window, |h, w| h.paste(w)).await
 }
-
 #[tauri::command]
-async fn save(app: AppHandle, name: String, text: String) -> Answer<bool> {
-    spawn_blocking(move || app.host().save(&name, &text)).await.map_err(|e| e.to_string())?
+async fn save(window: WebviewWindow, name: String, text: String) -> Answer<bool> {
+    on_host(window, move |h, w| h.save(w, &name, &text)).await
 }
-
 #[tauri::command]
-async fn take_query(app: AppHandle) -> Answer<Option<String>> {
-    spawn_blocking(move || app.host().take_query()).await.map_err(|e| e.to_string())?
+async fn take_query(window: WebviewWindow) -> Answer<Value> {
+    on_host(window, |h, w| h.take_query(w)).await
 }
-
 #[tauri::command]
-async fn theme(app: AppHandle, dark: bool, color: String) -> Answer<()> {
-    spawn_blocking(move || app.host().theme(dark, &color)).await.map_err(|e| e.to_string())?
+async fn theme(window: WebviewWindow, dark: bool, color: String) -> Answer<()> {
+    on_host(window, move |h, w| h.theme(w, dark, &color)).await
+}
+#[tauri::command]
+async fn popup_full(window: WebviewWindow, full: bool) -> Answer<()> {
+    on_host(window, move |h, _| h.popup_full(full)).await
+}
+#[tauri::command]
+async fn open_main(window: WebviewWindow, word: String) -> Answer<()> {
+    on_host(window, move |h, w| h.open_main(w, &word)).await
+}
+#[tauri::command]
+async fn close(window: WebviewWindow) -> Answer<()> {
+    on_host(window, |h, w| h.close(w)).await
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -103,7 +110,26 @@ pub fn run() {
             app.manage(Arc::new(Engine::new(Arc::new(files), Arc::new(Cache(dir)))));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![call, add_folder, folders, forget_folder, delete_files, speak, open_url, paste, save, take_query, theme])
-        .run(tauri::generate_context!())
-        .expect("the app could not start");
+        .invoke_handler(tauri::generate_handler![
+            call, add_folder, folders, forget_folder, delete_files, speak, open_url, paste, save, take_query, theme, popup_full,
+            open_main, close
+        ])
+        .build(tauri::generate_context!())
+        .expect("the app could not start")
+        .run(|_app, _event| {
+            #[cfg(target_os = "android")]
+            match _event {
+                // The popup, or the app itself after the popup: each has a window of its own.
+                tauri::RunEvent::ActivityRequested { activity_id, .. } => {
+                    let label = format!("activity{activity_id}");
+                    let made = tauri::WebviewWindowBuilder::new(_app, label, tauri::WebviewUrl::default()).activity_id(activity_id).build();
+                    if let Err(e) = made {
+                        eprintln!("no window for the activity: {e}");
+                    }
+                }
+                // Stay in memory, so that the next popup opens at once.
+                tauri::RunEvent::ExitRequested { api, .. } => api.prevent_exit(),
+                _ => {}
+            }
+        });
 }

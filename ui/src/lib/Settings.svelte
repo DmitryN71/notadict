@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { native } from './backend';
   import { t, type Key } from './i18n';
   import { prefs, type Prefs } from './settings.svelte';
 
@@ -54,6 +55,7 @@
     {@render toggle('centerTypes', 'setCenter', prefs.centerTypes ? 'setCenterOn' : 'setCenterOff')}
     {@render toggle('altBar', 'setAltBar', 'setAltBarAbout')}
     {@render toggle('hideBars', 'setHideBars')}
+    {#if native && /Android/.test(navigator.userAgent)}{@render toggle('popupFull', 'setPopupFull', 'setPopupFullAbout')}{/if}
   </section>
 
   <h2>{t('setSearch')}</h2>

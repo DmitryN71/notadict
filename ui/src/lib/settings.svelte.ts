@@ -32,6 +32,7 @@ const defaults = {
   /** Theme and find on page instead of arrows in the bottom bar. */
   altBar: false,
   hideBars: false,
+  popupFull: false,
   historySize: 500,
   matches: 50,
   /** How many words may stand before the query in a phrase. */
@@ -52,6 +53,10 @@ export const prefs: Prefs = $state({ ...defaults, theme: load('theme', ''), ...l
 
 $effect.root(() => {
   $effect(() => store('prefs', prefs));
+});
+// The app and its popup may be open at the same time.
+window.addEventListener('storage', (e) => {
+  if (e.key === 'prefs' && e.newValue !== JSON.stringify(prefs)) Object.assign(prefs, load('prefs', {}));
 });
 
 /** Black or white, whichever is readable on the colour. */

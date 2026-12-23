@@ -58,7 +58,7 @@ impl Files {
     }
 }
 impl Vfs for Files {
-    fn list(&self) -> Vec<(String, u64)> {
+    fn list(&self, _: bool) -> Vec<(String, u64)> {
         serde_json::from_str(&self.0 .0.list()).unwrap_or_default()
     }
     fn open(&self, path: &str) -> Result<Source> {

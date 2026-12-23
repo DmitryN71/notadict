@@ -17,7 +17,7 @@ fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, u64)>) {
     }
 }
 impl Vfs for Dir {
-    fn list(&self) -> Vec<(String, u64)> {
+    fn list(&self, _: bool) -> Vec<(String, u64)> {
         let mut out = vec![];
         walk(&self.0, &self.0, &mut out);
         out

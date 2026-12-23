@@ -326,11 +326,13 @@
     say(String(e) === 'busy' ? t('busy') : t('error', String(e)));
   }
 
-  async function refresh() {
-    const list = await backend.call('refresh', {}).catch(fail);
+  async function refresh(quick = false) {
+    const list = await backend.call('refresh', { quick }).catch(fail);
     loaded = true;
     if (!list) return;
     dicts = list;
+    // The popup leaves indexing to the app, unless there is nothing to show yet.
+    if (popup && list.some((d) => d.state === 'ready')) return;
     // One by one, so that finished dictionaries can be used right away.
     for (const d of list.filter((d) => d.state === 'new')) {
       if (!dicts.find((x) => x.id === d.id)?.enabled) continue;
@@ -357,7 +359,7 @@
   async function reindex(d: Dict) {
     lower();
     working = d.id;
-    const done = await backend.call('index', { id: d.id }).catch(fail);
+    const done = await backend.call('index', { id: d.id, again: true }).catch(fail);
     working = '';
     if (done) dicts[dicts.findIndex((x) => x.id === d.id)] = done;
   }
@@ -377,9 +379,24 @@
     }
   }
 
-  void refresh().then(() => backend.onQuery(open));
+  // ---- start
 
-  let wide = $state(innerWidth >= 900);
+  /** A small window over another app. */
+  let popup = $state(false);
+  void backend.start().catch(() => ({}) as { query?: string; popup?: boolean }).then(async (start) => {
+    popup = !!start.popup;
+    // What was known last time is enough to begin with.
+    await refresh(true);
+    // In the popup there is nothing to go back to before that word.
+    if (start.query) go({ at: 'word', word: start.query }, popup);
+    else if (popup) input.focus();
+    backend.onQuery(open);
+    if (!popup && native) await refresh();
+  });
+  $effect(() => backend.popupFull(prefs.popupFull));
+
+  let broad = $state(innerWidth >= 900);
+  let wide = $derived(broad && !popup);
   let multilingual = $derived(dicts.some((d) => d.from || d.to));
   /** The pair in use: it may have been turned around for this word. */
   let used = $derived((prefs.from || prefs.to) && query ? (screen.at === 'word' ? found : suggestions) ?? prefs : prefs);
@@ -389,7 +406,7 @@
   let showMain = $derived(screen.at !== 'search' || wide);
 </script>
 
-<svelte:window {onpopstate} {ondrop} ondragover={(e) => e.preventDefault()} onresize={() => (wide = innerWidth >= 900)}
+<svelte:window {onpopstate} {ondrop} ondragover={(e) => e.preventDefault()} onresize={() => (broad = innerWidth >= 900)} onstorage={(e) => e.key === 'recent' && (recent = load('recent', []))}
   onkeydown={(e) => {
     if (e.key === '/' && document.activeElement !== input) { e.preventDefault(); input.focus(); }
     if (e.key === 'Escape' && (overlay || (screen.at === 'search' && index))) history.back();
@@ -429,13 +446,17 @@
       <form {onsubmit} role="search">
         {#if index > 0}
           <button type="button" class="icon" aria-label={t('back')} onclick={() => history.back()}><Icon name="back" /></button>
+        {:else if popup}
+          <button type="button" class="icon" aria-label={t('close')} onclick={() => backend.close()}><Icon name="close" /></button>
         {:else}<i class="lens"><Icon name="search" /></i>{/if}
         <input bind:this={input} bind:value={query} {oninput} {onfocus} type="text" inputmode="search" enterkeyhint="search"
           placeholder={t('search')} aria-label={t('search')} autocomplete="off" autocapitalize="off" spellcheck="false" />
         {#if multilingual}
           <button type="button" class={['pair', { on: prefs.from || prefs.to }]} aria-label={t('languages')} onclick={() => raise('pair')}>{pairName(used.from, used.to)}</button>
         {/if}
-        {#if query}
+        {#if popup && screen.at === 'word'}
+          <button type="button" class="icon" aria-label={t('openApp')} onclick={() => backend.openMain(query)}><Icon name="expand" /></button>
+        {:else if query}
           <button type="button" class="icon" aria-label={t('clear')} onclick={() => { query = ''; input.focus(); void suggest(); }}><Icon name="close" /></button>
         {:else}
           <button type="button" class="icon" aria-label={t('paste')} onclick={paste}><Icon name="paste" /></button>
@@ -452,7 +473,7 @@
           <Settings history={recent.length} onsave={saveHistory} onclear={clearHistory} />
         {:else if screen.at === 'dicts' || (loaded && !dicts.length)}
           {#if dicts.length}<h1>{t('dicts')}</h1>{/if}
-          <Dicts bind:dicts {working} {busy} onadd={add} onfolders={refresh} oninfo={(d) => { about = d.id; raise('dict'); }} />
+          <Dicts bind:dicts {working} {busy} onadd={add} onfolders={() => refresh()} oninfo={(d) => { about = d.id; raise('dict'); }} />
         {:else if screen.at === 'word' && found}
           {#if found.dicts.length}
             {#if shown.length > 1}

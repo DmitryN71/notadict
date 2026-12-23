@@ -46,9 +46,10 @@ export function browser(): Backend {
       return false;
     },
     theme: (_, color) => document.querySelector('meta[name=theme-color]')?.setAttribute('content', color),
-    onQuery: (f) => {
-      const q = new URLSearchParams(location.search).get('q');
-      if (q) f(q);
-    },
+    start: async () => ({ query: new URLSearchParams(location.search).get('q') ?? undefined }),
+    onQuery: () => {},
+    popupFull: () => {},
+    openMain: () => {},
+    close: () => {},
   };
 }
