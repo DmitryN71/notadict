@@ -31,6 +31,7 @@
     overscroll-behavior: contain;
     background: var(--card);
     border-radius: 24px 24px 0 0;
+    padding: 12px 0 12px;
     padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
     animation: rise 0.18s ease-out;
     outline: 0;

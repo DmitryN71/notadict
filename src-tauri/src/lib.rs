@@ -135,12 +135,18 @@ fn answer(engine: &Engine, path: &str) -> http::Response<Vec<u8>> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "android")]
+    let builder = builder.invoke_system(include_str!("bridge.js"));
+    builder
         .plugin(dict_host::init())
         .register_asynchronous_uri_scheme_protocol("dict", |ctx, request, responder| {
             let Some(engine) = ctx.app_handle().try_state::<Arc<Engine>>() else { return };
             let engine = engine.inner().clone();
-            spawn_blocking(move || responder.respond(answer(&engine, &request.uri().to_string()[ORIGIN.len()..])));
+            spawn_blocking(move || {
+                let path = request.uri().path_and_query().map_or("", |p| p.as_str());
+                responder.respond(answer(&engine, path));
+            });
         })
         .setup(|app| {
             let dir = app.path().app_data_dir()?.join("index");

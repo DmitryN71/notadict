@@ -215,8 +215,9 @@
     flex: none;
     width: 38px;
     align-self: stretch;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     color: var(--off);
     touch-action: none;
     cursor: grab;
@@ -239,8 +240,9 @@
   }
   .steps button {
     width: 46px;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     color: var(--accent);
   }
 </style>

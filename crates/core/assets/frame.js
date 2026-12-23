@@ -2,9 +2,11 @@
 (() => {
   const post = (m) => parent.postMessage(m, '*');
   const root = document.documentElement;
+  /** Classes of characters came with WebView 64. */
+  const known = (pattern, flags, instead) => { try { return new RegExp(pattern, flags); } catch (e) { return instead; } };
 
   // ---- Links
-  const text = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+  const text = (s) => { try { return decodeURIComponent(s); } catch (e) { return s; } };
   /** The word and the place on its page that a link leads to; null for other links. */
   function target(href) {
     if (/^(?!entry:|bword:|d:)[a-z][a-z0-9+]*:/i.test(href)) return null;
@@ -12,7 +14,7 @@
     return { word: text(m[1]).replace(/\/$/, ''), place: text(m[2] || '') };
   }
   function follow(e) {
-    const a = e.target.closest?.('a[href], area[href]');
+    const a = e.target.closest && e.target.closest('a[href], area[href]');
     if (!a || (e.type === 'auxclick' && e.button !== 1)) return;
     const href = a.getAttribute('href').trim();
     if (/^javascript:/i.test(href)) return;
@@ -56,13 +58,13 @@
   }
 
   // ---- A tap on a word looks it up.
-  const letter = /[\p{L}\p{M}\p{N}'’-]/u;
+  const letter = known("[\\p{L}\\p{M}\\p{N}'’-]", 'u', /[^\s\u0000-\u0026\u0028-\u002c\u002e\u002f\u003a-\u0040\u005b-\u0060\u007b-\u00bf\u2000-\u2018\u201a-\u206f\u3000-\u3003]/);
   function wordAt(x, y) {
-    const r = document.caretRangeFromPoint?.(x, y);
-    const p = r ? null : document.caretPositionFromPoint?.(x, y);
-    const node = r ? r.startContainer : p?.offsetNode;
-    const at = r ? r.startOffset : p?.offset;
-    if (node?.nodeType !== 3) return '';
+    const r = document.caretRangeFromPoint && document.caretRangeFromPoint(x, y);
+    const p = !r && document.caretPositionFromPoint && document.caretPositionFromPoint(x, y);
+    const node = r ? r.startContainer : p && p.offsetNode;
+    const at = r ? r.startOffset : p && p.offset;
+    if (!node || node.nodeType !== 3) return '';
     let block = node.parentElement;
     while (inline(block) && block.parentElement) block = block.parentElement;
     // The word may be split between elements: a stressed vowel has its own.
@@ -87,15 +89,16 @@
     };
     range.setStart(...edge(-1));
     range.setEnd(...edge(1));
-    if (![...range.getClientRects()].some((b) => x >= b.left - 3 && x <= b.right + 3 && y >= b.top - 3 && y <= b.bottom + 3)) return '';
+    if (![].some.call(range.getClientRects(), (b) => x >= b.left - 3 && x <= b.right + 3 && y >= b.top - 3 && y <= b.bottom + 3)) return '';
     let word = String(range);
     // Languages without spaces need a dictionary of the browser to find words.
-    if (window.Intl?.Segmenter && /[\u0e00-\u0eff\u3040-\u30ff\u3400-\u9fff]/.test(word)) {
+    if (window.Intl && Intl.Segmenter && /[\u0e00-\u0eff\u3040-\u30ff\u3400-\u9fff]/.test(word)) {
       const before = document.createRange();
       before.setStart(range.startContainer, range.startOffset);
       before.setEnd(node, at);
       const n = Math.min(String(before).length, word.length - 1);
-      word = new Intl.Segmenter(undefined, { granularity: 'word' }).segment(word).containing(n)?.segment ?? word;
+      const part = new Intl.Segmenter(undefined, { granularity: 'word' }).segment(word).containing(n);
+      if (part) word = part.segment;
     }
     return word.replace(/\u0301/g, '').replace(/^[-'’]+|[-'’]+$/g, '');
   }
@@ -104,7 +107,7 @@
     const b = document.createElement('div');
     b.className = 'tip';
     b.textContent = el.title;
-    document.body.append(b);
+    document.body.appendChild(b);
     // Positions inside a zoomed body are in its own units.
     const k = (parseFloat(document.body.style.zoom) || 100) / 100;
     const r = el.getBoundingClientRect();
@@ -124,12 +127,13 @@
     if (held) return;
     const el = e.target;
     if (el.tagName === 'IMG' && !el.closest('a')) return el.classList.toggle('full-size');
-    document.querySelector('.tip')?.remove();
+    const old = document.querySelector('.tip');
+    if (old) old.remove();
     if (e.defaultPrevented || selecting || !getSelection().isCollapsed) return;
     // Buttons and folding sections of the dictionary keep their own meaning.
     if (el.closest('a,button,input,select,textarea,label,summary,svg,audio,video,[onclick]') || getComputedStyle(el).cursor === 'pointer') return;
     const hint = el.closest('.p[title],abbr[title],span[title],i[title]');
-    if (hint?.title) return tip(hint);
+    if (hint && hint.title) return tip(hint);
     if (!('tap' in root.dataset)) return;
     const word = wordAt(e.clientX, e.clientY);
     if (word) post({ type: 'lookup', word, apart: e.ctrlKey || e.metaKey });
@@ -148,7 +152,7 @@
       const el = e.target;
       act = () => {
         cancel();
-        const a = el.closest?.('a[href]');
+        const a = el.closest && el.closest('a[href]');
         const to = a && target(a.getAttribute('href').trim());
         const word = a ? to && to.word : wordAt(from.clientX, from.clientY);
         if (!word) return;
@@ -160,7 +164,7 @@
     }, { passive: true });
     // On a busy phone the system is first, with the word selected already.
     addEventListener('contextmenu', (e) => {
-      act?.();
+      act && act();
       if (!held) return;
       e.preventDefault();
       getSelection().removeAllRanges();
@@ -172,7 +176,7 @@
     for (const end of ['touchend', 'touchcancel']) {
       addEventListener(end, (e) => {
         // The finger was there long enough, but the page had no time to notice.
-        if (end === 'touchend' && e.timeStamp - since > 450) act?.();
+        if (end === 'touchend' && e.timeStamp - since > 450) act && act();
         cancel();
         setTimeout(() => { select(''); held = false; }, 300);
       });
@@ -181,11 +185,13 @@
 
   // ---- Find on page. The app drives it, since a page is made of many frames.
   let marks = [];
-  const plain = (c) => c.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const signs = known('\\p{M}', 'gu', /[\u0300-\u036f\u0483-\u0489\u0591-\u05c7\u064b-\u065f]/g);
+  const plain = (c) => c.normalize('NFD').replace(signs, '').toLowerCase();
   function find(query) {
-    for (const m of marks.flat()) {
+    for (const m of [].concat(...marks)) {
       const parent = m.parentNode;
-      m.replaceWith(...m.childNodes);
+      while (m.firstChild) m.parentNode.insertBefore(m.firstChild, m);
+      m.remove();
       parent.normalize();
     }
     marks = [];
@@ -213,7 +219,7 @@
         piece.splitText(b - a);
         const m = document.createElement('mark');
         piece.replaceWith(m);
-        m.append(piece);
+        m.appendChild(piece);
         return m;
       }));
     }
@@ -269,7 +275,7 @@
     }
     if ('stress' in root.dataset) for (const el of document.querySelectorAll('.acc')) {
       const last = el.lastChild;
-      if (last?.nodeType === 3) last.data = last.data.replace(/\u0301$/, '');
+      if (last && last.nodeType === 3) last.data = last.data.replace(/\u0301$/, '');
     }
     // Optional parts hide behind a button of their article.
     if (!('extra' in root.dataset)) for (const a of document.querySelectorAll('article')) {
@@ -278,9 +284,10 @@
       b.className = 'more';
       b.setAttribute('aria-label', '+');
       b.onclick = () => a.classList.toggle('all');
-      (a.querySelector('.heads h3:last-child') ?? a).append(b);
+      (a.querySelector('.heads h3:last-child') || a).appendChild(b);
     }
-    new ResizeObserver(size).observe(root);
+    if (window.ResizeObserver) new ResizeObserver(size).observe(root);
+    else setInterval(size, 400);
     size();
     // The first recording, so that the app can play it without a tap in here.
     const sound = document.querySelector('a[href^="sound:"]');

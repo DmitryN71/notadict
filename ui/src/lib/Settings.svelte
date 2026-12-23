@@ -1,14 +1,28 @@
 <script lang="ts">
-  import { native } from './backend';
+  import { backend, native } from './backend';
   import { t, type Key } from './i18n';
   import { prefs, type Prefs } from './settings.svelte';
+  import { pack, unpack } from './backup';
   import SiteList from './SiteList.svelte';
 
-  let { history, onsave, onclear }: { history: number; onsave: () => void; onclear: () => void } = $props();
+  let { history, onsave, onclear, onsay }: { history: number; onsave: () => void; onclear: () => void; onsay: (text: string) => void } = $props();
 
   type Of<T> = { [K in keyof Prefs]: Prefs[K] extends T ? K : never }[keyof Prefs];
   const deep = [[0, t('no')], ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, String(n)] as const), [9, '9']] as const;
   const android = native && /Android/.test(navigator.userAgent);
+  let picker: HTMLInputElement;
+  async function saveAll() {
+    const name = `${__APP_NAME__} ${new Date().toISOString().slice(0, 10)}.json`;
+    if (await backend.save(name, pack()).catch(() => false)) onsay(t('saved'));
+  }
+  async function loadAll() {
+    const text = await picker.files?.[0]?.text();
+    picker.value = '';
+    if (text === undefined || !confirm(t('backupAsk'))) return;
+    // Everything on the screen comes from what was replaced.
+    if (unpack(text)) location.reload();
+    else onsay(t('backupBad'));
+  }
   const few = [1, 2, 3, 5, 7, 10, 15, 20].map((n) => [n, String(n)] as const);
 </script>
 
@@ -86,6 +100,16 @@
       <span>{t('history')}<small>{history}</small></span>
       <button class="reset" disabled={!history} onclick={onsave}>{t('save')}</button>
       <button class="reset" disabled={!history} onclick={onclear}>{t('clear')}</button>
+    </div>
+  </section>
+
+  <h2>{t('backup')}</h2>
+  <section>
+    <div class="row wrap">
+      <span><small>{t('backupAbout')}</small></span>
+      <button class="reset" onclick={saveAll}>{t('save')}</button>
+      <button class="reset" onclick={() => picker.click()}>{t('backupLoad')}</button>
+      <input bind:this={picker} type="file" accept=".json,application/json" hidden onchange={loadAll} />
     </div>
   </section>
 

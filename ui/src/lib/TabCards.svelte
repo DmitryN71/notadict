@@ -147,8 +147,9 @@
     color: var(--dim);
   }
   .new {
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     border: 2px dashed var(--off);
     color: var(--dim);
   }

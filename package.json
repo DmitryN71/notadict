@@ -1,7 +1,7 @@
 {
   "name": "dict-app",
   "private": true,
-  "version": "0.3.1",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "wasm": "cargo build -p dict-wasm --release --target wasm32-unknown-unknown && wasm-bindgen --target web --out-dir ui/src/wasm target/wasm32-unknown-unknown/release/dict_wasm.wasm",
@@ -16,6 +16,7 @@
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tauri-apps/cli": "^2.13.1",
+    "core-js-bundle": "^3.52.0",
     "svelte": "^5.63.0",
     "svelte-check": "^4.8.2",
     "typescript": "^5.9.3",

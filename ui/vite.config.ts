@@ -9,23 +9,39 @@ const conf = JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', imp
 /** Svelte scopes styles with `:where(.svelte-x)`, which came in Chrome 88. */
 const plainScopes: Plugin = {
   name: 'plain-scopes',
-  generateBundle(_, files) {
-    for (const f of Object.values(files)) {
-      if (f.type === 'asset' && f.fileName.endsWith('.css')) f.source = String(f.source).replace(/:where\((\.svelte-\w+)\)/g, '$1');
-    }
+  enforce: 'post',
+  generateBundle: {
+    order: 'post',
+    handler(_, files) {
+      for (const f of Object.values(files)) {
+        if (f.type === 'asset' && f.fileName.endsWith('.css')) f.source = String(f.source).replace(/:where\((\.svelte-\w+)\)/g, '$1');
+      }
+    },
   },
+};
+
+/** The app itself must start on the WebView of Android 7, which knows no modules. */
+const plainScript: Plugin = {
+  name: 'plain-script',
+  apply: 'build',
+  generateBundle() {
+    const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8').replace(/\/\/# sourceMappingURL.*/, '');
+    this.emitFile({ type: 'asset', fileName: 'old.js', source: read('../node_modules/core-js-bundle/minified.js') + '\n' + read('./old.js') });
+  },
+  transformIndexHtml: { order: 'post', handler: (html) => html.replace(/<script type="module"( crossorigin)?/, '<script defer') },
 };
 
 export default defineConfig(({ mode }) => ({
   root: import.meta.dirname,
   base: './',
-  plugins: [svelte(), plainScopes, { name: 'title', transformIndexHtml: (html: string) => html.replace('%NAME%', conf.productName) }],
+  plugins: [svelte(), plainScopes, mode === 'web' ? { name: 'modules' } : plainScript, { name: 'title', transformIndexHtml: (html: string) => html.replace('%NAME%', conf.productName) }],
   define: { __APP_NAME__: JSON.stringify(conf.productName) },
   resolve: {
     alias: { '#browser': fileURLToPath(new URL(`./src/lib/${mode === 'web' ? '' : 'no-'}browser.ts`, import.meta.url)) },
   },
   worker: { format: 'es' },
-  // Android 11 came with WebView 83, and not every phone updates it.
-  build: { outDir: mode === 'web' ? '../dist/web' : '../dist/app', emptyOutDir: true, target: 'chrome80' },
+  build: mode === 'web'
+    ? { outDir: '../dist/web', emptyOutDir: true, target: 'chrome80' }
+    : { outDir: '../dist/app', emptyOutDir: true, target: 'chrome51', modulePreload: false, cssCodeSplit: false, rolldownOptions: { output: { format: 'iife' } } },
   server: { port: 1420, strictPort: true, host: process.env.TAURI_DEV_HOST || false },
 }));

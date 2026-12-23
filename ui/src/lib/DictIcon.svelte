@@ -26,7 +26,7 @@
     return () => (stale = true);
   });
   let hue = $derived(parseInt(id.slice(0, 6), 16) % 360);
-  let letter = $derived((/[\p{L}\p{N}]/u.exec(name)?.[0] ?? '?').toUpperCase());
+  let letter = $derived(([...name].find((c) => /\d/.test(c) || c.toLowerCase() !== c.toUpperCase() || c > '\u05d0') ?? '?').toUpperCase());
 </script>
 
 {#if src}
@@ -46,8 +46,9 @@
     object-fit: contain;
   }
   span {
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     font-weight: 650;
   }
 </style>

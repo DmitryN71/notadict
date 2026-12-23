@@ -190,8 +190,9 @@
     position: relative;
     width: 44px;
     height: 48px;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   /* The system's own list opens over the picture. */
   .move select {

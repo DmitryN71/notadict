@@ -18,6 +18,9 @@
   import Page from './lib/Page.svelte';
   import { WordPage } from './lib/page.svelte';
   import Progress from './lib/Progress.svelte';
+  import Reading from './lib/Reading.svelte';
+  import Review from './lib/Review.svelte';
+  import { due } from './lib/learn.svelte';
   import Settings from './lib/Settings.svelte';
   import Sheet from './lib/Sheet.svelte';
   import { load, look, paint, prefs, store } from './lib/settings.svelte';
@@ -30,9 +33,10 @@
 
   type Section = 'home' | 'favorites' | 'progress' | 'dicts' | 'settings';
   type Screen =
-    | { at: Section | 'search' | 'tabs' | 'word' }
+    | { at: Section | 'search' | 'tabs' | 'word' | 'review' }
     | { at: 'headwords'; id: string }
-    | { at: 'texts'; query: string };
+    | { at: 'texts'; query: string }
+    | { at: 'reading'; text: string };
   type Overlay = '' | 'menu' | 'toc' | 'find' | 'groups' | 'dict' | 'folders' | 'note';
 
   let screen = $state.raw<Screen>({ at: 'home' });
@@ -447,9 +451,21 @@
     await backend.copy(text).then(() => say(t('copied')), fail);
   }
   async function paste() {
-    const text = (await backend.paste().catch(() => ''))?.trim().slice(0, 200);
-    if (text) open(text);
+    const text = (await backend.paste().catch(() => ''))?.trim();
+    if (text) take(text);
     else say(t('clipboardEmpty'));
+  }
+  /** A word or a phrase is looked up, a longer text is laid out word by word. */
+  function take(text: string) {
+    if (text.length > 80 || text.split(/\s+/).length > 8) go({ at: 'reading', text: text.slice(0, 20_000) });
+    else open(text);
+  }
+  async function random() {
+    const from = dicts.filter((d) => d.state === 'ready' && d.words && (within(dicts).dicts?.includes(d.id) ?? d.enabled));
+    const d = from[Math.floor(Math.random() * from.length)];
+    if (!d) return;
+    const r = await backend.call('headwords', { id: d.id, from: Math.floor(Math.random() * d.words), limit: 1 }).catch(fail);
+    if (r?.words[0]) open(r.words[0]);
   }
   async function saveHistory() {
     const done = await backend.save('history.txt', recent.join('\n') + '\n').catch(fail);
@@ -581,13 +597,13 @@
     if (start.query) {
       // A word from another app does not take the place of one being read.
       if (!popup) tab = 0;
-      open(start.query);
+      take(start.query);
       // In the popup there is nothing to go back to before that word.
       if (popup) under = [];
     } else if (popup) input.focus();
     backend.onQuery((word) => {
       if (!popup) tab = 0;
-      open(word);
+      take(word);
     });
     if (!popup && native) await refresh();
   });
@@ -650,6 +666,12 @@
     {/each}
     <button class="word deeper" onclick={() => go({ at: 'texts', query: query.trim() })}><Icon name="search" /><span>{t('textsFind', query.trim())}</span></button>
   {:else}
+    {#if dicts.length && !popup}
+      <div class="ideas">
+        {#if due().length}<button onclick={() => go({ at: 'review' })}><Icon name="note" />{t('reviewStart')}<small>{due().length}</small></button>{/if}
+        <button onclick={random}><Icon name="shuffle" />{t('random')}</button>
+      </div>
+    {/if}
     {#if recent.length}
       <p class="hint">{t('recent')}<button onclick={clearHistory}>{t('clear')}</button></p>
       {#each recent as w (w)}{@render item(w)}{/each}
@@ -722,13 +744,17 @@
       {#if full || bare}
         <main bind:this={main}>
           {#if screen.at === 'settings'}
-            <Settings history={recent.length} onsave={saveHistory} onclear={clearHistory} />
+            <Settings history={recent.length} onsave={saveHistory} onclear={clearHistory} onsay={say} />
           {:else if screen.at === 'tabs'}
             <TabCards {tabs} {tab} onopen={(x) => openTab(x.id)} onclose={closeTab} oncloseall={() => { tabs = []; tab = 0; pages = []; section('home'); }} onnew={newTab} />
           {:else if screen.at === 'favorites'}
             <Favorites {dicts} onopen={open} onnote={note} onsay={say} />
           {:else if screen.at === 'progress'}
-            <Progress {dicts} onopen={open} onsay={say} />
+            <Progress {dicts} onopen={open} onreview={() => go({ at: 'review' })} onsay={say} />
+          {:else if screen.at === 'review'}
+            <Review {dicts} onopen={open} ondone={back} />
+          {:else if screen.at === 'reading'}
+            <Reading text={screen.text} onopen={open} />
           {:else if screen.at === 'headwords'}
             {#each dicts.filter((d) => screen.at === 'headwords' && d.id === screen.id) as d (d.id)}<Headwords dict={d} onopen={open} onsay={say} />{/each}
           {:else if screen.at === 'texts'}
@@ -836,6 +862,7 @@
     display: flex;
     flex-direction: column;
     position: relative;
+    padding-top: 0;
     padding-top: env(safe-area-inset-top);
   }
   header {
@@ -1037,6 +1064,7 @@
   footer {
     display: flex;
     align-items: center;
+    padding: 2px 6px 2px;
     padding: 2px 6px calc(2px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);
     background: var(--bg);
@@ -1060,8 +1088,9 @@
   }
   footer i,
   .sections i {
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 52px;
     max-width: 100%;
     height: 28px;
@@ -1105,6 +1134,31 @@
     padding: 10px 6px 0;
     border-top: 1px solid var(--line);
   }
+  .ideas {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 8px 9px 0;
+  }
+  .ideas button {
+    display: flex;
+    align-items: center;
+    height: 38px;
+    margin: 3px;
+    padding: 0 15px 0 11px;
+    border-radius: 19px;
+    background: var(--soft);
+    font-size: 15px;
+  }
+  .ideas :global(svg) {
+    width: 19px;
+    height: 19px;
+    margin-right: 7px;
+    color: var(--accent);
+  }
+  .ideas small {
+    margin-left: 7px;
+    color: var(--dim);
+  }
   .quick {
     display: flex;
     align-items: center;
@@ -1141,6 +1195,7 @@
   .notice {
     position: absolute;
     left: 50%;
+    bottom: 76px;
     bottom: calc(76px + env(safe-area-inset-bottom));
     transform: translateX(-50%);
     max-width: calc(100% - 32px);

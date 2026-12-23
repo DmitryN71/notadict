@@ -6,6 +6,10 @@
     <meta name="theme-color" content="#f5f3ef" />
     <link rel="icon" href="./icon.svg" />
     <title>%NAME%</title>
+    <script>
+      // Android 7 came with WebView 51. Fills in what it lacks; newer ones skip this.
+      if (!window.queueMicrotask || ![].flat || !window.PointerEvent || !window.customElements) document.write('<script src="./old.js"><\/script>');
+    </script>
   </head>
   <body>
     <div id="app"></div>

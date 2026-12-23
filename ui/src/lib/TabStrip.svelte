@@ -49,8 +49,9 @@
     flex: none;
     width: 46px;
     height: 42px;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   .strip {
     flex: 1;
@@ -99,8 +100,9 @@
     width: 34px;
     height: 100%;
     margin-left: -10px;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     color: var(--dim);
   }
   .x :global(svg) {
@@ -114,8 +116,9 @@
     flex: none;
     width: 44px;
     height: 42px;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     color: var(--dim);
   }
 </style>

@@ -5,9 +5,10 @@
   import { count, locale, t } from './i18n';
   import Icon from './Icon.svelte';
   import { prefs } from './settings.svelte';
+  import { due } from './learn.svelte';
   import { clearStats, dayOf, daysAgo, stats, statsCsv, streak } from './stats.svelte';
 
-  let { dicts, onopen, onsay }: { dicts: Dict[]; onopen: (word: string, e?: Event) => void; onsay: (text: string) => void } = $props();
+  let { dicts, onopen, onreview, onsay }: { dicts: Dict[]; onreview: () => void; onopen: (word: string, e?: Event) => void; onsay: (text: string) => void } = $props();
 
   const WEEKS = 16;
   let s = $derived(stats.now);
@@ -36,6 +37,9 @@
 </script>
 
 <h1>{t('progress')}</h1>
+{#if due().length}
+  <button class="review" onclick={onreview}><span>{count('reviewDue', due().length)}</span><b>{t('reviewStart')}</b></button>
+{/if}
 {#if !Object.keys(s.words).length}
   <p class="empty">{t(prefs.stats ? 'progressEmpty' : 'progressOff')}</p>
 {:else}
@@ -94,6 +98,30 @@
     font-size: 14px;
     font-weight: 600;
     color: var(--dim);
+  }
+  .review {
+    display: flex;
+    align-items: center;
+    width: calc(100% - 24px);
+    min-height: 56px;
+    margin: 0 12px 16px;
+    padding: 8px 8px 8px 18px;
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+    text-align: left;
+  }
+  .review span {
+    flex: 1;
+    min-width: 0;
+  }
+  .review b {
+    padding: 9px 18px;
+    border-radius: 20px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 15px;
+    font-weight: 600;
   }
   .empty,
   .local {

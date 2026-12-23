@@ -228,9 +228,14 @@
   .groups .plus {
     width: 44px;
     padding: 0;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     color: var(--accent);
+  }
+  .groups .first {
+    display: flex;
+    align-items: center;
   }
   .groups .first :global(svg) {
     margin-right: 4px;

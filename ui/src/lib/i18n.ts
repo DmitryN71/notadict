@@ -241,6 +241,25 @@ const ru = {
   setVolume: 'Листать кнопками громкости',
   setReader: 'Режим для читалки',
   setReaderAbout: 'Для экранов на электронных чернилах: стрелки внизу, без анимации и жестов, больше контраста',
+  review: 'Повторение',
+  reviewStart: 'Повторить',
+  reviewDue: '{0} слово ждёт повторения|{0} слова ждут повторения|{0} слов ждут повторения',
+  reviewShow: 'Показать перевод',
+  reviewForgot: 'Не помню',
+  reviewKnew: 'Помню',
+  reviewOpen: 'Открыть статью',
+  reviewDone: 'Готово на сегодня',
+  reviewLeft: 'ещё ждут',
+  reviewClose: 'Закрыть',
+  reviewNone: 'Сегодня повторять нечего. Сюда попадают слова со звёздочкой и с заметкой: сначала через день, потом всё реже.',
+  random: 'Случайное слово',
+  reading: 'Разбор текста',
+  readingAbout: 'Коснитесь слова, чтобы открыть его. Подчёркнуты слова из избранного и с заметкой.',
+  backup: 'Резервная копия',
+  backupAbout: 'Настройки, группы, избранное, заметки, повторение и статистика в одном файле. Без самих словарей.',
+  backupLoad: 'Загрузить',
+  backupAsk: 'Заменить нынешние настройки, избранное, заметки и статистику теми, что в файле?',
+  backupBad: 'Это не резервная копия',
 };
 const en: typeof ru = {
   search: 'Look up a word',
@@ -485,6 +504,25 @@ const en: typeof ru = {
   setVolume: 'Turn pages with volume keys',
   setReader: 'E-reader mode',
   setReaderAbout: 'For electronic ink: arrows at the bottom, no animation or gestures, more contrast',
+  review: 'Review',
+  reviewStart: 'Review',
+  reviewDue: '{0} word to review|{0} words to review',
+  reviewShow: 'Show the translation',
+  reviewForgot: 'Forgot',
+  reviewKnew: 'Remembered',
+  reviewOpen: 'Open the article',
+  reviewDone: 'Done for today',
+  reviewLeft: 'still waiting',
+  reviewClose: 'Close',
+  reviewNone: 'Nothing to review today. Words with a star or a note come here: the next day at first, then less and less often.',
+  random: 'Random word',
+  reading: 'Read a text',
+  readingAbout: 'Touch a word to look it up. Favourites and words with notes are underlined.',
+  backup: 'Backup',
+  backupAbout: 'Settings, groups, favourites, notes, review and statistics in one file. Without the dictionaries themselves.',
+  backupLoad: 'Load',
+  backupAsk: 'Replace the present settings, favourites, notes and statistics with those in the file?',
+  backupBad: 'This is not a backup',
 };
 
 const table = /^(ru|uk|be|kk)/.test(navigator.language) ? ru : en;
@@ -496,10 +534,14 @@ export const t = (key: Key, arg = '') => table[key].replace('{0}', () => arg);
 /** A dictionary format as people call it. */
 export const formatName = (format: string) => (format === 'Sounds' || format === 'ZIP' ? t('formatSounds') : format);
 
-const plural = new Intl.PluralRules(document.documentElement.lang);
+/** Which form goes with a number. Old WebViews have no Intl.PluralRules. */
+function form(n: number) {
+  if (locale === 'en') return n === 1 ? 0 : 1;
+  const one = n % 10, two = n % 100;
+  return one === 1 && two !== 11 ? 0 : one >= 2 && one <= 4 && (two < 12 || two > 14) ? 1 : 2;
+}
 /** Text with a form for each kind of number: "one|few|many". */
 export function count(key: Key, n: number) {
   const forms = table[key].split('|');
-  const at = { one: 0, few: 1 }[plural.select(n) as string] ?? forms.length - 1;
-  return forms[at].replace('{0}', n.toLocaleString());
+  return forms[Math.min(form(n), forms.length - 1)].replace('{0}', n.toLocaleString());
 }

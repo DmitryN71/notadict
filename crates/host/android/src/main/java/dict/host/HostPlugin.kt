@@ -104,7 +104,7 @@ class HostPlugin(private val first: Activity) : Plugin(first) {
             Intent.ACTION_VIEW -> Uri.decode(intent.dataString?.substringAfter(':')?.substringBefore('?'))?.trim('/')
             else -> intent.getStringExtra("EXTRA_QUERY")
         }
-        return text?.toString()?.trim()?.take(200)?.ifEmpty { null }
+        return text?.toString()?.trim()?.take(20_000)?.ifEmpty { null }
     }
 
     @Command
@@ -155,6 +155,9 @@ class HostPlugin(private val first: Activity) : Plugin(first) {
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
                     Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
             )
+            // Before Android 10 the memory of the phone itself is hidden behind a menu.
+            .putExtra("android.content.extra.SHOW_ADVANCED", true)
+            .putExtra("android.provider.extra.SHOW_ADVANCED", true)
         startActivityForResult(invoke, intent, "folderPicked")
     }
 

@@ -20,8 +20,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
 import java.util.WeakHashMap
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -36,9 +34,6 @@ private val pages = WeakHashMap<Activity, WebView>()
 
 /** Whether the volume keys turn pages. */
 internal var volumeKeys = false
-
-/** The system gives the bridge to the app to every frame, but articles come from strangers. */
-private const val NO_BRIDGE = "if (self !== top) Object.defineProperty(self, 'ipc', { value: undefined })"
 
 /** Keys that turn pages: volume keys when the user wants that, and the page keys of e-readers. */
 fun turnPage(activity: Activity, event: KeyEvent): Boolean {
@@ -76,9 +71,6 @@ fun prepare(activity: Activity, webView: WebView) {
     // They may have been handed out before the page was ready.
     ViewCompat.requestApplyInsets(content)
     pages[activity] = webView
-    if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-        WebViewCompat.addDocumentStartJavaScript(webView, NO_BRIDGE, setOf("*"))
-    }
     pinch(webView)
     takeBack(activity, webView)
 }
