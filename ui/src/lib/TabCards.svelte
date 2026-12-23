@@ -34,7 +34,9 @@
     }
     if (moved) shift = x;
   }
-  function up(item: Tab) {
+  function up(e: PointerEvent, item: Tab) {
+    // On a busy phone a quick swipe ends before its movement is reported.
+    move(e);
     const away = held && Math.abs(shift) > 90;
     held = 0;
     shift = 0;
@@ -47,7 +49,7 @@
   {#each tabs as item (item.id)}
     <div class={['card', { on: item.id === tab, held: held === item.id }]} style:transform={held === item.id && shift ? `translateX(${shift}px) rotate(${shift / 40}deg)` : null}
       style:opacity={held === item.id ? Math.max(0.2, 1 - Math.abs(shift) / 260) : null} role="presentation"
-      onpointerdown={(e) => down(e, item.id)} onpointermove={move} onpointerup={() => up(item)} onpointercancel={() => { held = 0; shift = 0; }}>
+      onpointerdown={(e) => down(e, item.id)} onpointermove={move} onpointerup={(e) => up(e, item)} onpointercancel={() => { held = 0; shift = 0; }}>
       <button class="open" onclick={() => !moved && onopen(item)}><b>{item.word}</b><span>{item.gist ?? ''}</span><small>{item.dict ?? ''}</small></button>
       <button class="icon" aria-label={t('tabClose', item.word)} onclick={() => onclose(item)}><Icon name="close" /></button>
     </div>

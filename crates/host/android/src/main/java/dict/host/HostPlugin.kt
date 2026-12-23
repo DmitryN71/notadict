@@ -3,6 +3,7 @@ package dict.host
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -294,9 +295,16 @@ class HostPlugin(private val first: Activity) : Plugin(first) {
         val args = invoke.parseArgs(SaveArgs::class.java)
         val intent = Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_SUBJECT, args.name).putExtra(Intent.EXTRA_TEXT, args.text)
-        window(invoke).startActivity(Intent.createChooser(intent, null))
+        val chooser = Intent.createChooser(intent, null)
+        // The app takes text too, but not its own.
+        val own = ownScreens(intent).map { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
+        chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, own.toTypedArray())
+        window(invoke).startActivity(chooser)
         invoke.resolve(JSObject().put("picked", true))
     }
+
+    private fun ownScreens(intent: Intent) =
+        context.packageManager.queryIntentActivities(Intent(intent).setPackage(context.packageName), 0)
 
     /** Names of languages: the browser inside older systems knows only codes. */
     @Command

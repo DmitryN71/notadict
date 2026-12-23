@@ -74,11 +74,16 @@
 
   // ---- tabs
 
-  let tabs = $state<Tab[]>(load('tabs', []));
+  const before: Tab[] = load('tabs', []);
+  let tabs = $state(before);
   /** The tab words open in; 0 when they need a new one. */
-  let tab = $state(0);
+  // After a start they go on in the one that was read last.
+  let tab = $state(before.find((x) => x.id === load('tab', 0))?.id ?? 0);
   $effect(() => {
     if (!popup) store('tabs', tabs);
+  });
+  $effect(() => {
+    if (!popup && tab) store('tab', tab);
   });
   const anotherTab = () => 1 + Math.max(0, ...tabs.map((x) => x.id));
   /** The tab of the word that has just come on the screen. */
@@ -316,6 +321,7 @@
     else if (m.type === 'open') backend.open(m.url);
     else if (m.type === 'select') selection = m.text;
     else if (m.type === 'scale') prefs.scale = m.value;
+    else if (m.type === 'touch') free();
     else if (m.type === 'found') hits[m.id] = m.count;
     else if (m.type === 'voice') {
       voices[m.id] = m.name;
@@ -351,6 +357,7 @@
   // Frames report their heights one by one; keep trying until the place exists.
   function onsize() {
     if (wantScroll) void tick().then(() => (main.scrollTop = wantScroll));
+    else if (pinned && main) void tick().then(() => pinned && bring(pinned, 'instant'));
   }
   let bars = $state(true);
   let lastTop = 0;
@@ -375,9 +382,16 @@
     else if (at > 0 && at + main.clientHeight >= main.scrollHeight - 2) id = shown[shown.length - 1]?.id ?? id;
     if (id !== current) {
       current = id;
-      const chip = chips?.querySelector<HTMLElement>(`[data-chip="${id}"]`);
-      chips?.scrollTo({ left: (chip?.offsetLeft ?? 0) - 40, behavior: 'smooth' });
+      bringChip();
     }
+  }
+  function bringChip() {
+    const chip = chips?.querySelector<HTMLElement>(`[data-chip="${current}"]`);
+    chips?.scrollTo({ left: (chip?.offsetLeft ?? 0) - 40, behavior: 'smooth' });
+  }
+  function bring(id: string, behavior: ScrollBehavior) {
+    const card = main.querySelector(`[data-dict="${id}"]`);
+    if (card) main.scrollBy({ top: card.getBoundingClientRect().top - main.getBoundingClientRect().top - 52, behavior });
   }
   const free = () => {
     wantScroll = 0;
@@ -387,8 +401,8 @@
     const i = shown.findIndex((d) => d.id === id);
     if (!isOpen(id, i)) toggle(id, i, true);
     pinned = current = id;
-    const card = main.querySelector(`[data-dict="${id}"]`)!;
-    main.scrollBy({ top: card.getBoundingClientRect().top - main.getBoundingClientRect().top - 52, behavior: 'smooth' });
+    bring(id, 'smooth');
+    bringChip();
     onscroll();
   }
   /** To the next or the previous dictionary, in a circle. */
@@ -899,7 +913,8 @@
     height: 100%;
     padding: 0 8px 0 12px;
     border: 0;
-    outline: 0;
+    outline: 0 !important;
+    box-shadow: none !important;
     background: none;
     color: var(--fg);
     font: inherit;

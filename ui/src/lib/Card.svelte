@@ -14,6 +14,7 @@
     | { type: 'select'; text: string }
     | { type: 'scroll'; top: number; center?: boolean }
     | { type: 'scale'; value: number }
+    | { type: 'touch' }
     | { type: 'found'; id: string; count: number }
     | { type: 'voice'; id: string; name: string };
 
@@ -96,7 +97,7 @@
       if (mark >= 0) send({ type: 'mark', index: mark });
     }
     else if (m.type === 'sound') void sound(m.name);
-    else if (m.type === 'lookup' || m.type === 'open' || m.type === 'select' || m.type === 'scale') onmessage(m);
+    else if (m.type === 'lookup' || m.type === 'open' || m.type === 'select' || m.type === 'scale' || m.type === 'touch') onmessage(m);
   }
 
   async function sound(file: string) {

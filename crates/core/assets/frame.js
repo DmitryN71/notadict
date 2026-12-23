@@ -138,15 +138,17 @@
 
   // ---- Holding a word opens it in a new tab, a moment before the system would select it.
   if ('hold' in root.dataset) {
-    let wait, from;
-    const cancel = () => clearTimeout(wait);
+    let wait, from, act, since;
+    const cancel = () => { clearTimeout(wait); act = null; };
     const select = (how) => (root.style.webkitUserSelect = root.style.userSelect = how);
     addEventListener('touchstart', (e) => {
       cancel();
       if (e.touches.length > 1) return;
       from = e.touches[0];
+      since = e.timeStamp;
       const el = e.target;
-      wait = setTimeout(() => {
+      act = () => {
+        cancel();
         const a = el.closest?.('a[href]');
         const to = a && target(a.getAttribute('href').trim());
         const word = a ? to && to.word : wordAt(from.clientX, from.clientY);
@@ -154,14 +156,24 @@
         select('none');
         held = true;
         post({ type: 'lookup', word, apart: true });
-      }, 400);
+      };
+      wait = setTimeout(act, 400);
     }, { passive: true });
+    // On a busy phone the system is first, with the word selected already.
+    addEventListener('contextmenu', (e) => {
+      act?.();
+      if (!held) return;
+      e.preventDefault();
+      getSelection().removeAllRanges();
+    });
     addEventListener('touchmove', (e) => {
       const t = e.touches[0];
       if (from && Math.hypot(t.clientX - from.clientX, t.clientY - from.clientY) > 10) cancel();
     }, { passive: true });
     for (const end of ['touchend', 'touchcancel']) {
-      addEventListener(end, () => {
+      addEventListener(end, (e) => {
+        // The finger was there long enough, but the page had no time to notice.
+        if (end === 'touchend' && e.timeStamp - since > 450) act?.();
         cancel();
         setTimeout(() => { select(''); held = false; }, 300);
       });
@@ -225,6 +237,9 @@
       post({ type: 'scroll', y: hit[0].getBoundingClientRect().top, center: true });
     }
   });
+
+  // The app stops scrolling to where it was going.
+  for (const e of ['pointerdown', 'wheel']) addEventListener(e, () => post({ type: 'touch' }), { capture: true, passive: true });
 
   // ---- Two fingers change the font size.
   let pinch = null, pinching = true;

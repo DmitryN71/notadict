@@ -9,3 +9,10 @@ if (!String.prototype.replaceAll) {
     return typeof from === 'string' ? this.split(from).join(typeof to === 'function' ? to(from) : to) : this.replace(from, to);
   };
 }
+// Before 84 `gap` works in grids only; app.css has margins for that case.
+const row = document.createElement('div');
+row.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute';
+row.append(document.createElement('div'), document.createElement('div'));
+document.body.append(row);
+if (row.scrollHeight !== 1) document.documentElement.classList.add('nogap');
+row.remove();

@@ -1,7 +1,10 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. -->
     <style name="Theme.dict_app" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your theme here. -->
+        <!-- For the system's own dialogs. -->
+        <item name="colorPrimary">#12655F</item>
+        <item name="colorAccent">#12655F</item>
+        <item name="colorSecondary">#12655F</item>
     </style>
     <style name="Theme.dict_app.Popup">
         <item name="android:windowIsTranslucent">true</item>

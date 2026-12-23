@@ -32,6 +32,8 @@ fun prepare(activity: Activity, webView: WebView) {
     // Sounds start after a tap in an article frame, which the page itself
     // does not count as its own user gesture.
     webView.settings.mediaPlaybackRequiresUserGesture = false
+    // Android darkens the whole page after a key on a real keyboard.
+    if (Build.VERSION.SDK_INT >= 26) webView.defaultFocusHighlightEnabled = false
 
     // The window is drawn under the system bars. Older WebViews do not tell
     // the page about them, so the space is taken here.

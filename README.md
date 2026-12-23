@@ -46,3 +46,7 @@ npm run build:web                         # статический сайт в d
 npm run tauri android build -- --apk --target aarch64
 cargo run --release --example dictcli -p dict-core -- <папка> <кэш> suggest '{"query":"horse"}'
 ```
+
+### Эмулятор без KVM
+
+На машинах без аппаратной виртуализации приложение в эмуляторе показывает белый экран из-за ошибки самого эмулятора. `scripts/patch_emulator.py` исправляет её в файле эмулятора 37.3.10, APK менять не нужно. На телефонах этой ошибки нет.

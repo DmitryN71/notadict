@@ -49,7 +49,7 @@
 </script>
 
 <h1>{t('texts')}</h1>
-<p class="about">«{query}». {t('textsAbout')}</p>
+<p class="about">{t('textsAbout', query)}</p>
 {#if error}<p class="about">{error}</p>{/if}
 
 {#if building}

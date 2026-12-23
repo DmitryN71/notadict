@@ -60,6 +60,11 @@ button:focus {
   outline: 0;
 }
 
+input[type='text']:focus,
+textarea:focus {
+  outline: 0;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
@@ -125,4 +130,30 @@ select {
   border-radius: 12px;
   height: 40px;
   padding: 0 10px;
+}
+
+/* Old WebViews, see old.ts */
+.nogap .chips > * + *,
+.nogap .folders > * + * {
+  margin-left: 6px;
+}
+.nogap .head > * + *,
+.nogap .pick > * + * {
+  margin-left: 10px;
+}
+.nogap .folder > * + *,
+.nogap .langs > * + *,
+.nogap .row > .name > * + *,
+.nogap section .row > * + * {
+  margin-left: 12px;
+}
+.nogap .item > svg,
+.nogap .extra p > svg {
+  margin-right: 16px;
+}
+.nogap .tools > * {
+  margin: 0 8px 8px 0;
+}
+.nogap .actions > * {
+  margin: 5px;
 }
