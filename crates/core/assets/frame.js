@@ -4,32 +4,32 @@
   const root = document.documentElement;
   const dark = root.dataset.theme === 'dark';
 
-  // Links. Capture phase, so that dictionary scripts cannot swallow them.
-  addEventListener('click', (e) => {
+  // ---- Links
+  const text = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+  /** The word and the place on its page that a link leads to; null for other links. */
+  function target(href) {
+    if (/^(?!entry:|bword:|d:)[a-z][a-z0-9+]*:/i.test(href)) return null;
+    const m = /^(?:(?:entry|bword|d):(?:\/\/)?)?([^#]*)(?:#(.*))?$/i.exec(href);
+    return { word: text(m[1]).replace(/\/$/, ''), place: text(m[2] || '') };
+  }
+  function follow(e) {
     const a = e.target.closest?.('a[href], area[href]');
-    if (!a) return;
+    if (!a || (e.type === 'auxclick' && e.button !== 1)) return;
     const href = a.getAttribute('href').trim();
-    const scheme = (/^([a-z][a-z0-9+]*):/i.exec(href) || [])[1]?.toLowerCase();
-    if (scheme === 'javascript') return;
-    const jump = (id) => {
-      const t = document.getElementById(id) || document.getElementsByName(id)[0];
-      if (t) post({ type: 'scroll', y: t.getBoundingClientRect().top });
-    };
-    const text = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+    if (/^javascript:/i.test(href)) return;
     e.preventDefault();
-    if (href[0] === '#') {
-      if (href.length > 1) jump(text(href.slice(1)));
-    } else if (scheme === 'sound') {
-      post({ type: 'sound', name: href });
-    } else if (scheme === 'http' || scheme === 'https' || scheme === 'mailto') {
-      post({ type: 'open', url: href });
-    } else {
-      const m = /^(?:(?:entry|bword|d):(?:\/\/)?)?([^#]*)(?:#(.*))?$/i.exec(href);
-      const word = text(m[1]).replace(/\/$/, '');
-      if (word) post({ type: 'lookup', word });
-      else if (m[2]) jump(text(m[2]));
-    }
-  }, true);
+    if (held) return;
+    const to = target(href);
+    if (to && to.word) post({ type: 'lookup', word: to.word, apart: e.ctrlKey || e.metaKey || e.button === 1 });
+    else if (to) {
+      const t = to.place && (document.getElementById(to.place) || document.getElementsByName(to.place)[0]);
+      if (t) post({ type: 'scroll', y: t.getBoundingClientRect().top });
+    } else if (/^sound:/i.test(href)) post({ type: 'sound', name: href });
+    else if (/^(https?|mailto):/i.test(href)) post({ type: 'open', url: href });
+  }
+  // Capture phase, so that dictionary scripts cannot swallow them.
+  addEventListener('click', follow, true);
+  addEventListener('auxclick', follow, true);
 
   document.addEventListener('selectionchange', () => {
     post({ type: 'select', text: String(getSelection()).trim().slice(0, 200) });
@@ -118,8 +118,11 @@
     b.style.top = `${fits ? below : r.top / scale - b.offsetHeight - 6}px`;
   }
   let selecting = false;
+  /** The finger has opened a tab already; lifting it means nothing more. */
+  let held = false;
   addEventListener('pointerdown', () => (selecting = !getSelection().isCollapsed), true);
   addEventListener('click', (e) => {
+    if (held) return;
     const el = e.target;
     if (el.tagName === 'IMG' && !el.closest('a')) return el.classList.toggle('full-size');
     document.querySelector('.tip')?.remove();
@@ -130,8 +133,40 @@
     if (hint?.title) return tip(hint);
     if (!('tap' in root.dataset)) return;
     const word = wordAt(e.clientX, e.clientY);
-    if (word) post({ type: 'lookup', word });
+    if (word) post({ type: 'lookup', word, apart: e.ctrlKey || e.metaKey });
   });
+
+  // ---- Holding a word opens it in a new tab, a moment before the system would select it.
+  if ('hold' in root.dataset) {
+    let wait, from;
+    const cancel = () => clearTimeout(wait);
+    const select = (how) => (root.style.webkitUserSelect = root.style.userSelect = how);
+    addEventListener('touchstart', (e) => {
+      cancel();
+      if (e.touches.length > 1) return;
+      from = e.touches[0];
+      const el = e.target;
+      wait = setTimeout(() => {
+        const a = el.closest?.('a[href]');
+        const to = a && target(a.getAttribute('href').trim());
+        const word = a ? to && to.word : wordAt(from.clientX, from.clientY);
+        if (!word) return;
+        select('none');
+        held = true;
+        post({ type: 'lookup', word, apart: true });
+      }, 400);
+    }, { passive: true });
+    addEventListener('touchmove', (e) => {
+      const t = e.touches[0];
+      if (from && Math.hypot(t.clientX - from.clientX, t.clientY - from.clientY) > 10) cancel();
+    }, { passive: true });
+    for (const end of ['touchend', 'touchcancel']) {
+      addEventListener(end, () => {
+        cancel();
+        setTimeout(() => { select(''); held = false; }, 300);
+      });
+    }
+  }
 
   // ---- Find on page. The app drives it, since a page is made of many frames.
   let marks = [];

@@ -9,7 +9,7 @@
   import { play } from './sound';
 
   export type FrameMessage =
-    | { type: 'lookup'; word: string }
+    | { type: 'lookup'; word: string; apart?: boolean }
     | { type: 'open'; url: string }
     | { type: 'select'; text: string }
     | { type: 'scroll'; top: number; center?: boolean }

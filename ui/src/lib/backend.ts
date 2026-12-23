@@ -24,14 +24,12 @@ export interface Suggestions {
   /** `inner` words have the query in the middle. */
   words: { word: string; dicts: number; inner: boolean }[];
   similar: boolean;
-  from: string;
-  to: string;
+  /** The query was a pattern such as `*ing`. */
+  mask?: boolean;
 }
-export interface Pair {
-  from: string;
-  to: string;
-  /** Turn the pair around when the word is in the other language. */
-  swap: boolean;
+/** Which dictionaries to search in, in this order; all enabled ones by default. */
+export interface Within {
+  dicts?: string[];
 }
 export interface Folder {
   id: string;
@@ -40,8 +38,8 @@ export interface Folder {
 export interface Found {
   word: string;
   dicts: { id: string; name: string; format: string; word: string }[];
-  from: string;
-  to: string;
+  /** The phrase cut into pieces when it is in no dictionary. */
+  parts: { text: string; word: string | null }[];
 }
 
 interface Methods {
@@ -50,8 +48,11 @@ interface Methods {
   dicts: [{}, Dict[]];
   index: [{ id: string; again?: boolean }, Dict];
   arrange: [{ order: string[]; off: string[] }, Dict[]];
-  suggest: [{ query: string; limit?: number; deep?: number } & Partial<Pair>, Suggestions];
-  lookup: [{ word: string } & Partial<Pair>, Found];
+  suggest: [{ query: string; limit?: number; deep?: number } & Within, Suggestions];
+  lookup: [{ word: string } & Within, Found];
+  /** How the first article for a word begins. */
+  gist: [{ word: string } & Within, { text: string; name: string }];
+  headwords: [{ id: string; filter?: string; from?: number; limit?: number }, { words: string[]; next: number | null }];
   codes: [{}, string[]];
   morphology: [{}, string[]];
   languages: [{ id: string; from?: string; to?: string }, Dict[]];

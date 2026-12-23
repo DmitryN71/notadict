@@ -7,12 +7,15 @@
 mod engine;
 mod fold;
 pub mod formats;
+mod guess;
 mod index;
 mod io;
 mod lang;
+mod mask;
 mod morph;
 mod render;
 mod sound;
+mod text;
 
 pub use engine::{Engine, Store, Vfs};
 pub use fold::fold;

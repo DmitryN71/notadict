@@ -8,6 +8,14 @@ export const load = <T,>(key: string, or: T): T => {
 };
 export const store = (key: string, v: unknown) => localStorage.setItem(key, JSON.stringify(v));
 
+export interface Group {
+  id: string;
+  name: string;
+  /** Ids in the order of search. Some may be missing for now. */
+  dicts: string[];
+  /** Where new favourites go while the group is in use. */
+  folder?: string;
+}
 export interface Palette {
   bg?: string;
   card?: string;
@@ -37,11 +45,16 @@ const defaults = {
   matches: 50,
   /** How many words may stand before the query in a phrase. */
   deep: 1,
-  swap: true,
-  from: '',
-  to: '',
-  /** Recent language pairs. */
-  pairs: [] as [string, string][],
+  /** The reader's own sets of dictionaries. */
+  groups: [] as Group[],
+  /** Id of the group in use; empty for all dictionaries. */
+  group: '',
+  /** How open tabs are shown on a phone: a number that leads to cards, or a strip. */
+  tabs: 'cards' as 'cards' | 'strip',
+  /** Holding a word in an article opens it in a new tab instead of selecting it. */
+  holdTab: true,
+  /** New tabs wait until they are chosen. */
+  tabsBehind: true,
   cssLight: '',
   cssDark: '',
   light: {} as Palette,
@@ -87,6 +100,7 @@ export function look(dark: boolean) {
     stress: prefs.stress,
     colors: prefs.colors,
     tap: prefs.tapWord,
+    hold: prefs.holdTab,
     css: (accent ? `:root{--link:${accent}!important}` : '') + (dark ? prefs.cssDark : prefs.cssLight),
   };
 }

@@ -158,12 +158,33 @@ fn languages_phrases_typos_and_forms() {
     assert_eq!(words(json!({ "query": "собкаа", "deep": 0 })), ["собака"]);
     assert_eq!(words(json!({ "query": "сабако" })), ["собака"]);
 
-    // The other language turns the pair around, unless that is switched off.
-    let pair = |w: &str, swap: bool| call("lookup", json!({ "word": w, "from": "en", "to": "ru", "swap": swap }));
-    let r = pair("собака", true);
-    assert_eq!((r["from"].as_str(), r["dicts"].as_array().unwrap().len()), (Some("ru"), 1));
-    assert_eq!(pair("собака", false)["dicts"], json!([]));
-    assert_eq!(pair("dog", true)["from"], "en");
+    // The wrong layout, another alphabet, patterns.
+    assert_eq!(words(json!({ "query": "cj,f" })), ["собака"]);
+    assert_eq!(words(json!({ "query": "soba" })), ["собака"]);
+    assert_eq!(words(json!({ "query": "*dog*" })), ["dog", "hot dog", "in the dog house"]);
+    assert_eq!(words(json!({ "query": "?at" })), ["cat"]);
+    assert_eq!(words(json!({ "query": "dog?" })), ["dog", "+hot dog"]);
+
+    // Only in the chosen dictionaries, in the order they were chosen.
+    let (one, two) = (&ids["d/enru.dsl"], &ids["d/enru2.dsl"]);
+    let within = |w: &str, d: Value| -> Vec<Value> { call("lookup", json!({ "word": w, "dicts": d }))["dicts"].as_array().unwrap().iter().map(|d| d["id"].clone()).collect() };
+    assert_eq!(within("собака", json!([one, two])), Vec::<Value>::new());
+    assert_eq!(within("cats", json!([one, two])), [one.clone(), two.clone()]);
+    assert_eq!(within("cats", json!([two, one, "gone"])), [two.clone(), one.clone()]);
+
+    // A phrase falls into the longest pieces that are known.
+    let r = call("lookup", json!({ "word": "Big cats, in the dog house!" }));
+    let parts: Vec<_> = r["parts"].as_array().unwrap().iter().map(|p| (p["text"].as_str().unwrap(), p["word"].as_str())).collect();
+    assert_eq!(parts, [("Big", None), ("cats", Some("cats")), ("in the dog house", Some("in the dog house"))]);
+
+    let list = |filter: &str, from: u64, limit: u64| {
+        let r = call("headwords", json!({ "id": one, "filter": filter, "from": from, "limit": limit }));
+        (r["words"].as_array().unwrap().iter().map(|w| w.as_str().unwrap().to_string()).collect::<Vec<_>>(), r["next"].as_u64())
+    };
+    assert_eq!(list("", 0, 3), (vec!["cats".into(), "dog".into(), "hot dog".into()], Some(3)));
+    assert_eq!(list("", 3, 3), (vec!["in the dog house".into()], None));
+    assert_eq!(list("Dog", 0, 9).0, ["dog", "hot dog", "in the dog house"]);
+    assert_eq!(list("*s", 0, 9).0, ["cats"]);
 
     // "cats" is a word in one dictionary and a form in the other.
     let r = call("lookup", json!({ "word": "cats" }));
@@ -172,7 +193,6 @@ fn languages_phrases_typos_and_forms() {
     assert_eq!(call("lookup", json!({ "word": "собаки" }))["word"], "собака");
 
     // Own languages can be replaced and come back.
-    let one = &ids["d/enru.dsl"];
     call("languages", json!({ "id": one, "from": "de", "to": "" }));
     let get = || call("dicts", json!({})).as_array().unwrap().iter().find(|d| d["id"] == *one).unwrap().clone();
     assert_eq!((get()["from"].as_str(), get()["own"].clone()), (Some("de"), json!(["en", "ru"])));

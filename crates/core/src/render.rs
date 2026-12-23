@@ -35,12 +35,14 @@ pub struct Look {
     pub colors: u8,
     /// Tapping a word looks it up.
     pub tap: bool,
+    /// Holding a word opens it in a new tab.
+    pub hold: bool,
     /// The user's own style sheet, last in the page.
     pub css: String,
 }
 impl Default for Look {
     fn default() -> Self {
-        Look { dark: false, scale: 100, condensed: false, extra: true, stress: false, colors: 1, tap: false, css: String::new() }
+        Look { dark: false, scale: 100, condensed: false, extra: true, stress: false, colors: 1, tap: false, hold: false, css: String::new() }
     }
 }
 
@@ -55,7 +57,7 @@ pub fn page(format: &str, articles: &[String], look: &Look, resolve: &Resolver) 
     let theme = if look.dark { "dark" } else { "light" };
     let format = format.to_lowercase();
     let mut attrs = format!("data-theme=\"{theme}\" data-format=\"{format}\" data-colors=\"{}\"", look.colors);
-    for (on, name) in [(look.condensed, "condensed"), (look.extra, "extra"), (look.stress, "stress"), (look.tap, "tap")] {
+    for (on, name) in [(look.condensed, "condensed"), (look.extra, "extra"), (look.stress, "stress"), (look.tap, "tap"), (look.hold, "hold")] {
         if on {
             attrs.push_str(&format!(" data-{name}"));
         }

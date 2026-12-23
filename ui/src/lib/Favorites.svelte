@@ -1,0 +1,180 @@
+<script lang="ts">
+  import { backend } from './backend';
+  import { addFolder, drop, favorites, take, toXml, type Folder } from './favorites.svelte';
+  import { count, t } from './i18n';
+  import Icon from './Icon.svelte';
+  import { prefs } from './settings.svelte';
+
+  let { onopen, onsay }: { onopen: (word: string, e?: Event) => void; onsay: (text: string, action?: { label: string; run: () => void }) => void } = $props();
+
+  let folder = $derived(favorites.folders.find((f) => f.id === favorites.active) ?? favorites.folders[0]);
+  let picker: HTMLInputElement;
+
+  function create() {
+    const name = prompt(t('folderName'))?.trim();
+    if (name) favorites.active = addFolder(name).id;
+  }
+  function rename(f: Folder) {
+    const name = prompt(t('folderName'), f.name)?.trim();
+    if (name) f.name = name;
+  }
+  function remove(f: Folder) {
+    if (f.words.length && !confirm(t('folderRemoveAsk', f.name))) return;
+    favorites.folders = favorites.folders.filter((x) => x !== f);
+    favorites.active = favorites.folders[0].id;
+    for (const g of prefs.groups) if (g.folder === f.id) delete g.folder;
+  }
+  function away(word: string) {
+    const from = folder;
+    const at = from.words.indexOf(word);
+    from.words.splice(at, 1);
+    onsay(t('dropped', word), { label: t('undo'), run: () => from.words.splice(at, 0, word) });
+  }
+  function move(word: string, to: string) {
+    drop(word);
+    favorites.folders.find((f) => f.id === to)?.words.unshift(word);
+  }
+  const save = (name: string, text: string) => backend.save(name, text).then((ok) => ok && onsay(t('saved')), (e) => onsay(t('error', String(e))));
+  async function load(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const text = await input.files?.[0]?.text();
+    input.value = '';
+    if (text === undefined) return;
+    try {
+      onsay(count('taken', take(text.replace(/^\uFEFF/, ''), folder.id)));
+    } catch {
+      onsay(t('takeBad'));
+    }
+  }
+</script>
+
+<h1>{t('favorites')}</h1>
+<div class="folders">
+  {#each favorites.folders as f (f.id)}
+    <button class={{ on: f === folder }} onclick={() => (favorites.active = f.id)}>{f.name} <small>{f.words.length}</small></button>
+  {/each}
+  <button aria-label={t('folderNew')} onclick={create}><Icon name="plus" /></button>
+</div>
+{#if folder.words.length}
+  <ul>
+    {#each folder.words as w (w)}
+      <li>
+        <button class="word" onclick={(e) => onopen(w, e)}>{w}</button>
+        {#if favorites.folders.length > 1}
+          <span class="move"><Icon name="folder" />
+            <select aria-label={t('folderMove', w)} value={folder.id} onchange={(e) => move(w, e.currentTarget.value)}>
+              {#each favorites.folders as f (f.id)}<option value={f.id}>{f.name}</option>{/each}
+            </select></span>
+        {/if}
+        <button class="icon" aria-label={t('drop', w)} onclick={() => away(w)}><Icon name="close" /></button>
+      </li>
+    {/each}
+  </ul>
+{:else}<p class="empty">{t('favoritesEmpty')}</p>{/if}
+<div class="tools">
+  {#if favorites.folders[0] !== folder}
+    <button onclick={() => rename(folder)}>{t('rename')}</button>
+    <button onclick={() => remove(folder)}>{t('folderRemove')}</button>
+  {/if}
+  <button onclick={() => picker.click()}>{t('take')}</button>
+  <button disabled={!folder.words.length} onclick={() => save(`${folder.name}.txt`, folder.words.join('\n') + '\n')}>{t('saveList')}</button>
+  <button disabled={!favorites.folders.some((f) => f.words.length)} onclick={() => save('favorites.xml', toXml())}>{t('saveAll')}</button>
+  <input bind:this={picker} type="file" accept=".txt,.xml,text/plain,text/xml,application/xml" hidden onchange={load} />
+</div>
+
+<style>
+  h1 {
+    font-size: 26px;
+    margin: 10px 24px 14px;
+  }
+  .folders {
+    display: flex;
+    gap: 6px;
+    padding: 0 12px 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .folders button {
+    flex: none;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 19px;
+    background: var(--soft);
+    font-size: 15px;
+  }
+  .folders .on {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .folders small {
+    opacity: 0.7;
+  }
+  ul {
+    list-style: none;
+    margin: 0 12px;
+    padding: 0;
+    border-radius: 18px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  li {
+    display: flex;
+    align-items: center;
+  }
+  li + li {
+    border-top: 1px solid var(--line);
+  }
+  .word {
+    flex: 1;
+    min-width: 0;
+    min-height: 52px;
+    padding: 8px 8px 8px 20px;
+    text-align: left;
+    font-size: 17px;
+    overflow-wrap: anywhere;
+  }
+  .word:active {
+    background: var(--soft);
+  }
+  li .icon,
+  .move {
+    color: var(--dim);
+  }
+  .move {
+    position: relative;
+    width: 44px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+  }
+  /* The system's own list opens over the picture. */
+  .move select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+  }
+  .empty {
+    margin: 12vh auto;
+    padding: 0 40px;
+    max-width: 380px;
+    text-align: center;
+    line-height: 1.5;
+    color: var(--dim);
+  }
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 20px 16px 28px;
+  }
+  .tools button {
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 20px;
+    background: var(--soft);
+    font-size: 14px;
+  }
+</style>

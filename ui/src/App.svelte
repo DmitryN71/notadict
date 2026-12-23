@@ -1,35 +1,47 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { backend, native, type Dict, type Found, type Pair, type Suggestions } from './lib/backend';
+  import { backend, native, type Dict, type Found, type Suggestions } from './lib/backend';
   import Card, { type FrameMessage } from './lib/Card.svelte';
   import DictInfo from './lib/DictInfo.svelte';
   import Dicts from './lib/Dicts.svelte';
+  import { drop, favorites, keep, kept } from './lib/favorites.svelte';
+  import Favorites from './lib/Favorites.svelte';
+  import GroupEdit from './lib/GroupEdit.svelte';
+  import Groups from './lib/Groups.svelte';
+  import { group, muted, newId, within } from './lib/groups.svelte';
+  import Headwords from './lib/Headwords.svelte';
   import { count, t } from './lib/i18n';
   import Icon from './lib/Icon.svelte';
-  import { learnNames, pairName } from './lib/lang';
-  import Languages from './lib/Languages.svelte';
+  import { learnNames } from './lib/lang';
   import Settings from './lib/Settings.svelte';
   import Sheet from './lib/Sheet.svelte';
-  import { load, look, paint, prefs, store } from './lib/settings.svelte';
+  import { load, look, paint, prefs, store, type Group } from './lib/settings.svelte';
   import { play } from './lib/sound';
+  import TabCards from './lib/TabCards.svelte';
+  import type { Tab } from './lib/tabs';
+  import TabStrip from './lib/TabStrip.svelte';
 
   // Every screen is a history entry, so the system back button just works.
-  type Screen = { at: 'home' } | { at: 'search' } | { at: 'dicts' } | { at: 'settings' } | { at: 'word'; word: string };
-  type Overlay = '' | 'menu' | 'toc' | 'find' | 'pair' | 'dict';
+  type Screen =
+    | { at: 'home' | 'search' | 'dicts' | 'settings' | 'tabs' | 'favorites' }
+    | { at: 'group' | 'headwords'; id: string }
+    | { at: 'word'; word: string; tab: number };
+  type Overlay = '' | 'menu' | 'toc' | 'find' | 'groups' | 'dict' | 'folders';
   type Entry = { screen: Screen; index: number; scroll: number; overlay?: Overlay };
 
   let screen = $state<Screen>({ at: 'home' });
   let index = $state(0);
   let newest = $state(0);
   let query = $state('');
-  let suggestions = $state<Suggestions>({ words: [], similar: false, from: '', to: '' });
+  let suggestions = $state<Suggestions>({ words: [], similar: false });
   let found = $state<Found>();
   let asked = $state('');
   let dicts = $state<Dict[]>([]);
   let loaded = $state(false);
   let working = $state('');
   let busy = $state('');
-  let notice = $state('');
+  interface Action { label: string; run: () => void }
+  let notice = $state<{ text: string; action?: Action }>();
   let selection = $state('');
   let recent = $state<string[]>(load('recent', []));
   let closed = $state<Record<string, boolean>>(load('closed', {}));
@@ -56,21 +68,87 @@
   /** The word was just opened, not returned to. */
   let fresh = false;
 
+  // ---- tabs
+
+  let tabs = $state<Tab[]>(load('tabs', []));
+  /** The tab words open in; 0 when they need a new one. */
+  let tab = $state(0);
+  $effect(() => {
+    if (!popup) store('tabs', tabs);
+  });
+  const anotherTab = () => 1 + Math.max(0, ...tabs.map((x) => x.id));
+  /** The tab of the word that has just come on the screen. */
+  function settle(word: string, id: number) {
+    if (popup) return;
+    tab = id;
+    const mine = tabs.find((x) => x.id === id);
+    if (!mine) tabs.push({ id, word, scroll: 0 });
+    else if (mine.word !== word) Object.assign(mine, { word, scroll: 0, gist: undefined, dict: undefined });
+  }
+  function aside(word: string) {
+    const same = tabs.find((x) => x.word === word);
+    if (same && same.id === tab) return;
+    const id = same?.id ?? anotherTab();
+    if (!same) tabs.splice(tabs.findIndex((x) => x.id === tab) + 1 || tabs.length, 0, { id, word, scroll: 0 });
+    if (prefs.tabsBehind) say(t('tabOpened', word), { label: t('tabGo'), run: () => openTab(tabs.find((x) => x.id === id)) });
+    else openTab(tabs.find((x) => x.id === id));
+  }
+  function openTab(x?: Tab) {
+    if (!x || (screen.at === 'word' && screen.tab === x.id)) return;
+    keepPlace();
+    go({ at: 'word', word: x.word, tab: x.id }, false, x.scroll);
+  }
+  function closeTab(x: Tab) {
+    const i = tabs.indexOf(x);
+    const reading = screen.at === 'word' && tab === x.id;
+    tabs.splice(i, 1);
+    if (tab !== x.id) return;
+    const near = tabs[i] ?? tabs[i - 1];
+    tab = near?.id ?? 0;
+    if (!reading) return;
+    if (near) openTab(near);
+    else home();
+  }
+  function newTab() {
+    keepPlace();
+    tab = 0;
+    query = '';
+    if (screen.at === 'search') void suggest();
+    else go({ at: 'search' });
+    void tick().then(() => input.focus());
+  }
+  const home = () => {
+    query = '';
+    go({ at: 'home' });
+  };
+  function keepPlace() {
+    const mine = screen.at === 'word' && tabs.find((x) => x.id === tab);
+    if (mine) mine.scroll = main?.scrollTop ?? 0;
+  }
+  function showTabs() {
+    keepPlace();
+    go({ at: 'tabs' });
+    for (const x of tabs) {
+      if (x.gist !== undefined) continue;
+      void backend.call('gist', { word: x.word, ...within(dicts) }).then((g) => Object.assign(x, { gist: g.text, dict: g.name }), () => {});
+    }
+  }
+
   // ---- navigation
 
   function remember() {
     history.replaceState({ screen: $state.snapshot(screen), index, scroll: main?.scrollTop ?? 0 } satisfies Entry, '');
   }
-  function go(next: Screen, replace = false) {
+  function go(next: Screen, replace = false, scroll = 0) {
     if (!replace) {
       if (!overlay) remember();
       newest = ++index;
     }
     // Whatever was open on top gives its place in the history to the new screen.
-    history[replace || overlay ? 'replaceState' : 'pushState']({ screen: next, index, scroll: 0 } satisfies Entry, '');
+    history[replace || overlay ? 'replaceState' : 'pushState']({ screen: next, index, scroll } satisfies Entry, '');
     overlay = '';
     fresh = true;
-    show(next, 0);
+    show(next, scroll);
   }
   function show(next: Screen, scroll: number) {
     const same = next.at === 'word' && screen.at === 'word' && next.word === screen.word;
@@ -78,6 +156,7 @@
     selection = '';
     bars = true;
     if (next.at !== 'search') input?.blur();
+    if (next.at === 'word') settle(next.word, next.tab);
     if (same && found) return;
     wantScroll = scroll;
     if (next.at === 'word') void lookup(next.word);
@@ -88,6 +167,13 @@
   function onpopstate(e: PopStateEvent) {
     const s = e.state as Entry | null;
     if (!s) return;
+    const forward = s.index > index;
+    // Pages of closed tabs are passed by. The first and the last page always remain.
+    if (s.screen.at === 'word' && !popup && !tabs.some((x) => x.id === (s.screen as { tab: number }).tab)) {
+      if (forward && s.index < newest) return history.forward();
+      if (forward) newest = s.index - 1;
+      return history.back();
+    }
     index = s.index;
     overlay = s.overlay ?? '';
     fresh = false;
@@ -117,20 +203,20 @@
 
   // ---- search
 
-  const pair = (): Pair => ({ from: prefs.from, to: prefs.to, swap: prefs.swap });
-  function repair(close: boolean) {
-    if (prefs.from || prefs.to) {
-      const now: [string, string] = [prefs.from, prefs.to];
-      if (close || (prefs.from && prefs.to)) prefs.pairs = [now, ...prefs.pairs.filter((p) => p.join() !== now.join())].slice(0, 6);
-    }
-    if (close) lower();
+  function choose(id: string) {
+    prefs.group = id;
+    if (overlay) lower();
+    again();
+  }
+  /** The set of dictionaries has changed. */
+  function again() {
     if (screen.at === 'word') void lookup(screen.word);
     if (query) void suggest();
   }
   let asking = 0;
   async function suggest() {
     const mine = ++asking;
-    const r = await backend.call('suggest', { query, limit: prefs.matches, deep: prefs.deep, ...pair() }).catch(fail);
+    const r = await backend.call('suggest', { query, limit: prefs.matches, deep: prefs.deep, ...within(dicts) }).catch(fail);
     if (r && mine === asking) suggestions = r;
   }
   function oninput() {
@@ -143,15 +229,21 @@
     input.select();
     void suggest();
   }
-  function open(word: string) {
+  /** With Ctrl, the middle button or a long press words open in a new tab. */
+  function open(word: string, e?: Event | boolean) {
     word = word.trim();
     if (!word) return;
+    const apart = typeof e === 'object' ? e.type === 'contextmenu' || (e instanceof MouseEvent && (e.ctrlKey || e.metaKey || e.button === 1)) : e;
+    if (typeof e === 'object' && apart) e.preventDefault();
+    if (apart && !popup) return aside(word);
     query = word;
     if (screen.at === 'word' && screen.word === word) return;
-    go({ at: 'word', word }, screen.at === 'search');
+    go({ at: 'word', word, tab: tab || anotherTab() }, screen.at === 'search');
   }
   function onsubmit(e: Event) {
     e.preventDefault();
+    // A pattern is not a word: its matches are in the list.
+    if (suggestions.mask) return input.blur();
     // Exactly what was typed. When there is no such word, its page offers similar ones.
     open(query);
   }
@@ -159,7 +251,7 @@
   async function lookup(word: string) {
     asked = word;
     query = word;
-    const r = await backend.call('lookup', { word, ...pair() }).catch(fail);
+    const r = await backend.call('lookup', { word, ...within(dicts) }).catch(fail);
     if (!r || asked !== word) return;
     found = r;
     voices = {};
@@ -170,7 +262,10 @@
     if (r.dicts.length) {
       recent = [word, ...recent.filter((w) => w !== word)].slice(0, prefs.historySize);
       store('recent', recent);
-    } else void suggest();
+    } else {
+      suggestions = { words: [], similar: false };
+      void suggest();
+    }
   }
 
   // ---- articles
@@ -179,7 +274,7 @@
   const isOpen = (id: string, i: number) => opened[id] ?? (!closed[id] && (!prefs.collapseAfter || i < prefs.collapseAfter));
 
   function onmessage(m: FrameMessage) {
-    if (m.type === 'lookup') open(m.word);
+    if (m.type === 'lookup') open(m.word, m.apart);
     else if (m.type === 'open') backend.open(m.url);
     else if (m.type === 'select') selection = m.text;
     else if (m.type === 'scale') prefs.scale = m.value;
@@ -231,6 +326,7 @@
       lastTop = at;
     }
     if (screen.at !== 'word') return;
+    keepPlace();
     const top = main.getBoundingClientRect().top + 80;
     let id = '';
     for (const c of main.querySelectorAll<HTMLElement>('[data-dict]')) {
@@ -331,11 +427,61 @@
     await backend.speak(word, lang).catch(() => say(t('noSpeech')));
   }
 
+  // ---- favourites
+
+  function star() {
+    const word = found?.word ?? asked;
+    if (kept(word)) {
+      const from = favorites.folders.filter((f) => f.words.includes(word)).map((f) => f.id);
+      drop(word);
+      return say(t('dropped', word), { label: t('undo'), run: () => from.forEach((id) => keep(word, id)) });
+    }
+    const f = keep(word, group()?.folder);
+    say(t('kept', f.name), favorites.folders.length > 1 ? { label: t('folderOther'), run: () => raise('folders') } : undefined);
+  }
+
+  // ---- groups
+
+  function editGroup(g?: Group) {
+    if (!g) prefs.groups.push((g = { id: newId(), name: '', dicts: [] }));
+    go({ at: 'group', id: g.id });
+  }
+  let edited = $derived(screen.at === 'group' ? prefs.groups.find((g) => g.id === (screen as { id: string }).id) : undefined);
+  $effect(() => {
+    // Left without a name.
+    const id = edited?.id;
+    if (!id) return;
+    return () => {
+      const g = prefs.groups.find((g) => g.id === id);
+      if (g && !g.name.trim()) {
+        if (g.dicts.length) g.name = t('groupUnnamed');
+        else dropGroup(g);
+      }
+    };
+  });
+  function dropGroup(g: Group) {
+    prefs.groups = prefs.groups.filter((x) => x.id !== g.id);
+    if (prefs.group === g.id) prefs.group = '';
+  }
+  function removeGroup(g: Group) {
+    if (g.dicts.length && !confirm(t('groupRemoveAsk', g.name))) return;
+    dropGroup(g);
+    history.back();
+  }
+  /** Silences a dictionary, or all the others, until the app is closed. */
+  function mute(id: string, others = false) {
+    muted.ids = others ? dicts.map((d) => d.id).filter((x) => x !== id) : [...muted.ids, id];
+    lower();
+    again();
+  }
+
   // ---- dictionaries
 
-  function say(text: string) {
-    notice = text;
-    setTimeout(() => notice === text && (notice = ''), 2800);
+  let quiet: ReturnType<typeof setTimeout>;
+  function say(text: string, action?: Action) {
+    notice = { text, action };
+    clearTimeout(quiet);
+    quiet = setTimeout(() => (notice = undefined), action ? 4500 : 2800);
   }
   function fail(e: unknown): undefined {
     say(String(e) === 'busy' ? t('busy') : t('error', String(e)));
@@ -406,7 +552,7 @@
     // What was known last time is enough to begin with.
     await refresh(true);
     // In the popup there is nothing to go back to before that word.
-    if (start.query) go({ at: 'word', word: start.query }, popup);
+    if (start.query) go({ at: 'word', word: start.query, tab: popup ? 0 : anotherTab() }, popup);
     else if (popup) input.focus();
     backend.onQuery(open);
     if (!popup && native) await refresh();
@@ -424,11 +570,12 @@
     typing = innerHeight < tallest * 0.8;
   }
   let wide = $derived(broad && !popup);
-  let multilingual = $derived(dicts.some((d) => d.from || d.to));
-  /** The pair in use: it may have been turned around for this word. */
-  let used = $derived((prefs.from || prefs.to) && query ? (screen.at === 'word' ? found : suggestions) ?? prefs : prefs);
+  let choosable = $derived(!!prefs.groups.length || dicts.length > 1);
+  let strip = $derived((wide || prefs.tabs === 'strip') && !popup && tabs.length > 1);
+  /** With one tab there is nothing to switch to, unless it is not the one in use. */
+  let counter = $derived(!popup && !strip && (tabs.length > 1 || (tabs.length === 1 && !tab)));
   let reading = $derived(screen.at === 'word' && !!found?.dicts.length);
-  let full = $derived(screen.at === 'dicts' || screen.at === 'settings');
+  let full = $derived(!['home', 'search', 'word'].includes(screen.at));
   let showList = $derived(screen.at === 'search' || (wide && !full));
   let showMain = $derived(screen.at !== 'search' || wide);
 </script>
@@ -441,12 +588,19 @@
   }} />
 
 {#snippet words()}
+  {#if prefs.groups.length && !wide && screen.at !== 'word'}
+    <div class="chips still">
+      <button class={{ active: !prefs.group }} onclick={() => choose('')}>{t('groupEvery')}</button>
+      {#each prefs.groups as g (g.id)}<button class={{ active: prefs.group === g.id }} onclick={() => choose(g.id)}>{g.name}</button>{/each}
+    </div>
+  {/if}
   {#if query.trim()}
     {#if suggestions.similar && suggestions.words.length}<p class="hint">{t('similar')}</p>{/if}
     {#if !suggestions.words.length}<p class="hint">{t('nothing')}</p>{/if}
     {#each suggestions.words as s, i (s.word)}
       {#if s.inner && !suggestions.words[i - 1]?.inner}<p class="hint">{t('inPhrases')}</p>{/if}
-      <button class={['word', { active: screen.at === 'word' && screen.word === s.word }]} onclick={() => open(s.word)}>
+      <button class={['word', { active: screen.at === 'word' && screen.word === s.word }]} onclick={(e) => open(s.word, e)}
+        onauxclick={(e) => e.button === 1 && open(s.word, e)} oncontextmenu={(e) => open(s.word, e)}>
         <span>{s.word}</span>{#if s.dicts > 1}<small>{s.dicts}</small>{/if}
       </button>
     {/each}
@@ -454,11 +608,11 @@
     {#if recent.length}
       <p class="hint">{t('recent')}<button onclick={clearHistory}>{t('clear')}</button></p>
     {/if}
-    {#each recent as w (w)}<button class="word" onclick={() => open(w)}><span>{w}</span></button>{/each}
+    {#each recent as w (w)}<button class="word" onclick={(e) => open(w, e)} onauxclick={(e) => e.button === 1 && open(w, e)} oncontextmenu={(e) => open(w, e)}><span>{w}</span></button>{/each}
   {/if}
 {/snippet}
 
-<div class={['app', { wide, floating: prefs.hideBars && screen.at === 'word', away: !bars && !overlay }]}>
+<div class={['app', { wide, sheeted: strip && !full, floating: prefs.hideBars && screen.at === 'word', away: !bars && !overlay }]}>
   <header>
     {#if overlay === 'find'}
       <form onsubmit={(e) => { e.preventDefault(); step(1); }} role="search">
@@ -478,19 +632,29 @@
         {:else}<i class="lens"><Icon name="search" /></i>{/if}
         <input bind:this={input} bind:value={query} {oninput} {onfocus} type="text" inputmode="search" enterkeyhint="search"
           placeholder={t('search')} aria-label={t('search')} autocomplete="off" autocapitalize="off" spellcheck="false" />
-        {#if multilingual}
-          <button type="button" class={['pair', { on: prefs.from || prefs.to }]} aria-label={t('languages')} onclick={() => raise('pair')}>{pairName(used.from, used.to)}</button>
+        {#if choosable && (wide || !prefs.groups.length || screen.at === 'word')}
+          <button type="button" class={['group', { on: prefs.group || muted.ids.length }]} aria-label={t('groups')} onclick={() => raise('groups')}>{group()?.name ?? t('groupEvery')}</button>
+        {/if}
+        {#if screen.at === 'word' && reading}
+          <button type="button" class={['icon', 'star', { on: kept(found!.word) }]} aria-label={t('favoritesAdd')} aria-pressed={kept(found!.word)} onclick={star}><Icon name="star" /></button>
         {/if}
         {#if popup && screen.at === 'word'}
           <button type="button" class="icon" aria-label={t('openApp')} onclick={() => backend.openMain(query)}><Icon name="expand" /></button>
+        {:else if screen.at === 'word' && reading && !wide}
+          <!-- A tap on the word selects it, so there is no need to clear it. -->
         {:else if query}
           <button type="button" class="icon" aria-label={t('clear')} onclick={() => { query = ''; input.focus(); void suggest(); }}><Icon name="close" /></button>
         {:else}
           <button type="button" class="icon" aria-label={t('paste')} onclick={paste}><Icon name="paste" /></button>
         {/if}
+        {#if counter && screen.at !== 'search'}
+          <button type="button" class="icon" aria-label={count('tabsOpen', tabs.length)} onclick={showTabs}><b class="count">{tabs.length}</b></button>
+        {/if}
       </form>
     {/if}
   </header>
+
+  {#if strip && !full}<TabStrip {tabs} tab={screen.at === 'word' ? tab : 0} {wide} onopen={openTab} onclose={closeTab} onnew={newTab} />{/if}
 
   <div class="panes">
     {#if showList}<nav class="list">{@render words()}</nav>{/if}
@@ -501,6 +665,14 @@
         {:else if screen.at === 'dicts' || (loaded && !dicts.length)}
           {#if dicts.length}<h1>{t('dicts')}</h1>{/if}
           <Dicts bind:dicts {dark} {working} {busy} onadd={add} onfolders={() => refresh()} oninfo={(d) => { about = d.id; raise('dict'); }} />
+        {:else if screen.at === 'tabs'}
+          <TabCards {tabs} {tab} onopen={openTab} onclose={closeTab} oncloseall={() => { tabs = []; tab = 0; home(); }} onnew={newTab} />
+        {:else if screen.at === 'favorites'}
+          <Favorites onopen={open} onsay={say} />
+        {:else if screen.at === 'group'}
+          {#if edited}<GroupEdit group={edited} {dicts} {dark} onremove={() => removeGroup(edited!)} />{/if}
+        {:else if screen.at === 'headwords'}
+          {#each dicts.filter((d) => screen.at === 'headwords' && d.id === screen.id) as d (d.id)}<Headwords dict={d} onopen={open} onsay={say} />{/each}
         {:else if screen.at === 'word' && found}
           {#if found.dicts.length}
             {#if shown.length > 1}
@@ -523,7 +695,15 @@
             {/if}
           {:else}
             <div class="none"><h2>{asked}</h2><p>{t('notIn')}</p>
-              {#if prefs.from || prefs.to}<button class="plain" onclick={() => { prefs.from = prefs.to = ''; repair(false); }}>{t('searchAll')}</button>{/if}
+              {#if prefs.group || muted.ids.length}<button class="plain" onclick={() => { muted.ids = []; choose(''); }}>{t('searchAll')}</button>{/if}
+              {#if found.parts.some((p) => p.word)}
+                <p class="parts">{t('parts')}</p>
+                <div class="pieces">
+                  {#each found.parts as p, i (i)}
+                    {#if p.word}<button onclick={(e) => open(p.word!, e)}>{p.text}</button>{:else}<span>{p.text}</span>{/if}
+                  {/each}
+                </div>
+              {/if}
             </div>
             {#if !wide}{@render words()}{/if}
           {/if}
@@ -536,16 +716,18 @@
   </div>
 
   {#if selection && screen.at === 'word' && !overlay}
-    <button class="pick" onclick={() => open(selection)}><Icon name="search" /><span>{t('find', selection.length > 40 ? selection.slice(0, 40) + '…' : selection)}</span></button>
+    <button class="pick" onclick={(e) => open(selection, e)}><Icon name="search" /><span>{t('find', selection.length > 40 ? selection.slice(0, 40) + '…' : selection)}</span></button>
   {/if}
-  {#if notice}<p class="notice" role="status">{notice}</p>{/if}
+  {#if notice}
+    <p class="notice" role="status">{notice.text}{#if notice.action}<button onclick={() => { const run = notice!.action!.run; notice = undefined; run(); }}>{notice.action.label}</button>{/if}</p>
+  {/if}
   {#if working && screen.at !== 'dicts'}
     <button class="notice" onclick={() => go({ at: 'dicts' })}>{t('indexing')} {dicts.find((d) => d.id === working)?.name}</button>
   {/if}
 
   {#if (screen.at !== 'search' || wide || !typing) && overlay !== 'find'}
     <footer>
-      <button class="icon" aria-label={t('jumpTo')} disabled={!reading} onclick={() => raise('toc')}><Icon name="list" /></button>
+      <button class="icon" aria-label={t('jumpTo')} disabled={!reading && !muted.ids.length} onclick={() => raise('toc')}><Icon name="list" /></button>
       {#if prefs.altBar}
         <button class="icon" aria-label={t('theme')} onclick={flip}><Icon name="theme" /></button>
       {:else}
@@ -578,21 +760,41 @@
         <button class="item" onclick={() => { overlay = 'find'; history.replaceState({ ...history.state, overlay }, ''); }}><Icon name="search" />{t('findOnPage')}</button>
         <button class="item" onclick={() => { void copy(); lower(); }}><Icon name="copy" />{t('copyWord', found.word)}</button>
       {/if}
-      <button class="item" onclick={() => { query = ''; go({ at: 'home' }); }}><Icon name="clock" />{t('history')}</button>
+      {#if !popup}
+        <button class="item" onclick={newTab}><Icon name="plus" />{t('tabNew')}</button>
+        <button class="item" onclick={() => go({ at: 'favorites' })}><Icon name="star" />{t('favorites')}</button>
+      {/if}
+      <button class="item" onclick={home}><Icon name="clock" />{t('history')}</button>
       <button class="item" onclick={() => go({ at: 'dicts' })}><Icon name="books" />{t('dicts')}</button>
       <button class="item" onclick={() => go({ at: 'settings' })}><Icon name="gear" />{t('settings')}</button>
     </Sheet>
-  {:else if overlay === 'pair'}
-    <Sheet title={t('languages')} onclose={lower}><Languages {dicts} onchange={repair} /></Sheet>
+  {:else if overlay === 'groups'}
+    <Sheet title={t('groups')} onclose={lower}><Groups {dicts} onchoose={choose} onedit={editGroup} onsay={say} /></Sheet>
+  {:else if overlay === 'folders'}
+    <Sheet title={t('folderOther')} onclose={lower}>
+      {#each favorites.folders as f (f.id)}
+        <button class={['item', { active: f.words.includes(found?.word ?? asked) }]} onclick={() => { const w = found?.word ?? asked; drop(w); keep(w, f.id); favorites.active = f.id; lower(); }}><Icon name="folder" />{f.name}</button>
+      {/each}
+    </Sheet>
   {:else if overlay === 'dict' && chosen}
     <Sheet title={chosen.name} onclose={lower}>
-      <DictInfo dict={chosen} onchange={(all) => (dicts = all)} onreindex={() => reindex(chosen!)} onremove={() => remove(chosen!)} />
+      <DictInfo dict={chosen} onchange={(all) => (dicts = all)} onreindex={() => reindex(chosen!)} onremove={() => remove(chosen!)}
+        onwords={() => go({ at: 'headwords', id: chosen!.id })} />
     </Sheet>
   {:else if overlay === 'toc'}
     <Sheet title={t('jumpTo')} onclose={lower}>
       {#each shown as d (d.id)}
-        <button class={['item', { active: d.id === current }]} onclick={() => { lower(); setTimeout(() => jump(d.id), 60); }}>{d.name}</button>
+        <div class="jump">
+          <button class={['item', { active: d.id === current }]} onclick={() => { lower(); setTimeout(() => jump(d.id), 60); }}>{d.name}</button>
+          {#if shown.length > 1}
+            <button class="icon" aria-label={t('muteOthers', d.name)} onclick={() => mute(d.id, true)}><Icon name="only" /></button>
+            <button class="icon" aria-label={t('mute', d.name)} onclick={() => mute(d.id)}><Icon name="hide" /></button>
+          {/if}
+        </div>
       {/each}
+      {#if muted.ids.length}
+        <button class="item" onclick={() => { muted.ids = []; lower(); again(); }}><Icon name="show" />{t('unmute')}</button>
+      {/if}
     </Sheet>
   {/if}
 </div>
@@ -647,8 +849,11 @@
   input::placeholder {
     color: var(--dim);
   }
-  .pair {
+  .group {
     flex: none;
+    max-width: 112px;
+    overflow: hidden;
+    text-overflow: ellipsis;
     height: 34px;
     padding: 0 12px;
     border-radius: 17px;
@@ -657,8 +862,41 @@
     font-weight: 600;
     white-space: nowrap;
   }
-  .pair.on {
+  .group.on {
     color: var(--accent);
+  }
+  form .star {
+    width: 44px;
+  }
+  form .star.on {
+    color: var(--accent);
+  }
+  .star.on :global(path) {
+    fill: currentColor;
+  }
+  .count {
+    min-width: 24px;
+    height: 24px;
+    padding: 0 3px;
+    border: 2px solid var(--fg);
+    border-radius: 7px;
+    color: var(--fg);
+    font-size: 13px;
+    line-height: 20px;
+    text-align: center;
+  }
+  .sheeted .panes {
+    background: var(--card);
+  }
+  .sheeted .chips {
+    background: linear-gradient(var(--card) 85%, transparent);
+    padding-top: 10px;
+  }
+  .sheeted main :global(section[data-dict]) {
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+    margin: 0 0 10px;
   }
   .panes {
     flex: 1;
@@ -750,6 +988,10 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .chips.still {
+    position: static;
+    background: none;
+  }
   .chips .active {
     background: var(--accent);
     color: var(--on-accent);
@@ -766,6 +1008,42 @@
   }
   .none p {
     margin: 0 0 14px;
+    color: var(--dim);
+  }
+  .none .parts {
+    margin: 20px 0 8px;
+  }
+  .pieces {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 0 -4px;
+  }
+  .pieces > * {
+    margin: 4px;
+  }
+  .pieces button {
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 20px;
+    background: var(--soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .pieces span {
+    color: var(--dim);
+  }
+  .jump {
+    display: flex;
+    align-items: center;
+    padding-right: 8px;
+  }
+  .jump .item {
+    flex: 1;
+    min-width: 0;
+  }
+  .jump .icon {
+    width: 44px;
     color: var(--dim);
   }
   footer {
@@ -880,6 +1158,13 @@
     color: var(--bg);
     font-size: 14px;
     width: max-content;
+  }
+  .notice button {
+    margin: -12px -12px -12px 8px;
+    padding: 12px;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .wide .list {
     flex: 0 0 300px;

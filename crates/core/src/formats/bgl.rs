@@ -2,7 +2,7 @@
 //! format; the project uses no code of other readers.
 
 use super::{base_name, dsl::{escape, heads_html}, resource_key, Article, Dictionary, Meta, Sink};
-use crate::{bad, engine::Vfs, io::{Gzip, ReadAt}, Result};
+use crate::{bad, engine::Vfs, io::{Gzip, ReadAt}, text, Result};
 use encoding_rs::*;
 
 type Enc = &'static Encoding;
@@ -223,44 +223,9 @@ fn decode(raw: &[u8], main: Enc) -> String {
     out
 }
 
-/// Without tags, entities and control characters.
+/// A word without markup.
 fn plain(html: &str) -> String {
-    let mut out = String::new();
-    let mut rest = html;
-    while let Some(c) = rest.chars().next() {
-        if c == '<' {
-            if let Some(end) = rest.find('>') {
-                rest = &rest[end + 1..];
-                continue;
-            }
-        }
-        if c == '&' {
-            if let Some((name, tail)) = rest[1..].split_once(';').filter(|e| e.0.len() < 9) {
-                let c = match name {
-                    "amp" => Some('&'),
-                    "lt" => Some('<'),
-                    "gt" => Some('>'),
-                    "quot" => Some('"'),
-                    "apos" => Some('\''),
-                    "nbsp" => Some(' '),
-                    _ => name.strip_prefix('#').and_then(|n| {
-                        let n = n.strip_prefix(['x', 'X']).map_or_else(|| n.parse().ok(), |h| u32::from_str_radix(h, 16).ok());
-                        char::from_u32(n?)
-                    }),
-                };
-                if let Some(c) = c {
-                    out.push(c);
-                    rest = tail;
-                    continue;
-                }
-            }
-        }
-        if !c.is_control() {
-            out.push(c);
-        }
-        rest = &rest[c.len_utf8()..];
-    }
-    out.trim().to_string()
+    text::plain(html).replace('\n', " ")
 }
 
 /// What follows the text of an article.

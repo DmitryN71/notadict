@@ -109,25 +109,44 @@ impl Index {
         Ok(Index { src, count, blocks, end })
     }
 
+    /// Visits entries from the given number on, in order, until `f` returns false.
+    pub fn walk(&self, from: u32, mut f: impl FnMut(u32, Entry) -> bool) -> Result<()> {
+        for i in from as usize / BLOCK..self.blocks.len() {
+            let data = self.block(i)?;
+            let mut p = Parser(&data);
+            let mut n = (i * BLOCK) as u32;
+            while !p.0.is_empty() {
+                let e = p.entry()?;
+                if n >= from && !f(n, e.own()) {
+                    return Ok(());
+                }
+                n += 1;
+            }
+        }
+        Ok(())
+    }
+
+    fn block(&self, i: usize) -> Result<Vec<u8>> {
+        let from = self.blocks[i].0;
+        let to = self.blocks.get(i + 1).map_or(self.end, |b| b.0);
+        read_vec(&*self.src, from, to.saturating_sub(from))
+    }
+
     /// Visits entries whose key starts with `prefix`, in order, until `f`
     /// returns false.
     pub fn prefix(&self, prefix: &str, mut f: impl FnMut(Entry) -> bool) -> Result<()> {
         // Equal keys may begin in the block before the first one that matches.
         let first = self.blocks.partition_point(|b| &*b.1 < prefix).saturating_sub(1);
         for i in first..self.blocks.len() {
-            let from = self.blocks[i].0;
-            let to = self.blocks.get(i + 1).map_or(self.end, |b| b.0);
-            let data = read_vec(&*self.src, from, to.saturating_sub(from))?;
+            let data = self.block(i)?;
             let mut p = Parser(&data);
             while !p.0.is_empty() {
-                let (key, word) = (p.str()?, p.str()?);
-                let loc = (p.var()?, p.var()?);
-                if key.starts_with(prefix) {
-                    let word = if word.is_empty() { key } else { word };
-                    if !f(Entry { fold: key.into(), word: word.into(), loc }) {
+                let e = p.entry()?;
+                if e.key.starts_with(prefix) {
+                    if !f(e.own()) {
                         return Ok(());
                     }
-                } else if key > prefix {
+                } else if e.key > prefix {
                     return Ok(());
                 }
             }
@@ -161,8 +180,23 @@ fn put_str(out: &mut Vec<u8>, s: &str) {
     out.extend(s.as_bytes());
 }
 
+struct Raw<'a> {
+    key: &'a str,
+    word: &'a str,
+    loc: (u64, u64),
+}
+impl Raw<'_> {
+    fn own(&self) -> Entry {
+        let word = if self.word.is_empty() { self.key } else { self.word };
+        Entry { fold: self.key.into(), word: word.into(), loc: self.loc }
+    }
+}
+
 struct Parser<'a>(&'a [u8]);
 impl<'a> Parser<'a> {
+    fn entry(&mut self) -> Result<Raw<'a>> {
+        Ok(Raw { key: self.str()?, word: self.str()?, loc: (self.var()?, self.var()?) })
+    }
     fn var(&mut self) -> Result<u64> {
         let mut v = 0;
         for shift in (0..64).step_by(7) {

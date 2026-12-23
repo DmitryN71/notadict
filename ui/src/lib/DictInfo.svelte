@@ -4,11 +4,12 @@
   import { t } from './i18n';
   import { languageName } from './lang';
 
-  let { dict, onchange, onreindex, onremove }: {
+  let { dict, onchange, onreindex, onremove, onwords }: {
     dict: Dict;
     onchange: (all: Dict[]) => void;
     onreindex: () => void;
     onremove: () => void;
+    onwords: () => void;
   } = $props();
 
   let codes = $state<string[]>([]);
@@ -39,6 +40,7 @@
 {#if dict.own}
   <button class="item" onclick={() => set()}>{t('langOwn', `${languageName(dict.own[0])} → ${languageName(dict.own[1])}`)}</button>
 {/if}
+{#if dict.state === 'ready'}<button class="item" onclick={onwords}>{t('allWords')}</button>{/if}
 <button class="item" onclick={onreindex}>{t('reindex')}</button>
 <button class="item bad" onclick={onremove}>{t(backend.copies ? 'remove' : 'deleteFiles')}</button>
 
