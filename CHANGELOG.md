@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+- Captions under the buttons of the bars no longer disappear when the letters of the system are large.
+
 ## 0.6.0
 
 - Search in the text of articles is a switch under the search field, "Words" and "In articles", and has a place in the settings. The screen explains quotes and the asterisk with examples to tap.
