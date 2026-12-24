@@ -170,6 +170,12 @@
  "colorsOwn": "nu, ca în dicționar",
  "colorsDark": "în tema întunecată",
  "colorsAll": "mereu",
+ "viewTitle": "Aspectul articolelor",
+ "viewAs": "ca la toate dicționarele",
+ "viewSize": "Mărimea textului față de cea generală",
+ "viewCss": "CSS propriu pentru acest dicționar",
+ "viewCssAbout": "Se aplică după stilurile dicționarului și CSS-ul general",
+ "viewReset": "Revino la aspectul general",
  "setColored": "Titluri colorate",
  "setColoredAbout": "Fiecare dicționar are culoarea lui",
  "setCollapse": "Dicționare desfășurate",
@@ -340,6 +346,7 @@
  "findHistory": "recente șterge export",
  "findBackup": "backup export import restaurare transfer",
  "oldWebView": "Aplicația are nevoie de o versiune mai nouă de „Android System WebView”. Actualizați-o din magazinul de aplicații, apoi redeschideți dicționarul.",
+ "formBy": "morfologie {0}",
  "morphologyBad": "nu poate fi citit, fișierul .dic trebuie să fie alături",
  "copiedWord": "Copiat: {0}",
  "copiedArticle": "S-a copiat articolul din „{0}”",
@@ -362,6 +369,5 @@
  "noteAddTo": "Adaugă o notă la „{0}”",
  "noteEditTo": "Modifică nota la „{0}”",
  "saveAnkiAbout": "Pe cardurile Anki ajunge articolul din primul dicționar care conține cuvântul, în ordinea căutării.",
- "noteAdd": "Adaugă traducerea ta sau o notă",
- "formBy": "morfologie {0}"
+ "noteAdd": "Adaugă traducerea ta sau o notă"
 }

@@ -170,6 +170,12 @@
  "colorsOwn": "no, come nel dizionario",
  "colorsDark": "nel tema scuro",
  "colorsAll": "sempre",
+ "viewTitle": "Aspetto delle voci",
+ "viewAs": "come per tutti i dizionari",
+ "viewSize": "Dimensione del testo rispetto a quella generale",
+ "viewCss": "CSS personale per questo dizionario",
+ "viewCssAbout": "Applicato dopo gli stili del dizionario e il CSS generale",
+ "viewReset": "Torna all’aspetto generale",
  "setColored": "Titoli colorati",
  "setColoredAbout": "Ogni dizionario ha il suo colore",
  "setCollapse": "Dizionari espansi",
@@ -340,6 +346,7 @@
  "findHistory": "recenti eliminare esportare",
  "findBackup": "copia esportare importare ripristinare trasferire",
  "oldWebView": "Questa app richiede una versione più recente di «Android System WebView». Aggiornala dallo store e riapri il dizionario.",
+ "formBy": "morfologia {0}",
  "morphologyBad": "illeggibile, serve accanto il file .dic",
  "copiedWord": "Copiato: {0}",
  "copiedArticle": "Copiata la voce da «{0}»",
@@ -362,6 +369,5 @@
  "noteAddTo": "Aggiungi una nota a «{0}»",
  "noteEditTo": "Modifica la nota di «{0}»",
  "saveAnkiAbout": "Le schede di Anki ricevono la voce dal primo dizionario che contiene la parola, nell’ordine di ricerca.",
- "noteAdd": "Aggiungi una tua traduzione o nota",
- "formBy": "morfologia {0}"
+ "noteAdd": "Aggiungi una tua traduzione o nota"
 }

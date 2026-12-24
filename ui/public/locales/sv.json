@@ -170,6 +170,12 @@
  "colorsOwn": "nej, som i ordboken",
  "colorsDark": "i mörkt tema",
  "colorsAll": "alltid",
+ "viewTitle": "Artiklarnas utseende",
+ "viewAs": "som för alla ordböcker",
+ "viewSize": "Textstorlek i förhållande till den allmänna",
+ "viewCss": "Egen CSS för den här ordboken",
+ "viewCssAbout": "Används efter ordbokens stilar och den allmänna CSS:en",
+ "viewReset": "Återgå till det allmänna utseendet",
  "setColored": "Färgade rubriker",
  "setColoredAbout": "Varje ordbok har sin egen färg",
  "setCollapse": "Utfällda ordböcker",
@@ -340,6 +346,7 @@
  "findHistory": "senaste ta bort radera export",
  "findBackup": "backup export import återställa flytta",
  "oldWebView": "Appen behöver en nyare version av ”Android System WebView”. Uppdatera den i din appbutik och öppna ordboken igen.",
+ "formBy": "morfologi {0}",
  "morphologyBad": "går inte att läsa, .dic-filen måste ligga bredvid",
  "copiedWord": "Kopierat: {0}",
  "copiedArticle": "Artikeln från ”{0}” kopierad",
@@ -362,6 +369,5 @@
  "noteAddTo": "Lägg till anteckning till ”{0}”",
  "noteEditTo": "Ändra anteckningen till ”{0}”",
  "saveAnkiAbout": "Anki-korten får artikeln från den första ordboken som har ordet, i sökordningen.",
- "noteAdd": "Lägg till egen översättning eller anteckning",
- "formBy": "morfologi {0}"
+ "noteAdd": "Lägg till egen översättning eller anteckning"
 }

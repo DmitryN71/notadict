@@ -170,6 +170,12 @@
  "colorsOwn": "ne, jako ve slovníku",
  "colorsDark": "v tmavém motivu",
  "colorsAll": "vždy",
+ "viewTitle": "Vzhled hesel",
+ "viewAs": "jako u všech slovníků",
+ "viewSize": "Velikost textu vzhledem ke společné",
+ "viewCss": "Vlastní CSS pro tento slovník",
+ "viewCssAbout": "Použije se po stylech slovníku a společném CSS",
+ "viewReset": "Vrátit společný vzhled",
  "setColored": "Barevné nadpisy",
  "setColoredAbout": "Každý slovník má svou barvu",
  "setCollapse": "Rozbalené slovníky",
@@ -340,6 +346,7 @@
  "findHistory": "nedávné smazat export",
  "findBackup": "export import obnovit přenést",
  "oldWebView": "Aplikace potřebuje novější „Android System WebView“. Aktualizujte jej v obchodě s aplikacemi a slovník otevřete znovu.",
+ "formBy": "morfologie {0}",
  "morphologyBad": "nelze přečíst, vedle musí být soubor .dic",
  "copiedWord": "Zkopírováno: {0}",
  "copiedArticle": "Zkopírováno heslo z „{0}“",
@@ -362,6 +369,5 @@
  "noteAddTo": "Přidat poznámku k „{0}“",
  "noteEditTo": "Upravit poznámku k „{0}“",
  "saveAnkiAbout": "Na kartičky pro Anki se dostane heslo z prvního slovníku, který slovo obsahuje, v pořadí hledání.",
- "noteAdd": "Přidat vlastní překlad nebo poznámku",
- "formBy": "morfologie {0}"
+ "noteAdd": "Přidat vlastní překlad nebo poznámku"
 }

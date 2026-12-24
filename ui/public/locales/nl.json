@@ -170,6 +170,12 @@
  "colorsOwn": "nee, zoals in het woordenboek",
  "colorsDark": "in het donkere thema",
  "colorsAll": "altijd",
+ "viewTitle": "Uiterlijk van artikelen",
+ "viewAs": "zoals bij alle woordenboeken",
+ "viewSize": "Tekstgrootte ten opzichte van de algemene",
+ "viewCss": "Eigen CSS voor dit woordenboek",
+ "viewCssAbout": "Wordt toegepast na de stijlen van het woordenboek en de algemene CSS",
+ "viewReset": "Terug naar het algemene uiterlijk",
  "setColored": "Gekleurde koppen",
  "setColoredAbout": "Elk woordenboek heeft een eigen kleur",
  "setCollapse": "Uitgeklapte woordenboeken",
@@ -340,6 +346,7 @@
  "findHistory": "recent verwijderen wissen exporteren",
  "findBackup": "backup exporteren importeren herstellen overzetten",
  "oldWebView": "Deze app heeft een nieuwere versie van ‘Android System WebView’ nodig. Werk die bij in de appstore en open het woordenboek opnieuw.",
+ "formBy": "morfologie {0}",
  "morphologyBad": "onleesbaar, het .dic-bestand moet ernaast staan",
  "copiedWord": "Gekopieerd: {0}",
  "copiedArticle": "Artikel uit ‘{0}’ gekopieerd",
@@ -362,6 +369,5 @@
  "noteAddTo": "Notitie bij ‘{0}’ toevoegen",
  "noteEditTo": "Notitie bij ‘{0}’ bewerken",
  "saveAnkiAbout": "Op Anki-kaarten komt het artikel uit het eerste woordenboek met het woord, in de volgorde van het zoeken.",
- "noteAdd": "Eigen vertaling of notitie toevoegen",
- "formBy": "morfologie {0}"
+ "noteAdd": "Eigen vertaling of notitie toevoegen"
 }

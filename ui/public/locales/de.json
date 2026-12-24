@@ -170,6 +170,12 @@
  "colorsOwn": "nein, wie im Wörterbuch",
  "colorsDark": "im dunklen Design",
  "colorsAll": "immer",
+ "viewTitle": "Aussehen der Artikel",
+ "viewAs": "wie bei allen Wörterbüchern",
+ "viewSize": "Textgröße im Verhältnis zur allgemeinen",
+ "viewCss": "Eigenes CSS für dieses Wörterbuch",
+ "viewCssAbout": "Wird nach den Stilen des Wörterbuchs und dem allgemeinen CSS angewendet",
+ "viewReset": "Allgemeines Aussehen wiederherstellen",
  "setColored": "Farbige Überschriften",
  "setColoredAbout": "Jedes Wörterbuch hat seine eigene Farbe",
  "setCollapse": "Aufgeklappte Wörterbücher",
@@ -340,6 +346,7 @@
  "findHistory": "zuletzt löschen Export",
  "findBackup": "Backup Export Import wiederherstellen übertragen",
  "oldWebView": "Diese App braucht eine neuere Version von „Android System WebView“. Aktualisieren Sie sie im App-Store und öffnen Sie das Wörterbuch erneut.",
+ "formBy": "Morphologie {0}",
  "morphologyBad": "nicht lesbar, die .dic-Datei muss daneben liegen",
  "copiedWord": "Kopiert: {0}",
  "copiedArticle": "Artikel aus „{0}“ kopiert",
@@ -362,6 +369,5 @@
  "noteAddTo": "Notiz zu „{0}“ hinzufügen",
  "noteEditTo": "Notiz zu „{0}“ bearbeiten",
  "saveAnkiAbout": "Auf die Anki-Karten kommt der Artikel aus dem ersten Wörterbuch, das das Wort enthält, in der Reihenfolge der Suche.",
- "noteAdd": "Eigene Übersetzung oder Notiz hinzufügen",
- "formBy": "Morphologie {0}"
+ "noteAdd": "Eigene Übersetzung oder Notiz hinzufügen"
 }

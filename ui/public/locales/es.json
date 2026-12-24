@@ -170,6 +170,12 @@
  "colorsOwn": "no, como en el diccionario",
  "colorsDark": "en el tema oscuro",
  "colorsAll": "siempre",
+ "viewTitle": "Aspecto de los artículos",
+ "viewAs": "como en todos los diccionarios",
+ "viewSize": "Tamaño del texto respecto al general",
+ "viewCss": "CSS propio para este diccionario",
+ "viewCssAbout": "Se aplica después de los estilos del diccionario y del CSS general",
+ "viewReset": "Volver al aspecto general",
  "setColored": "Títulos de colores",
  "setColoredAbout": "Cada diccionario tiene su color",
  "setCollapse": "Diccionarios desplegados",
@@ -340,6 +346,7 @@
  "findHistory": "recientes eliminar exportar",
  "findBackup": "respaldo exportar importar restaurar transferir",
  "oldWebView": "Esta aplicación necesita una versión más reciente de «Android System WebView». Actualícela en su tienda de aplicaciones y vuelva a abrir el diccionario.",
+ "formBy": "morfología {0}",
  "morphologyBad": "no se puede leer, falta el archivo .dic a su lado",
  "copiedWord": "Copiado: {0}",
  "copiedArticle": "Se copió el artículo de «{0}»",
@@ -362,6 +369,5 @@
  "noteAddTo": "Añadir una nota a «{0}»",
  "noteEditTo": "Editar la nota de «{0}»",
  "saveAnkiAbout": "Las tarjetas de Anki llevan el artículo del primer diccionario que tiene la palabra, en el orden de búsqueda.",
- "noteAdd": "Añadir su traducción o una nota",
- "formBy": "morfología {0}"
+ "noteAdd": "Añadir su traducción o una nota"
 }

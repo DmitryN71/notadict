@@ -170,6 +170,12 @@
  "colorsOwn": "não, como no dicionário",
  "colorsDark": "no tema escuro",
  "colorsAll": "sempre",
+ "viewTitle": "Aparência dos verbetes",
+ "viewAs": "como em todos os dicionários",
+ "viewSize": "Tamanho do texto em relação ao geral",
+ "viewCss": "CSS próprio para este dicionário",
+ "viewCssAbout": "Aplicado depois dos estilos do dicionário e do CSS geral",
+ "viewReset": "Voltar à aparência geral",
  "setColored": "Títulos coloridos",
  "setColoredAbout": "Cada dicionário tem sua cor",
  "setCollapse": "Dicionários expandidos",
@@ -340,6 +346,7 @@
  "findHistory": "recentes excluir apagar exportar",
  "findBackup": "cópia segurança exportar importar restaurar transferir",
  "oldWebView": "Este app precisa de uma versão mais nova do “Android System WebView”. Atualize-o na loja de apps e abra o dicionário de novo.",
+ "formBy": "morfologia {0}",
  "morphologyBad": "ilegível, falta o arquivo .dic ao lado",
  "copiedWord": "Copiado: {0}",
  "copiedArticle": "Verbete de “{0}” copiado",
@@ -362,6 +369,5 @@
  "noteAddTo": "Adicionar nota a “{0}”",
  "noteEditTo": "Editar a nota de “{0}”",
  "saveAnkiAbout": "Os cartões do Anki recebem o verbete do primeiro dicionário que tem a palavra, na ordem da busca.",
- "noteAdd": "Adicionar sua tradução ou nota",
- "formBy": "morfologia {0}"
+ "noteAdd": "Adicionar sua tradução ou nota"
 }

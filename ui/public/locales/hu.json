@@ -170,6 +170,12 @@
  "colorsOwn": "nem, mint a szótárban",
  "colorsDark": "sötét témában",
  "colorsAll": "mindig",
+ "viewTitle": "Szócikkek megjelenése",
+ "viewAs": "mint minden szótárnál",
+ "viewSize": "Szövegméret az általánoshoz képest",
+ "viewCss": "Saját CSS ehhez a szótárhoz",
+ "viewCssAbout": "A szótár stílusai és az általános CSS után érvényesül",
+ "viewReset": "Vissza az általános megjelenéshez",
  "setColored": "Színes fejlécek",
  "setColoredAbout": "Minden szótárnak saját színe van",
  "setCollapse": "Kibontott szótárak",
@@ -340,6 +346,7 @@
  "findHistory": "legutóbbi törlés exportálás",
  "findBackup": "backup exportálás importálás visszaállítás átvitel",
  "oldWebView": "Az alkalmazáshoz az „Android System WebView” újabb verziója szükséges. Frissítse az alkalmazásboltban, majd nyissa meg újra a szótárat.",
+ "formBy": "{0} morfológia",
  "morphologyBad": "nem olvasható, a .dic fájlnak mellette kell lennie",
  "copiedWord": "Másolva: {0}",
  "copiedArticle": "Szócikk másolva innen: „{0}”",
@@ -362,6 +369,5 @@
  "noteAddTo": "Jegyzet hozzáadása: „{0}”",
  "noteEditTo": "Jegyzet szerkesztése: „{0}”",
  "saveAnkiAbout": "Az Anki-kártyákra az első olyan szótár szócikke kerül, amelyben megvan a szó, a keresés sorrendjében.",
- "noteAdd": "Saját fordítás vagy jegyzet hozzáadása",
- "formBy": "{0} morfológia"
+ "noteAdd": "Saját fordítás vagy jegyzet hozzáadása"
 }

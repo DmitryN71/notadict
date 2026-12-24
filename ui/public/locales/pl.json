@@ -170,6 +170,12 @@
  "colorsOwn": "nie, jak w słowniku",
  "colorsDark": "w ciemnym motywie",
  "colorsAll": "zawsze",
+ "viewTitle": "Wygląd haseł",
+ "viewAs": "jak we wszystkich słownikach",
+ "viewSize": "Rozmiar tekstu względem ogólnego",
+ "viewCss": "Własny CSS dla tego słownika",
+ "viewCssAbout": "Stosowany po stylach słownika i ogólnym CSS",
+ "viewReset": "Przywróć ogólny wygląd",
  "setColored": "Kolorowe nagłówki",
  "setColoredAbout": "Każdy słownik ma swój kolor",
  "setCollapse": "Rozwinięte słowniki",
@@ -340,6 +346,7 @@
  "findHistory": "ostatnie usuń eksport",
  "findBackup": "backup eksport import przywróć przenieś",
  "oldWebView": "Aplikacja wymaga nowszej wersji „Android System WebView”. Zaktualizuj ją w sklepie z aplikacjami i otwórz słownik ponownie.",
+ "formBy": "morfologia {0}",
  "morphologyBad": "nieczytelne, obok musi być plik .dic",
  "copiedWord": "Skopiowano: {0}",
  "copiedArticle": "Skopiowano hasło z „{0}”",
@@ -362,6 +369,5 @@
  "noteAddTo": "Dodaj notatkę do „{0}”",
  "noteEditTo": "Edytuj notatkę do „{0}”",
  "saveAnkiAbout": "Na karty Anki trafia hasło z pierwszego słownika, który ma dane słowo, w kolejności wyszukiwania.",
- "noteAdd": "Dodaj własne tłumaczenie lub notatkę",
- "formBy": "morfologia {0}"
+ "noteAdd": "Dodaj własne tłumaczenie lub notatkę"
 }
