@@ -314,6 +314,7 @@
  "helpTapAbout": "Dess egen artikel öppnas. Knappen längst ner med det förra ordet tar dig tillbaka.",
  "helpHold": "Håll ett ord nedtryckt",
  "helpHoldAbout": "Det öppnas i en ny flik medan du läser klart artikeln.",
+ "helpHoldSelect": "Det markeras. Knappen längst ned slår upp det här, och ”+” bredvid öppnar det i en ny flik.",
  "helpBack": "Pilen uppe till vänster",
  "helpBackAbout": "Stänger artikeln och tar dig tillbaka dit du kom ifrån. Telefonens bakåtknapp gör samma sak.",
  "helpMore": "Knappen ”Mer”",
