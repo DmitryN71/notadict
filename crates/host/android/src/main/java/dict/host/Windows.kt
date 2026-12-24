@@ -58,8 +58,6 @@ fun turnPage(activity: Activity, event: KeyEvent): Boolean {
     return true
 }
 
-private fun buttons(insets: WindowInsetsCompat) = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-
 /** Nobody else frees a closed page, and a reader may open hundreds of them. */
 fun release(activity: Activity) {
     val page = pages.remove(activity) ?: return
@@ -92,15 +90,19 @@ fun prepare(activity: Activity, webView: WebView) {
             WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
         )
         v.setPadding(b.left, b.top, b.right, b.bottom)
-        val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom > buttons(insets)
-        if (side(activity) != null && keyboard != (typing[activity] ?: false)) {
+        WindowInsetsCompat.CONSUMED
+    }
+    // The system may have left room for the keyboard already, so only the whole window hears of it.
+    if (activity is Popup) ViewCompat.setOnApplyWindowInsetsListener(activity.window.decorView) { v, insets ->
+        val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom > insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+        if (keyboard != (typing[activity] ?: false)) {
             typing[activity] = keyboard
             v.post { shape(activity) }
         }
-        WindowInsetsCompat.CONSUMED
+        ViewCompat.onApplyWindowInsets(v, insets)
     }
     // They may have been handed out before the page was ready.
-    ViewCompat.requestApplyInsets(content)
+    ViewCompat.requestApplyInsets(activity.window.decorView)
     pages[activity] = webView
     touches(activity, webView)
     takeBack(activity, webView)
