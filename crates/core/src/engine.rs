@@ -534,41 +534,33 @@ impl Engine {
         Ok(words.into_iter().take(limit).map(|(w, n)| json!({ "word": w, "dicts": n, "inner": false })).collect())
     }
 
-    /// Which dictionaries have the word, or its base form. `form` names the Hunspell
-    /// dictionary that led to an article under another word.
+    /// Which dictionaries have the word or its base forms. `words` of each are what its
+    /// card shows: the word itself first, then the forms that Hunspell dictionaries know.
     fn lookup(&self, word: &str, dicts: &Dicts) -> Result<Value> {
         let key = fold(word);
         let stems: Vec<_> = self.stems(word).into_iter().filter(|s| s.0 != key).collect();
         let mut found = Vec::new();
+        // The base form as it is written in the first dictionary that has it.
+        let mut bases: Vec<Option<String>> = vec![None; stems.len()];
         for (info, live) in dicts {
-            let mut add = |word: &str, by: Option<&str>| found.push(json!({ "id": info.id, "name": info.meta.name, "format": info.meta.format, "word": word, "form": by }));
+            let mut words: Vec<String> = Vec::new();
             if live.words.exact(&key)?.into_iter().next().is_some() {
-                add(word, None);
-                continue;
+                words.push(word.to_string());
             }
-            for (stem, by) in &stems {
+            for ((stem, _), base) in stems.iter().zip(&mut bases) {
                 if let Some(entry) = live.words.exact(stem)?.into_iter().next() {
-                    add(&entry.word, Some(by));
-                    break;
+                    base.get_or_insert_with(|| entry.word.clone());
+                    words.push(entry.word);
                 }
+            }
+            if let Some(first) = words.first() {
+                found.push(json!({ "id": info.id, "name": info.meta.name, "format": info.meta.format, "word": first, "words": words }));
             }
         }
         // The word itself when any dictionary has it.
         let shown = if found.iter().any(|f| f["word"] == word) { word } else { found.first().and_then(|f| f["word"].as_str()).unwrap_or(word) };
         let parts = if found.is_empty() { self.parts(word, dicts)? } else { vec![] };
-        // "saw" has an article of its own, and yet the reader may need "see".
-        let mut bases = Vec::new();
-        for (stem, by) in stems.iter().filter(|s| s.0 != fold(shown)) {
-            for (_, live) in dicts {
-                if let Some(entry) = live.words.exact(stem)?.into_iter().next() {
-                    bases.push(json!({ "word": entry.word, "form": by }));
-                    break;
-                }
-            }
-            if bases.len() == 3 {
-                break;
-            }
-        }
+        let bases: Vec<_> = stems.iter().zip(&bases).filter_map(|((_, by), base)| Some(json!({ "word": base.as_ref()?, "form": by }))).collect();
         Ok(json!({ "word": shown, "dicts": found, "parts": parts, "bases": bases }))
     }
 
@@ -607,10 +599,13 @@ impl Engine {
         Ok(out)
     }
 
-    /// Articles of one dictionary without their markup.
+    /// Articles of one dictionary without their markup. Several words are on lines of their own.
     fn text(&self, id: &str, word: &str) -> Result<Value> {
-        let mut articles = Vec::new();
-        self.live(id)?.1.collect(word, false, &mut HashSet::new(), &mut articles, 0)?;
+        let (_, live) = self.live(id)?;
+        let (mut articles, mut seen) = (Vec::new(), HashSet::new());
+        for word in word.lines() {
+            live.collect(word, false, &mut seen, &mut articles, 0)?;
+        }
         Ok(json!(text::plain(&articles.join("<br>"))))
     }
 
@@ -660,7 +655,7 @@ impl Engine {
         }
     }
 
-    /// A complete page with all articles of one dictionary for a word.
+    /// A complete page with all articles of one dictionary for a word, or for several on lines of their own.
     fn article(&self, id: &str, word: &str, look: render::Look) -> Result<Value> {
         let html = self.page(id, word, look, None)?;
         Ok(json!({ "html": html }))
@@ -671,7 +666,9 @@ impl Engine {
         let (info, live) = self.live(id)?;
         let mut articles = Vec::new();
         let mut seen = HashSet::new();
-        live.collect(word, false, &mut seen, &mut articles, 0)?;
+        for word in word.lines() {
+            live.collect(word, false, &mut seen, &mut articles, 0)?;
+        }
         let files = self.files.read().unwrap().clone();
         let resolve = |name: &str| live.resource(&files, name);
         let from = match origin {

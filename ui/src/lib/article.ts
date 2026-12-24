@@ -10,7 +10,7 @@ export const readable = (a: Article) => !['Sounds', 'ZIP', 'LSA'].includes(a.for
 export async function textOf(list: Article[]) {
   const parts: string[] = [];
   for (const a of list) {
-    const text = await backend.call('text', { id: a.id, word: a.word });
+    const text = await backend.call('text', { id: a.id, word: a.words.join('\n') });
     if (text) parts.push(list.length > 1 ? `${a.name}\n${text}` : text);
   }
   return parts.join('\n\n');

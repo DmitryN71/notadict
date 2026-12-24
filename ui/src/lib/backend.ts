@@ -39,9 +39,9 @@ export interface Folder {
 }
 export interface Found {
   word: string;
-  /** `form` is the Hunspell dictionary that led to an article under another word. */
-  dicts: { id: string; name: string; format: string; word: string; form: string | null }[];
-  /** Other words this one is a form of, by the same dictionaries. */
+  /** `words` have articles there: the word itself, then its base forms. `word` is the first of them. */
+  dicts: { id: string; name: string; format: string; word: string; words: string[] }[];
+  /** What this word is a form of, and which Hunspell dictionary says so. */
   bases: { word: string; form: string }[];
   /** The phrase cut into pieces when it is in no dictionary. */
   parts: { text: string; word: string | null }[];

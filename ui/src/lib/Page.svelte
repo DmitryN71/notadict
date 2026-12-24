@@ -135,7 +135,7 @@
         {#each found.bases as b (b.word)}<p class="hint">{page.word} →<button onclick={(e) => onopen(b.word, e)}>{b.word}</button><small>{t('formBy', b.form)}</small></p>{/each}
       {/if}
       {#each shown as d, i (d.id)}
-        <Card id={d.id} name={d.name} word={d.word} asked={d.form ? page.word : undefined} form={d.form} look={looks} scale={prefs.scale} colored={prefs.colored} {dark} eager={i < 3 || !!finding}
+        <Card id={d.id} name={d.name} word={d.words.join('\n')} look={looks} scale={prefs.scale} colored={prefs.colored} {dark} eager={i < 3 || !!finding}
           {finding} mark={mark?.id === d.id ? mark.index : -1} bind:open={() => isOpen(d.id, i), (v) => toggle(d.id, i, v)} onmessage={receive} {onsize} onmenu={() => onmenu(d.id)} />
       {/each}
       {#if shown.length < found.dicts.length}

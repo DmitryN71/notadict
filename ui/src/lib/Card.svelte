@@ -18,14 +18,11 @@
     | { type: 'found'; id: string; count: number }
     | { type: 'voice'; id: string; name: string };
 
-  let { id, name, word, asked: wanted, form, dark, look, scale, colored, eager, finding, mark, open = $bindable(), onmessage, onsize, onmenu }: {
+  let { id, name, word, dark, look, scale, colored, eager, finding, mark, open = $bindable(), onmessage, onsize, onmenu }: {
     id: string;
     name: string;
+    /** Several are on lines of their own. */
     word: string;
-    /** What was looked up, when the article is under another word. */
-    asked?: string;
-    /** The morphology dictionary that led here. */
-    form: string | null;
     dark: boolean;
     look: Omit<Look, 'scale'>;
     scale: number;
@@ -140,9 +137,6 @@
     </button>
     <button class="menu" aria-label={t('articleMenu', name)} aria-haspopup="dialog" onclick={onmenu}><Icon name="more" /></button>
   </div>
-  {#if wanted}
-    <p class="form" ><span>{wanted}</span> → <b>{word}</b><small>{t('formBy', form ?? '')}</small></p>
-  {/if}
   {#if error}<p class="error">{error}</p>{/if}
   {#if loaded}
     <div class={['body', { open }]} style:height={open ? `${height || 96}px` : '0'}>
@@ -190,20 +184,6 @@
   }
   .menu:active {
     background: var(--soft);
-  }
-  .form {
-    margin: 0;
-    padding: 2px 16px 6px;
-    font-size: 15px;
-    color: var(--dim);
-    overflow-wrap: anywhere;
-  }
-  .form b {
-    color: var(--fg);
-  }
-  .form small {
-    margin-left: 8px;
-    font-size: 13px;
   }
   .fold b {
     margin-left: 10px;

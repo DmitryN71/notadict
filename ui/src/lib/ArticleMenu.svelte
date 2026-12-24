@@ -20,8 +20,8 @@
 </script>
 
 {#if readable(article)}
-  <button onclick={oncopy}><Icon name="copy" />{t('articleCopy', article.word)}</button>
-  <button onclick={onshare}><Icon name="share" />{t('articleShare', article.word)}</button>
+  <button onclick={oncopy}><Icon name="copy" />{t('articleCopy', article.words.join(', '))}</button>
+  <button onclick={onshare}><Icon name="share" />{t('articleShare', article.words.join(', '))}</button>
 {/if}
 {#if voice}<button onclick={onplay}><Icon name="speak" />{t('articlePlay')}</button>{/if}
 {#if several}
