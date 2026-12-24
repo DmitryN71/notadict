@@ -166,6 +166,9 @@ private fun touches(activity: Activity, webView: WebView) {
 /** Set on the intent of a popup that the user has moved to the other side. */
 private const val SIDE = "side"
 
+/** The largest part of the screen that a popup takes at a reader's request. */
+private const val MOST = 0.7
+
 /** Popups that stand by the keyboard: while it is there, they take all the room above it. */
 private val typing = WeakHashMap<Activity, Boolean>()
 
@@ -180,15 +183,20 @@ private fun isFull(activity: Activity): Boolean {
 /**
  * The side of the screen that a reader asked for, or null when it did not.
  * The menu of selected text and "Share" tell nothing but the text. Librera asks
- * for three quarters of the screen from the bottom wherever the word is; those
- * who think of the word, as FBReader does, never want that much.
+ * for three quarters of the screen from the bottom wherever the word is, and
+ * names no margins. Moon+ Reader does name them, and its height is the room
+ * between the word and the edge, which may be nearly the whole screen (so says
+ * the Ciyue dictionary; Moon+ Reader itself is closed).
  */
 private fun asked(activity: Activity): Boolean? {
     val intent = activity.intent
-    if (intent.getIntExtra("EXTRA_HEIGHT", 0) > screen(activity).height * 0.7) return null
+    val height = intent.getIntExtra("EXTRA_HEIGHT", 0)
+    val margins = intent.hasExtra("EXTRA_MARGIN_TOP") || intent.hasExtra("EXTRA_MARGIN_BOTTOM")
     return when (intent.getIntExtra("EXTRA_GRAVITY", 0) and Gravity.VERTICAL_GRAVITY_MASK) {
         Gravity.TOP -> true
-        Gravity.BOTTOM -> false
+        Gravity.BOTTOM -> if (!margins && height > screen(activity).height * MOST) null else false
+        // ColorDict itself stands at the bottom when only the height is told.
+        0 -> if (height > 0) false else null
         else -> null
     }
 }
@@ -251,8 +259,8 @@ fun shape(activity: Activity) {
     val wanted = intent.getIntExtra("EXTRA_HEIGHT", 0)
     val height = when {
         typing[activity] == true -> room
-        // Counted from the edge of the screen, unless there is a margin.
-        told && wanted > 0 -> if (edge != null) wanted else wanted - away
+        // The far edge stays where the reader wants it, or the popup would reach the word.
+        told && wanted > 0 -> minOf(wanted + (edge ?: 0) - away, (screen.height * MOST).toInt())
         else -> half
     }
     val width = intent.getIntExtra("EXTRA_WIDTH", 0).takeIf { told && it > 0 } ?: minOf(screen.width - 2 * margin, (560 * dp).toInt())
