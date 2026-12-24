@@ -5,7 +5,7 @@
 //! Resources are links to the app itself where the host can serve them, see
 //! `Engine::serve`, and are embedded as `data:` URLs elsewhere.
 
-use crate::{adapt::{self, Adapt}, formats::dsl::{escape, url_encode}};
+use crate::{adapt::{self, Adapt}, formats::dsl::{escape, url_encode}, ink};
 use base64::Engine as _;
 use serde::Deserialize;
 
@@ -286,8 +286,8 @@ impl Inliner<'_> {
             return Some(format!("{folder}{}", url_encode(&join("", name))));
         }
         let mut data = self.load(name)?;
-        if self.adapt == Adapt::Dark && mime(name) == "image/svg+xml" {
-            data = adapt::svg(&String::from_utf8_lossy(&data), true).into_owned().into_bytes();
+        if self.adapt == Adapt::Dark {
+            data = dark_picture(name, data);
         }
         Some(format!("data:{};base64,{}", mime(name), base64::engine::general_purpose::STANDARD.encode(data)))
     }
@@ -388,7 +388,7 @@ impl Inliner<'_> {
                     let value = entities(value);
                     let found = match local_name(&value) {
                         Some(name) => self.url(&name).or_else(|| Some(format!("missing:{name}"))),
-                        None if adapt == Adapt::Dark => adapt::data_svg(&value),
+                        None if adapt == Adapt::Dark => adapt::data_picture(&value),
                         None => None,
                     };
                     let mut safe = String::new();
@@ -478,7 +478,7 @@ impl Inliner<'_> {
                     let near = join(dir, &n);
                     self.url(&near).or_else(|| if near != n { self.url(&n) } else { None })
                 }
-                None if self.adapt == Adapt::Dark => adapt::data_svg(url),
+                None if self.adapt == Adapt::Dark => adapt::data_picture(url),
                 None => None,
             };
             match found {
@@ -523,7 +523,16 @@ pub fn served(name: &str, data: Vec<u8>, adapt: Adapt, dark: bool, folder: &str)
             let files = Files::Served("", folder.into());
             Inliner { files, left: 0, adapt, dark, depth: 0 }.css(&adapt::decode(&data), &join("", name)).into_bytes()
         }
-        "image/svg+xml" if adapt == Adapt::Dark => adapt::svg(&String::from_utf8_lossy(&data), true).into_owned().into_bytes(),
+        _ if adapt == Adapt::Dark => dark_picture(name, data),
+        _ => data,
+    }
+}
+
+/// A drawing in dark ink gets light for the dark theme; other files stay.
+fn dark_picture(name: &str, data: Vec<u8>) -> Vec<u8> {
+    match mime(name) {
+        "image/svg+xml" => adapt::svg(&String::from_utf8_lossy(&data), true).into_owned().into_bytes(),
+        "image/png" | "image/gif" => ink::light(&data).into_owned(),
         _ => data,
     }
 }

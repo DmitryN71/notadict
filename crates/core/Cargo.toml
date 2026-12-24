@@ -9,11 +9,13 @@ description = "Dictionary formats, index and search. No platform code."
 [dependencies]
 encoding_rs = "0.8"
 flate2 = "1"
+gif = { version = "0.14", default-features = false, features = ["std"] }
 lewton = { version = "0.10", default-features = false }
 lzokay = { version = "2.0.1", default-features = false, features = ["decompress"] }
 miniz_oxide = "0.9"
 ogg = "0.8"
 oxideav-speex = "0.0.13"
+png = "0.18"
 ripemd = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
