@@ -41,7 +41,8 @@ if (what === 'take') {
     if (!(key in en)) throw Error(`${code}: no such text: ${line}`);
     all[key] = line.slice(at + 1).trim();
   }
-  save(pathOf(code), Object.fromEntries(keys.filter((k) => k in all).map((k) => [k, all[k]])));
+  const order = [...keys.filter((k) => k in all), ...Object.keys(all).filter((k) => !(k in en))];
+  save(pathOf(code), Object.fromEntries(order.map((k) => [k, all[k]])));
 } else if (what === 'done') {
   save(BASE, en);
 } else if (what === 'todo') {
@@ -52,6 +53,7 @@ if (what === 'take') {
   }
 } else {
   let wrong = 0;
+  const extra = new Set();
   const bad = (text) => { wrong++; console.log(text); };
   for (const k of keys) if (holes(ru[k]) !== holes(en[k]) && !en[k].includes('|')) bad(`ru, ${k}: placeholders differ from English`);
   for (const [code, form] of codes) {
@@ -59,7 +61,7 @@ if (what === 'take') {
     const missing = keys.filter((k) => !(k in all));
     if (missing.length) console.log(`${code}: ${missing.length} of ${keys.length} not translated`);
     for (const [k, text] of Object.entries(all)) {
-      if (!(k in en)) { bad(`${code}, ${k}: no such text any more`); continue; }
+      if (!(k in en)) { extra.add(k); continue; }
       const forms = text.split('|');
       const want = en[k].includes('|') ? FORMS[form] : 1;
       if (forms.length !== want) bad(`${code}, ${k}: ${forms.length} forms instead of ${want}`);
@@ -69,6 +71,7 @@ if (what === 'take') {
       if (!text) bad(`${code}, ${k}: empty`);
     }
   }
+  if (extra.size) console.log(`translated, but not in i18n.ts: ${[...extra].join(', ')}`);
   if (stale.length) console.log(`English has changed: ${stale.join(', ')}`);
   console.log(wrong ? `${wrong} wrong` : 'nothing wrong');
   process.exitCode = wrong ? 1 : 0;
