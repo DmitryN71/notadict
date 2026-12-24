@@ -28,7 +28,7 @@
   let folderInput = $state<HTMLInputElement>();
   let fileInput = $state<HTMLInputElement>();
   let folders = $state<Folder[]>([]);
-  let morphology = $state<string[]>([]);
+  let morphology = $state<{ path: string; words: number }[]>([]);
   $effect(() => {
     // Whenever the list changes.
     void dicts.length;
@@ -190,7 +190,7 @@
       <p><Icon name="folder" /><span>{f.name}</span>
         <button class="icon" aria-label={t('forget', f.name)} onclick={() => forget(f)}><Icon name="close" /></button></p>
     {/each}
-    {#if morphology.length}<p class="morph">{t('morphology', morphology.map((m) => m.split('/').pop()!.replace(/\.aff$/i, '')).join(', '))}</p>{/if}
+    {#if morphology.length}<p class="morph">{t('morphology', morphology.map((m) => m.path.split('/').pop()!.replace(/\.aff$/i, '') + (m.words ? '' : ` (${t('morphologyBad')})`)).join(', '))}</p>{/if}
   </div>
 {/if}
 

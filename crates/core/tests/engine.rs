@@ -99,7 +99,9 @@ fn search_order_and_settings() {
     assert_eq!(s["words"].as_array().unwrap().len(), 5);
 
     // Inflected and unknown words.
-    assert_eq!(e.call("lookup", &json!({ "word": "colours" })).unwrap()["word"], "colour");
+    // No Hunspell dictionary here: the base form is offered, not opened.
+    assert_eq!(e.call("lookup", &json!({ "word": "colours" })).unwrap()["dicts"], json!([]));
+    assert_eq!(e.call("suggest", &json!({ "query": "colours" })).unwrap()["words"][0]["word"], "colour");
     let s = e.call("suggest", &json!({ "query": "colourz" })).unwrap();
     assert_eq!((s["similar"].as_bool(), s["words"][0]["word"].as_str()), (Some(true), Some("colour")));
     assert!(e.call("lookup", &json!({ "word": "zzz" })).unwrap()["dicts"].as_array().unwrap().is_empty());
@@ -202,9 +204,15 @@ fn languages_phrases_typos_and_forms() {
 
     // "cats" is a word in one dictionary and a form in the other.
     let r = call("lookup", json!({ "word": "cats" }));
-    let got: Vec<_> = r["dicts"].as_array().unwrap().iter().map(|d| d["word"].as_str().unwrap()).collect();
-    assert_eq!((got, r["word"].as_str()), (vec!["cats", "cat"], Some("cats")));
-    assert_eq!(call("lookup", json!({ "word": "собаки" }))["word"], "собака");
+    let got: Vec<_> = r["dicts"].as_array().unwrap().iter().map(|d| d["words"].clone()).collect();
+    assert_eq!((got, r["word"].as_str()), (vec![json!(["cats"]), json!(["cat"])], Some("cats")));
+    assert_eq!(r["bases"], json!([{ "word": "cat", "form": "en" }]));
+    let r = call("lookup", json!({ "word": "собаки" }));
+    assert_eq!((&r["word"], &r["bases"]), (&json!("собака"), &json!([{ "word": "собака", "form": "ru" }])));
+    // Without a dictionary of forms nothing is guessed, only offered as similar.
+    assert_eq!(call("lookup", json!({ "word": "doggest" }))["dicts"], json!([]));
+    assert_eq!(words(json!({ "query": "doggest" })), ["dog"]);
+    assert_eq!(call("morphology", json!({}))[0], json!({ "path": "en.aff", "words": 1 }));
 
     // The text of articles, once it is indexed.
     let texts = |q: &str, from: Value| call("texts", json!({ "query": q, "from": from, "limit": 1 }));
@@ -231,6 +239,33 @@ fn languages_phrases_typos_and_forms() {
     assert_eq!((get()["from"].as_str(), get()["own"].clone()), (Some("en"), Value::Null));
 
     assert_eq!(call("files", json!({ "id": one })), json!(["d/enru.dsl", "d/enru.dsl.files/a.png", "d/enru_abrv.dsl"]));
+}
+
+#[test]
+fn a_card_has_the_word_and_then_its_base_forms() {
+    let files = vec![
+        ("both.dsl", "#NAME \"Both\"\n\ngo\n\tидти\nwent\n\tпрошедшее\n"),
+        ("base.dsl", "#NAME \"Base\"\n\ngo\n\tходить\n"),
+        ("en_US.aff", "SET UTF-8\n"),
+        ("en_US.dic", "3\ngo\nwent\nwent st:go\n"),
+    ];
+    let e = Engine::new(Arc::new(Texts(files)), Arc::new(Mem::default()));
+    let call = |m: &str, a: Value| e.call(m, &a).unwrap();
+    for d in call("refresh", json!({})).as_array().unwrap() {
+        call("index", json!({ "id": d["id"] }));
+    }
+    let r = call("lookup", json!({ "word": "went" }));
+    let mut cards: Vec<_> = r["dicts"].as_array().unwrap().iter().map(|d| (d["name"].as_str().unwrap(), d["words"].clone())).collect();
+    cards.sort_by_key(|c| c.0);
+    assert_eq!(cards, [("Base", json!(["go"])), ("Both", json!(["went", "go"]))]);
+    assert_eq!((&r["word"], &r["bases"]), (&json!("went"), &json!([{ "word": "go", "form": "en_US" }])));
+    let both = r["dicts"].as_array().unwrap().iter().find(|d| d["name"] == "Both").unwrap();
+    for (method, field) in [("text", ""), ("article", "/html")] {
+        let page = call(method, json!({ "id": both["id"], "word": "went\ngo", "look": {} }));
+        let page = page.pointer(field).unwrap().as_str().unwrap();
+        let (own, base) = (page.find("прошедшее"), page.find("идти"));
+        assert!(own.is_some() && own < base, "{page}");
+    }
 }
 
 #[test]

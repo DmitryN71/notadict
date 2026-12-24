@@ -14,6 +14,8 @@ export const buttons = {
   note: ['note', 'noteAdd', 'noteText'],
   find: ['find', 'findOnPage', 'findShort'],
   copy: ['copy', 'copyWordAny', 'copyShort'],
+  copyArticle: ['copy', 'copyArticle', 'copyArticleShort'],
+  share: ['share', 'shareArticle', 'shareShort'],
   groups: ['books', 'groups', 'groupShort'],
   newTab: ['plus', 'tabNew', 'tabNewShort'],
   tabs: ['grid', 'tabsAll', 'tabs'],
@@ -54,7 +56,7 @@ export const places: Record<Place, {
     start: ['search', 'toc', 'speak', 'prev', 'more'],
     most: 7,
     locked: ['more'],
-    offer: ['search', 'toc', 'speak', 'prev', 'next', 'star', 'note', 'find', 'copy', 'groups', 'newTab', 'tabs', 'pageDown', 'pageUp', 'nextDict', 'prevDict',
+    offer: ['search', 'toc', 'speak', 'prev', 'next', 'star', 'note', 'find', 'copy', 'copyArticle', 'share', 'groups', 'newTab', 'tabs', 'pageDown', 'pageUp', 'nextDict', 'prevDict',
       'smaller', 'bigger', 'theme', 'paste', 'random', 'favorites', 'progress', 'dicts', 'settings', 'more'],
   },
   top: {
@@ -63,7 +65,7 @@ export const places: Record<Place, {
     start: ['groups', 'star'],
     most: 3,
     locked: [],
-    offer: ['groups', 'star', 'speak', 'toc', 'prev', 'next', 'note', 'find', 'copy', 'newTab', 'tabs', 'smaller', 'bigger', 'theme'],
+    offer: ['groups', 'star', 'speak', 'toc', 'prev', 'next', 'note', 'find', 'copy', 'copyArticle', 'share', 'newTab', 'tabs', 'smaller', 'bigger', 'theme'],
   },
   main: {
     name: 'barMain',
