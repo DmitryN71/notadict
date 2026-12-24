@@ -16,6 +16,7 @@ import DictsLink from './DictsLink.svelte';
 import HelpLink from './HelpLink.svelte';
 import History from './History.svelte';
 import Scale from './Scale.svelte';
+import TextsLink from './TextsLink.svelte';
 
 /** What settings can ask the app for. */
 export interface Host {
@@ -25,6 +26,7 @@ export interface Host {
   onclear: () => void;
   onsay: (text: string) => void;
   ondicts: () => void;
+  ontexts: () => void;
   onbars: () => void;
   onhelp: () => void;
 }
@@ -96,6 +98,7 @@ export const options: Option[] = [
   { part: 'bars', name: 'setHideBars', find: 'findHideBars', kind: 'toggle', key: 'hideBars' },
 
   { part: 'search', name: 'groupsManage', find: 'findDicts', kind: 'view', view: DictsLink },
+  { part: 'search', name: 'texts', about: 'textsHow', find: 'findTexts', kind: 'view', view: TextsLink },
   { part: 'search', name: 'setDeep', about: 'setDeepAbout', kind: 'choose', key: 'deep', choices: () => [[0, t('no')], ...numbers(1, 2, 3, 4, 5, 6, 7, 8, 9)] },
   { part: 'search', name: 'setMatches', find: 'findMatches', kind: 'choose', key: 'matches', choices: () => numbers(20, 50, 100, 200, 500) },
   { part: 'search', name: 'setPopupFull', about: 'setPopupFullAbout', find: 'findPopup', when: android, kind: 'toggle', key: 'popupFull' },
