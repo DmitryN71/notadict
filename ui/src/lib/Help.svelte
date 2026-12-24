@@ -8,7 +8,7 @@
   const lines: [IconName, Key, Key][] = $derived([
     ['search', 'helpType', 'helpTypeAbout'],
     ...(prefs.tapWord ? [['touch', 'helpTap', 'helpTapAbout'] as [IconName, Key, Key]] : []),
-    ...(prefs.holdTab ? [['plus', 'helpHold', 'helpHoldAbout'] as [IconName, Key, Key]] : []),
+    prefs.holdTab ? ['plus', 'helpHold', 'helpHoldAbout'] : ['touch', 'helpHold', 'helpHoldSelect'],
     ['back', 'helpBack', 'helpBackAbout'],
     ['more', 'helpMore', 'helpMoreAbout'],
   ]);
