@@ -7,7 +7,7 @@
   import { t } from './i18n';
   import NoteCard from './NoteCard.svelte';
   import type { WordPage } from './page.svelte';
-  import { closed, prefs, store, type Look } from './settings.svelte';
+  import { closed, lookOf, prefs, store, type Look } from './settings.svelte';
   import Sites from './Sites.svelte';
 
   let { page, active, dark, looks, finding, mark, onmessage, onmove, onopen, onall, onnote, similar }: {
@@ -131,7 +131,7 @@
     {#if found.dicts.length}
       {#if found.word !== page.word}<p class="hint">{t('baseForm', page.word)}</p>{/if}
       {#each shown as d, i (d.id)}
-        <Card id={d.id} name={d.name} word={d.word} look={looks} scale={prefs.scale} colored={prefs.colored} {dark} eager={i < 3 || !!finding}
+        <Card id={d.id} name={d.name} word={d.word} look={lookOf(d.id, looks)} scale={prefs.scale} zoom={prefs.views[d.id]?.scale} colored={prefs.colored} {dark} eager={i < 3 || !!finding}
           {finding} mark={mark?.id === d.id ? mark.index : -1} bind:open={() => isOpen(d.id, i), (v) => toggle(d.id, i, v)} onmessage={receive} {onsize} />
       {/each}
       {#if shown.length < found.dicts.length}

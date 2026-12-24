@@ -18,13 +18,15 @@
     | { type: 'found'; id: string; count: number }
     | { type: 'voice'; id: string; name: string };
 
-  let { id, name, word, dark, look, scale, colored, eager, finding, mark, open = $bindable(), onmessage, onsize }: {
+  let { id, name, word, dark, look, scale: common, zoom = 100, colored, eager, finding, mark, open = $bindable(), onmessage, onsize }: {
     id: string;
     name: string;
     word: string;
     dark: boolean;
     look: Omit<Look, 'scale'>;
     scale: number;
+    /** Size of its text in percent of the common one. */
+    zoom?: number;
     /** A colour of its own for the heading. */
     colored: boolean;
     eager: boolean;
@@ -36,6 +38,8 @@
     onmessage: (m: FrameMessage) => void;
     onsize: () => void;
   } = $props();
+
+  let scale = $derived(Math.round((common * zoom) / 100));
 
   let card: HTMLElement;
   let frame = $state<HTMLIFrameElement>();
@@ -108,9 +112,10 @@
       if (m.text === finding || !m.count) onmessage({ type: 'found', id, count: m.count });
       if (mark >= 0) send({ type: 'mark', index: mark });
     }
+    else if (m.type === 'scale') onmessage({ type: 'scale', value: Math.min(300, Math.max(50, Math.round((m.value * 20) / zoom) * 5)) });
     else if (m.type === 'failed') error = m.text;
     else if (m.type === 'sound') void sound(m.name);
-    else if (m.type === 'lookup' || m.type === 'open' || m.type === 'select' || m.type === 'scale' || m.type === 'touch') onmessage(m);
+    else if (m.type === 'lookup' || m.type === 'open' || m.type === 'select' || m.type === 'touch') onmessage(m);
   }
 
   async function sound(file: string) {

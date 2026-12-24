@@ -25,6 +25,13 @@ export interface Palette {
   card?: string;
   accent?: string;
 }
+/** How articles of one dictionary differ from the rest. What is missing is as for all. */
+export interface View {
+  colors?: number;
+  /** In percent of the common size. */
+  scale?: number;
+  css?: string;
+}
 const defaults = {
   theme: '' as 'light' | 'dark' | '',
   scale: 100,
@@ -65,6 +72,8 @@ const defaults = {
   tabsBehind: true,
   /** Web pages about a word; its place in the address is %GDWORD%, as in GoldenDict. */
   sites: [] as Site[],
+  /** By ids of dictionaries. */
+  views: {} as Record<string, View>,
   cssLight: '',
   cssDark: '',
   light: {} as Palette,
@@ -121,5 +130,10 @@ export function look(dark: boolean) {
     hold: prefs.holdTab,
     css: (prefs.reader ? `:root{--lutra-fg:${dark ? '#fff' : '#000'}!important;--lutra-dim:${dark ? '#ccc' : '#333'}!important}*{transition:none!important;animation:none!important}` : '') + (accent ? `:root{--lutra-link:${accent}!important}` : '') + (dark ? prefs.cssDark : prefs.cssLight),
   };
+}
+/** The common look with what was chosen for one dictionary. */
+export function lookOf<T extends Omit<Look, 'scale'>>(id: string, all: T): T {
+  const v = prefs.views[id];
+  return v ? { ...all, colors: v.colors ?? all.colors, css: v.css ? `${all.css}\n${v.css}` : all.css } : all;
 }
 export type Look = ReturnType<typeof look> & { scale: number };
