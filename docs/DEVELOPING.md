@@ -35,6 +35,8 @@ The APK is not signed. Android accepts an update only with the same key as befor
 
 After a change of dependencies run `node scripts/licenses.mjs`: it collects the texts of licences for the app and refuses what does not fit the GPL 3.
 
+The icon is drawn in `src-tauri/icons/source`. After a change copy `icon.svg` there to `ui/public/icon.svg` and run `npx tauri icon src-tauri/icons/source/icon.json`: it makes all sizes, for Android in `src-tauri/gen/android`.
+
 ## Checking
 
 ```sh
