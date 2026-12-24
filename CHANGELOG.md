@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.2
+
+- Your own JavaScript for articles, next to your own CSS: one script for all dictionaries (Settings → Articles) and one for each dictionary ("Look of articles"). It is off until you turn it on, and loading a backup turns it off again. What a script can and cannot do is in `docs/STYLES.md`.
+- Articles can no longer take their frame to a site, and open a site in the browser only right after a touch.
+
 ## 0.7.1
 
 The first public version, under the GNU GPL 3 or later.
