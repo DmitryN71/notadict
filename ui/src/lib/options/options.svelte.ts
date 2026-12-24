@@ -14,6 +14,7 @@ import Backup from './Backup.svelte';
 import Colors from './Colors.svelte';
 import Css from './Css.svelte';
 import DictsLink from './DictsLink.svelte';
+import Js from './Js.svelte';
 import HelpLink from './HelpLink.svelte';
 import History from './History.svelte';
 import Scale from './Scale.svelte';
@@ -82,6 +83,7 @@ export const options: Option[] = [
   { part: 'article', name: 'setColored', about: 'setColoredAbout', kind: 'toggle', key: 'colored' },
   { part: 'article', name: 'setStress', about: 'setStressAbout', kind: 'toggle', key: 'stress' },
   { part: 'article', name: 'customCss', about: 'customCssAbout', find: 'findCss', kind: 'view', view: Css, block: true },
+  { part: 'article', name: 'customJs', about: 'customJsAbout', find: 'findJs', kind: 'view', view: Js, block: true },
 
   { part: 'touch', name: 'setTap', about: 'setTapAbout', find: 'findTap', kind: 'toggle', key: 'tapWord' },
   { part: 'touch', name: 'setHoldTab', about: () => (prefs.holdTab ? 'setHoldTabOn' : 'setHoldTabOff'), find: 'findHold', kind: 'toggle', key: 'holdTab' },

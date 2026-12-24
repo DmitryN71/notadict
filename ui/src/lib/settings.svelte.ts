@@ -37,6 +37,7 @@ export interface View {
   /** In percent of the common size. */
   scale?: number;
   css?: string;
+  js?: string;
 }
 const eink = /boox|onyx|pocketbook|likebook|meebook|inkbook|tolino|kobo|kindle|nook|bigme|dasung|boyue/i.test(navigator.userAgent);
 const defaults = {
@@ -91,6 +92,10 @@ const defaults = {
   views: {} as Record<string, View>,
   cssLight: '',
   cssDark: '',
+  /** Whether scripts of the reader run in articles at all. */
+  scripts: false,
+  /** The one for all dictionaries. */
+  js: '',
   light: {} as Palette,
   dark: {} as Palette,
 };
@@ -153,11 +158,18 @@ export function look(dark: boolean) {
     tap: prefs.tapWord,
     hold: prefs.holdTab,
     css: (prefs.reader ? `:root{--notadict-fg:${dark ? '#fff' : '#000'}!important;--notadict-dim:${dark ? '#ccc' : '#333'}!important}*{transition:none!important;animation:none!important}` : '') + (accent ? `:root{--notadict-link:${accent}!important}` : '') + (dark ? prefs.cssDark : prefs.cssLight),
+    js: prefs.scripts && prefs.js.trim() ? [prefs.js] : [],
   };
 }
 /** The common look with what was chosen for one dictionary. */
 export function lookOf<T extends Omit<Look, 'scale'>>(id: string, all: T): T {
   const v = prefs.views[id];
-  return v ? { ...all, colors: v.colors ?? all.colors, css: v.css ? `${all.css}\n${v.css}` : all.css } : all;
+  if (!v) return all;
+  return {
+    ...all,
+    colors: v.colors ?? all.colors,
+    css: v.css ? `${all.css}\n${v.css}` : all.css,
+    js: prefs.scripts && v.js ? [...all.js, v.js] : all.js,
+  };
 }
 export type Look = ReturnType<typeof look> & { scale: number };

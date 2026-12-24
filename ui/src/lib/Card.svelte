@@ -74,9 +74,11 @@
     let stale = false;
     ready = false;
     error = '';
-    if (backend.page) return void (src = backend.page(id, word, { ...look, scale: untrack(() => scale) }));
+    const page = backend.page?.(id, word, { ...look, scale: untrack(() => scale) });
+    // Long styles and scripts of the reader do not fit into an address.
+    if (page && page.length < 60000) return void ([src, html] = [page, '']);
     backend.call('article', { id, word, look: { ...look, scale: untrack(() => scale) } }).then(
-      (a) => !stale && (html = a.html),
+      (a) => !stale && ([src, html] = ['', a.html]),
       (e) => !stale && (error = String(e)),
     );
     return () => (stale = true);
@@ -101,8 +103,10 @@
   function receive(e: MessageEvent) {
     if (!frame || e.source !== frame.contentWindow) return;
     const m = e.data;
+    // Scripts of dictionaries and of the reader can send anything.
+    if (!m || typeof m !== 'object') return;
     if (m.type === 'size') {
-      if (!m.height) return;
+      if (!(m.height > 0)) return;
       height = m.height;
       onsize();
     } else if (m.type === 'ready') {
@@ -114,10 +118,15 @@
       if (m.text === finding || !m.count) onmessage({ type: 'found', id, count: m.count });
       if (mark >= 0) send({ type: 'mark', index: mark });
     }
-    else if (m.type === 'scale') onmessage({ type: 'scale', value: Math.min(300, Math.max(50, Math.round((m.value * 20) / zoom) * 5)) });
-    else if (m.type === 'failed') error = m.text;
+    else if (m.type === 'scale' && m.value > 0) onmessage({ type: 'scale', value: Math.min(300, Math.max(50, Math.round((m.value * 20) / zoom) * 5)) });
+    else if (m.type === 'failed') error = String(m.text);
+    else if (m.type === 'mistake') error = t('jsMistake', String(m.text).slice(0, 300));
     else if (m.type === 'sound') void sound(m.name);
-    else if (m.type === 'lookup' || m.type === 'open' || m.type === 'select' || m.type === 'touch') onmessage(m);
+    else if (m.type === 'open') {
+      // Only when the reader has just touched something: a script could send what it has read to a site.
+      if (typeof m.url === 'string' && navigator.userActivation?.isActive !== false) onmessage(m);
+    }
+    else if (m.type === 'lookup' ? typeof m.word === 'string' : m.type === 'select' ? typeof m.text === 'string' : m.type === 'touch') onmessage(m);
   }
 
   async function sound(file: string) {

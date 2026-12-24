@@ -1,4 +1,4 @@
-# CSS of dictionaries and your own CSS
+# CSS of dictionaries, your own CSS and JavaScript
 
 ## What a dictionary brings
 
@@ -42,3 +42,25 @@ The app sets these variables on the root of every article:
 | `--notadict-line` | lines between articles |
 
 Attributes of the root element tell more: `data-theme` (`light` or `dark`) and `data-format` (`mdx`, `dsl` and so on).
+
+## Your own JavaScript
+
+Off until you turn it on: Settings → Articles → Your own JavaScript for articles. There is one script for all articles, and one for each dictionary in its "Look of articles". Loading a backup turns scripts off again, because the file may come from someone else.
+
+Scripts run at the end of the page, the common one first, before `DOMContentLoaded`. A mistake is shown above the article with its line. For example, to open everything a dictionary has folded:
+
+```js
+document.querySelectorAll('details').forEach((d) => (d.open = true));
+```
+
+A script has the same rights as the scripts of the dictionary, no more. It can read and change its own article. It cannot:
+
+- call the app, read your files, favourites or notes;
+- see articles of other dictionaries;
+- load anything from the internet by usual means, or take its frame to a site;
+- show system dialogs or keep data;
+- open a site in the browser on its own, unless you have touched the app a moment before.
+
+One gap is known: browsers have no way to forbid WebRTC to a page. The app removes it, but a script written to get around that could send out the text of the article and the words you look up in that dictionary.
+
+It can still look up words and get in the way: a script that never ends freezes the app. Then start the app again and turn scripts off before opening an article. Paste only code you trust.

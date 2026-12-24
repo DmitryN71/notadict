@@ -24,7 +24,7 @@ Then choose the folder with your dictionaries in the app.
 - **Sorts dictionaries into groups**, each with an order of its own.
 - **Shows words over other apps**: from the menu of selected text, "Share", and requests of book readers. The small window can stand at the top or at the bottom, so that it does not cover the word.
 - **Helps to learn**: favourites, your own translations and notes, spaced repetition, reading a text word by word, statistics, cards for Anki.
-- **Fits the hand**: buttons on the bars can be added, removed and moved; every dictionary can have its own colours, text size and CSS.
+- **Fits the hand**: buttons on the bars can be added, removed and moved; every dictionary can have its own colours, text size, CSS and JavaScript.
 - **Works on e-readers**: a black and white mode without animation, with arrows at the sides and volume keys to turn pages.
 - **Speaks 30 languages**, right-to-left ones included.
 - **Saves** favourites, notes, statistics and settings into one file.

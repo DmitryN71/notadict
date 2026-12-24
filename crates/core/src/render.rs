@@ -40,10 +40,13 @@ pub struct Look {
     pub hold: bool,
     /// The user's own style sheet, last in the page.
     pub css: String,
+    /// The user's own scripts, after everything else. Each one stands alone, so
+    /// that a mistake in one does not stop the next.
+    pub js: Vec<String>,
 }
 impl Default for Look {
     fn default() -> Self {
-        Look { dark: false, scale: 100, condensed: false, extra: true, stress: false, colors: 1, tap: false, hold: false, css: String::new() }
+        Look { dark: false, scale: 100, condensed: false, extra: true, stress: false, colors: 1, tap: false, hold: false, css: String::new(), js: vec![] }
     }
 }
 
@@ -100,12 +103,33 @@ pub fn page(format: &str, articles: &[String], look: &Look, files: Files) -> Str
         css => format!("<style>{}</style>", adapt::scheme(css, look.dark).replace("</", "<\\/")),
     };
     let zoom = look.scale.clamp(25, 500);
-    format!(
+    let mut page = format!(
         "<!doctype html><html {attrs}><head><meta charset=\"utf-8\">\
          <meta http-equiv=\"Content-Security-Policy\" content=\"{policy}\">\
          <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
-         <style>{FRAME_CSS}{markup}</style><script>{FRAME_JS}</script></head><body style=\"zoom:{zoom}%\">{body}{user}</body></html>"
-    )
+         <style>{FRAME_CSS}{markup}</style><script>{FRAME_JS}</script></head><body style=\"zoom:{zoom}%\">{body}{user}"
+    );
+    for js in look.js.iter().filter(|js| !js.trim().is_empty()) {
+        // The name tells the page whose mistakes to show, and where the script begins.
+        let above = page.matches('\n').count() + 1;
+        page.push_str(&own_script(js, above));
+    }
+    page + "</body></html>"
+}
+
+/// A script of the user, with so many lines of the page above it.
+fn own_script(js: &str, above: usize) -> String {
+    let mut out = String::from("<script>\n");
+    let mut rest = js;
+    // These would end the element, or hide its end.
+    while let Some(at) = rest.find('<') {
+        let (before, tail) = rest.split_at(at);
+        out.push_str(before);
+        let starts = |s: &str| tail.get(..s.len()).is_some_and(|t| t.eq_ignore_ascii_case(s));
+        out.push_str(if starts("</script") || starts("<!--") { "<\\" } else { "<" });
+        rest = &tail[1..];
+    }
+    out + rest + &format!("\n//# sourceURL=user-{above}.js\n</script>")
 }
 
 pub fn mime(name: &str) -> &'static str {
@@ -585,6 +609,22 @@ mod tests {
         assert!(!page("MDX").contains(".opt{display:none}") && !page("MDX").contains(" data-markup"));
         let look = Look { dark: true, css: "@media (prefers-color-scheme:dark){a{b:c}}".into(), ..Look::default() };
         assert!(super::page("MDX", &[], &look, Files::Embedded(&nothing)).contains("@media (min-width:0){a{b:c}}"));
+    }
+
+    #[test]
+    fn scripts_of_the_user() {
+        let nothing = |_: &str| None;
+        let page = |js: &[&str]| {
+            let look = Look { js: js.iter().map(|s| s.to_string()).collect(), ..Look::default() };
+            super::page("MDX", &["x".into()], &look, Files::Embedded(&nothing))
+        };
+        assert_eq!(page(&[]), page(&[" "]));
+        assert!(!page(&[]).contains("sourceURL"));
+        let two = page(&["a<b", "c"]);
+        let above = two.split("<script>\na<b").next().unwrap().matches('\n').count() + 1;
+        let own = |above| format!("\n//# sourceURL=user-{above}.js\n</script>");
+        assert!(two.ends_with(&format!("x</article><script>\na<b{}<script>\nc{}</body></html>", own(above), own(above + 4 - 1))), "{two}");
+        assert!(page(&["'</SCRIPT><!--ё'"]).contains("<script>\n'<\\/SCRIPT><\\!--ё'"));
     }
 
     #[test]

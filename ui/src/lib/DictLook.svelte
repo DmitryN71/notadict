@@ -7,6 +7,7 @@
 
   let view = $derived<View>(prefs.views[id] ?? {});
   let css = $derived(view.css ?? '');
+  let js = $derived(view.js ?? '');
   let changed = $derived(Object.keys(view).length > 0);
 
   function set(of: string, part: View) {
@@ -15,18 +16,25 @@
     if (next.colors === undefined) delete next.colors;
     if (!next.scale || next.scale === 100) delete next.scale;
     if (!next.css?.trim()) delete next.css;
+    if (!next.js?.trim()) delete next.js;
     if (Object.keys(next).length) prefs.views[of] = next;
     else delete prefs.views[of];
   }
   // Open articles load anew after a change, so not on every letter.
   let wait = 0;
-  function type(text: string) {
+  let typed: View = {};
+  function type(part: View) {
     const of = id;
     clearTimeout(wait);
-    wait = window.setTimeout(() => set(of, { css: text }), 500);
+    typed = { ...typed, ...part };
+    wait = window.setTimeout(() => {
+      set(of, typed);
+      typed = {};
+    }, 500);
   }
   function reset() {
     clearTimeout(wait);
+    typed = {};
     delete prefs.views[id];
   }
 </script>
@@ -49,8 +57,15 @@
   <label>
     <span>{t('viewCss')}<small>{t('viewCssAbout')}</small></span>
     <textarea rows="5" spellcheck="false" autocapitalize="off" placeholder={'a { color: #304ffe }\n@media (prefers-color-scheme: dark) {\n  a { color: #9fc2ff }\n}'}
-      value={css} oninput={(e) => type(e.currentTarget.value)}></textarea>
+      value={css} oninput={(e) => type({ css: e.currentTarget.value })}></textarea>
   </label>
+  {#if prefs.scripts}
+    <label>
+      <span>{t('viewJs')}<small>{t('viewJsAbout')}</small></span>
+      <textarea rows="5" spellcheck="false" autocapitalize="off" dir="ltr" placeholder={"document.querySelectorAll('details')\n  .forEach((d) => (d.open = true));"}
+        value={js} oninput={(e) => type({ js: e.currentTarget.value })}></textarea>
+    </label>
+  {/if}
   {#if changed}<button onclick={reset}>{t('viewReset')}</button>{/if}
 </details>
 

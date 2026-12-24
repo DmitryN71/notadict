@@ -5,6 +5,18 @@
   /** Classes of characters came with WebView 64. */
   const known = (pattern, flags, instead) => { try { return new RegExp(pattern, flags); } catch (e) { return instead; } };
 
+  // The policy of the page does not cover calls between browsers, which reach the network too.
+  // A script that tries hard still finds them in a frame of its own.
+  for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection']) if (name in window) {
+    Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false });
+  }
+
+  // A phone has no console to look for mistakes in one's own script.
+  addEventListener('error', (e) => {
+    const own = /user-(\d+)\.js$/.exec(e.filename || '');
+    if (own) post({ type: 'mistake', text: `${e.message} (${e.lineno - own[1]}:${e.colno})` });
+  });
+
   // ---- Links
   const text = (s) => { try { return decodeURIComponent(s); } catch (e) { return s; } };
   /** The word and the place on its page that a link leads to; null for other links. */
