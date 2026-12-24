@@ -2,6 +2,8 @@
     <!-- Base application theme. -->
     <style name="Theme.dict_app" parent="Theme.Material3.DayNight.NoActionBar">
         <!-- For the system's own dialogs. -->
+        <!-- What is seen before the page is drawn. -->
+        <item name="android:windowBackground">@color/paper</item>
         <item name="colorPrimary">#12655F</item>
         <item name="colorAccent">#12655F</item>
         <item name="colorSecondary">#12655F</item>

@@ -1,13 +1,42 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { prefs } from './settings.svelte';
   let { title = '', onclose, children }: { title?: string; onclose: () => void; children: Snippet } = $props();
   let sheet: HTMLElement;
   $effect(() => sheet.focus());
+
+  // Pulled down by its top, it closes, as sheets of the system do.
+  let from: number | undefined;
+  let since = 0;
+  let pulled = $state(0);
+  let held = $state(false);
+  function down(e: PointerEvent) {
+    if (prefs.reader || !e.isPrimary || e.button) return;
+    from = e.clientY;
+    since = e.timeStamp;
+    held = true;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  }
+  function move(e: PointerEvent) {
+    if (from !== undefined) pulled = Math.max(0, e.clientY - from);
+  }
+  function up(e: PointerEvent) {
+    if (from === undefined) return;
+    from = undefined;
+    held = false;
+    const fast = pulled > 24 && pulled / (e.timeStamp - since) > 0.5;
+    if (e.type === 'pointerup' && (pulled > 96 || fast)) onclose();
+    else pulled = 0;
+  }
 </script>
 
 <div class="shade" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()}>
-  <div class="sheet" bind:this={sheet} role="dialog" aria-modal="true" aria-label={title} tabindex="-1">
-    {#if title}<h2 dir="auto">{title}</h2>{/if}
+  <div class={['sheet', { held }]} bind:this={sheet} role="dialog" aria-modal="true" aria-label={title} tabindex="-1"
+    style:transform={pulled ? `translateY(${pulled}px)` : null}>
+    <div class="top" role="presentation" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
+      {#if !prefs.reader}<i></i>{/if}
+      {#if title}<h2 dir="auto">{title}</h2>{/if}
+    </div>
     {@render children()}
   </div>
 </div>
@@ -31,13 +60,35 @@
     overscroll-behavior: contain;
     background: var(--card);
     border-radius: 24px 24px 0 0;
-    padding: 12px 0 12px;
-    padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+    padding: 0 0 12px;
+    padding: 0 0 calc(12px + env(safe-area-inset-bottom));
+    transition: transform 0.18s ease-out;
     animation: rise 0.18s ease-out;
     outline: 0;
   }
+  .sheet.held {
+    transition: none;
+  }
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    min-height: 12px;
+    padding-top: 10px;
+    background: var(--card);
+    touch-action: none;
+  }
+  i {
+    display: block;
+    width: 32px;
+    height: 4px;
+    margin: 0 auto 10px;
+    border-radius: 2px;
+    background: var(--off);
+  }
   h2 {
-    margin: 6px 24px 10px;
+    margin: 0;
+    padding: 4px 24px 10px;
     font-size: 18px;
   }
   @media (min-width: 900px) {

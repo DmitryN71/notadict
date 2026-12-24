@@ -13,6 +13,7 @@
   import { drop, favorites, keep, kept } from './lib/favorites.svelte';
   import Favorites from './lib/Favorites.svelte';
   import { fit } from './lib/fit';
+  import Grip from './lib/Grip.svelte';
   import GroupPick from './lib/GroupPick.svelte';
   import { group, muted, within } from './lib/groups.svelte';
   import Headwords from './lib/Headwords.svelte';
@@ -74,6 +75,7 @@
   let noting = $state('');
   /** A small window over another app. */
   let popup = $state(false);
+  let side = $state<Start['side']>();
 
   const system = matchMedia('(prefers-color-scheme: dark)');
   let systemDark = $state(system.matches);
@@ -639,6 +641,7 @@
   void backend.start().catch(() => ({}) as Start).then(async (start) => {
     if (start.popup) {
       popup = true;
+      side = start.side;
       tabs = [];
       tab = 0;
     }
@@ -827,6 +830,7 @@
 {/snippet}
 
 <div class={['app', { wide, floating: prefs.hideBars && screen.at === 'word', away: !bars && !overlay }]}>
+  {#if side}<Grip bind:side />{/if}
   {#if head || overlay === 'find'}<header>
     {#if overlay === 'find'}
       <form onsubmit={(e) => { e.preventDefault(); seek(1); }} role="search">
@@ -916,7 +920,10 @@
   </div>
 
   {#if selection && screen.at === 'word' && !overlay}
-    <button class="pick" onclick={(e) => open(selection, e)}><Icon name="search" /><span>{t('find', selection.length > 40 ? selection.slice(0, 40) + '…' : selection)}</span></button>
+    <div class="pick">
+      <button onclick={(e) => open(selection, e)}><Icon name="search" /><span>{t('find', selection)}</span></button>
+      {#if !popup}<button class="aside" aria-label={t('findAside')} onclick={() => { const word = selection; selection = ''; open(word, true); }}><Icon name="plus" /></button>{/if}
+    </div>
   {/if}
   {#if notice}
     <p class="notice" role="status">{notice.text}{#if notice.action}<button onclick={() => { const run = notice!.action!.run; notice = undefined; run(); }}>{notice.action.label}</button>{/if}</p>
@@ -1387,19 +1394,33 @@
     z-index: 2;
     box-shadow: 0 4px 16px #0004;
   }
-  .pick > :global(svg) {
-    margin-right: 8px;
-  }
   .pick {
     display: flex;
-    align-items: center;
-    min-height: 48px;
-    padding: 0 20px 0 16px;
     border-radius: 24px;
     background: var(--accent);
     color: var(--on-accent);
     font-weight: 600;
     white-space: nowrap;
+  }
+  .pick button {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    height: 48px;
+    padding: 0 20px 0 16px;
+  }
+  .pick button:active {
+    opacity: 0.7;
+  }
+  .pick span {
+    margin-left: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pick .aside {
+    flex: none;
+    padding: 0 16px 0 12px;
+    box-shadow: inset 1px 0 0 #8886;
   }
   .notice {
     padding: 12px 20px;

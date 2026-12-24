@@ -1,6 +1,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. -->
     <style name="Theme.dict_app" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- What is seen before the page is drawn. -->
+        <item name="android:windowBackground">@color/paper</item>
         <item name="colorPrimary">#7FD1C8</item>
         <item name="colorAccent">#7FD1C8</item>
         <item name="colorSecondary">#7FD1C8</item>

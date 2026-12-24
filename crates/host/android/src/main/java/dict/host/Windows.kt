@@ -1,20 +1,28 @@
 package dict.host
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Outline
+import android.graphics.Point
 import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import android.view.Window
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -50,6 +58,16 @@ fun turnPage(activity: Activity, event: KeyEvent): Boolean {
     return true
 }
 
+/** Nobody else frees a closed page, and a reader may open hundreds of them. */
+fun release(activity: Activity) {
+    val page = pages.remove(activity) ?: return
+    // Tauri still says goodbye to it.
+    Handler(Looper.getMainLooper()).postDelayed({
+        (page.parent as? ViewGroup)?.removeView(page)
+        page.destroy()
+    }, 500)
+}
+
 /** What every window with the interface needs. */
 fun prepare(activity: Activity, webView: WebView) {
     // Sounds start after a tap in an article frame, which the page itself
@@ -57,6 +75,12 @@ fun prepare(activity: Activity, webView: WebView) {
     webView.settings.mediaPlaybackRequiresUserGesture = false
     // Android darkens the whole page after a key on a real keyboard.
     if (Build.VERSION.SDK_INT >= 26) webView.defaultFocusHighlightEnabled = false
+
+    // Until the page is drawn there would be a white flash.
+    val night = paperKey(activity) == "paperNight"
+    val paper = settings(activity).getInt(paperKey(activity), Color.parseColor(if (night) "#141615" else "#f5f3ef"))
+    webView.setBackgroundColor(paper)
+    activity.window.decorView.setBackgroundColor(paper)
 
     // The window is drawn under the system bars. Older WebViews do not tell
     // the page about them, so the space is taken here.
@@ -68,10 +92,19 @@ fun prepare(activity: Activity, webView: WebView) {
         v.setPadding(b.left, b.top, b.right, b.bottom)
         WindowInsetsCompat.CONSUMED
     }
+    // The system may have left room for the keyboard already, so only the whole window hears of it.
+    if (activity is Popup) ViewCompat.setOnApplyWindowInsetsListener(activity.window.decorView) { v, insets ->
+        val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom > insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+        if (keyboard != (typing[activity] ?: false)) {
+            typing[activity] = keyboard
+            v.post { shape(activity) }
+        }
+        ViewCompat.onApplyWindowInsets(v, insets)
+    }
     // They may have been handed out before the page was ready.
-    ViewCompat.requestApplyInsets(content)
+    ViewCompat.requestApplyInsets(activity.window.decorView)
     pages[activity] = webView
-    pinch(webView)
+    touches(activity, webView)
     takeBack(activity, webView)
 }
 
@@ -99,11 +132,13 @@ fun takeBack(activity: Activity, webView: WebView) {
  * ScaleGestureDetector would only notice fingers that are 27 mm apart.
  */
 @SuppressLint("ClickableViewAccessibility")
-private fun pinch(webView: WebView) {
+private fun touches(activity: Activity, webView: WebView) {
+    val drag = Drag(activity, webView)
     val slop = ViewConfiguration.get(webView.context).scaledTouchSlop
     var start = 0f
     var taken = false
     webView.setOnTouchListener { view, e ->
+        if (drag.take(e)) return@setOnTouchListener true
         val span = if (e.pointerCount == 2) hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1)) else 0f
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -116,9 +151,7 @@ private fun pinch(webView: WebView) {
                     taken = true
                     start = span
                     // The page must not scroll meanwhile.
-                    val cancel = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
-                    view.onTouchEvent(cancel)
-                    cancel.recycle()
+                    cancel(view, e)
                     webView.evaluateJavascript("window.pinch && pinch(0)", null)
                 }
                 if (taken) webView.evaluateJavascript("window.pinch && pinch(${span / start})", null)
@@ -130,42 +163,111 @@ private fun pinch(webView: WebView) {
     }
 }
 
-/** Height of the bar with system buttons at the bottom of the screen. */
-private fun buttons(activity: Activity): Int {
-    if (Build.VERSION.SDK_INT >= 30) {
-        return activity.windowManager.currentWindowMetrics.windowInsets.getInsets(WindowInsets.Type.navigationBars()).bottom
-    }
-    val id = activity.resources.getIdentifier("navigation_bar_height", "dimen", "android")
-    return if (id > 0) activity.resources.getDimensionPixelSize(id) else 0
+/** Set on the intent of a popup that the user has moved to the other side. */
+private const val SIDE = "side"
+
+/** Popups that stand by the keyboard: while it is there, they take all the room above it. */
+private val typing = WeakHashMap<Activity, Boolean>()
+
+/** Whether the user or the reader wants words from other apps on the whole screen. */
+private fun isFull(activity: Activity): Boolean {
+    val intent = activity.intent
+    // Readers in full screen say so along with the place, meaning only the bar with the clock.
+    val placed = intent.hasExtra("EXTRA_GRAVITY") || intent.hasExtra("EXTRA_HEIGHT")
+    return settings(activity).getBoolean("popupFull", false) || (!placed && intent.getBooleanExtra("EXTRA_FULLSCREEN", false))
 }
 
 /**
- * Size and place of the popup. Readers that know the ColorDict interface say
- * themselves where they want it.
+ * The side of the screen that a reader asked for, or null when it did not.
+ * The menu of selected text and "Share" tell nothing but the text. Librera asks
+ * for three quarters of the screen from the bottom wherever the word is; those
+ * who think of the word, as FBReader does, never want that much.
+ */
+private fun asked(activity: Activity): Boolean? {
+    val intent = activity.intent
+    if (intent.getIntExtra("EXTRA_HEIGHT", 0) > screen(activity).height * 0.7) return null
+    return when (intent.getIntExtra("EXTRA_GRAVITY", 0) and Gravity.VERTICAL_GRAVITY_MASK) {
+        Gravity.TOP -> true
+        Gravity.BOTTOM -> false
+        else -> null
+    }
+}
+
+private fun moved(activity: Activity) = activity.intent.run { if (hasExtra(SIDE)) getBooleanExtra(SIDE, false) else null }
+
+/** Whether a popup stands at the top; null when it takes the whole screen. */
+internal fun side(activity: Activity): Boolean? = when {
+    activity !is Popup || isFull(activity) -> null
+    else -> moved(activity) ?: asked(activity) ?: settings(activity).getBoolean("popupTop", false)
+}
+
+/** The screen with its bars: at the top with the clock, at the bottom with the buttons. */
+private class Screen(val width: Int, val height: Int, val top: Int, val bottom: Int)
+
+@Suppress("DEPRECATION")
+private fun screen(activity: Activity): Screen {
+    if (Build.VERSION.SDK_INT >= 30) {
+        val m = activity.windowManager.currentWindowMetrics
+        // Not those of the window: a small one has no bars over it.
+        val bars = activity.windowManager.maximumWindowMetrics.windowInsets
+            .getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+        return Screen(m.bounds.width(), m.bounds.height(), bars.top, bars.bottom)
+    }
+    val res = activity.resources
+    fun bar(name: String) = res.getIdentifier(name, "dimen", "android").let { if (it > 0) res.getDimensionPixelSize(it) else 0 }
+    val size = Point()
+    activity.windowManager.defaultDisplay.apply {
+        if (Build.VERSION.SDK_INT >= 24 && activity.isInMultiWindowMode) getSize(size) else getRealSize(size)
+    }
+    // The buttons may be keys on the case.
+    val buttons = !ViewConfiguration.get(activity).hasPermanentMenuKey()
+    return Screen(size.x, size.y, bar("status_bar_height"), if (buttons) bar("navigation_bar_height") else 0)
+}
+
+/**
+ * Size and place of the popup. It must not cover the word it is about. Readers
+ * with the ColorDict interface say where the room is. For the others it takes
+ * no more than half of the screen, so that a word in the other half stays
+ * visible, and one touch moves it from one half to the other.
  */
 fun shape(activity: Activity) {
     val window = activity.window
     val intent = activity.intent
-    val screen = activity.resources.displayMetrics
-    val dp = screen.density
-    if (intent.getBooleanExtra("EXTRA_FULLSCREEN", settings(activity).getBoolean("popupFull", false))) {
+    val top = side(activity)
+    if (top == null) {
         window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         return
     }
+    val screen = screen(activity)
+    val dp = activity.resources.displayMetrics.density
     val margin = (8 * dp).toInt()
-    val width = intent.getIntExtra("EXTRA_WIDTH", 0).takeIf { it > 0 } ?: minOf(screen.widthPixels - 2 * margin, (560 * dp).toInt())
-    val height = intent.getIntExtra("EXTRA_HEIGHT", 0).takeIf { it > 0 } ?: (screen.heightPixels * 0.62).toInt()
-    val gravity = intent.getIntExtra("EXTRA_GRAVITY", 0).takeIf { it != 0 } ?: (Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-    val atTop = gravity and Gravity.VERTICAL_GRAVITY_MASK == Gravity.TOP
-    val atLeft = gravity and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.LEFT
-    window.setLayout(minOf(width, screen.widthPixels), minOf(height, screen.heightPixels))
+    val bar = if (top) screen.top else screen.bottom
+    // The reader's numbers are about the side it chose.
+    val told = moved(activity) == null && asked(activity) != null
+    val edge = intent.getIntExtra(if (top) "EXTRA_MARGIN_TOP" else "EXTRA_MARGIN_BOTTOM", 0).takeIf { told && it > 0 }
+    val away = edge?.coerceAtLeast(bar) ?: (bar + margin)
+    val room = screen.height - screen.top - screen.bottom - 2 * margin
+    val half = screen.height / 2 - maxOf(screen.top, screen.bottom) - margin
+    val wanted = intent.getIntExtra("EXTRA_HEIGHT", 0)
+    val height = when {
+        typing[activity] == true -> room
+        // Counted from the edge of the screen, unless there is a margin.
+        told && wanted > 0 -> if (edge != null) wanted else wanted - away
+        else -> half
+    }
+    val width = intent.getIntExtra("EXTRA_WIDTH", 0).takeIf { told && it > 0 } ?: minOf(screen.width - 2 * margin, (560 * dp).toInt())
+    val across = (intent.getIntExtra("EXTRA_GRAVITY", 0) and Gravity.HORIZONTAL_GRAVITY_MASK).takeIf { told && it != 0 } ?: Gravity.CENTER_HORIZONTAL
+    window.setLayout(minOf(width, screen.width), height.coerceAtLeast((220 * dp).toInt()).coerceAtMost(room))
     window.attributes = window.attributes.apply {
-        this.gravity = gravity
-        x = intent.getIntExtra(if (atLeft) "EXTRA_MARGIN_LEFT" else "EXTRA_MARGIN_RIGHT", 0)
-        y = intent.getIntExtra(if (atTop) "EXTRA_MARGIN_TOP" else "EXTRA_MARGIN_BOTTOM", margin) +
-            // Above the buttons of the system, whose colour a small window cannot choose.
-            if (atTop) 0 else buttons(activity)
-        dimAmount = 0.35f
+        gravity = across or if (top) Gravity.TOP else Gravity.BOTTOM
+        x = when (across) {
+            Gravity.LEFT -> intent.getIntExtra("EXTRA_MARGIN_LEFT", 0)
+            Gravity.RIGHT -> intent.getIntExtra("EXTRA_MARGIN_RIGHT", 0)
+            else -> 0
+        }
+        y = away
+        // The text stays readable.
+        dimAmount = 0.2f
     }
     window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
     window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -174,4 +276,89 @@ fun shape(activity: Activity) {
         override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, 24 * dp)
     }
     window.decorView.clipToOutline = true
+}
+
+/** Moves the popup to the top or to the bottom, from wherever a finger has left it. */
+internal fun dock(activity: Activity, top: Boolean, smooth: Boolean) {
+    val before = side(activity) ?: return
+    val window = activity.window
+    val from = window.attributes.y
+    // Where nobody tells the place, the next word will most likely want the same one.
+    if (asked(activity) == null) settings(activity).edit().putBoolean("popupTop", top).apply()
+    if (before != top) activity.intent.putExtra(SIDE, top)
+    shape(activity)
+    if (!smooth) return
+    val to = window.attributes.y
+    val start = if (before == top) from else screen(activity).height - window.attributes.height - from
+    ValueAnimator.ofInt(start, to).apply {
+        duration = 180
+        interpolator = DecelerateInterpolator()
+        addUpdateListener { if (!activity.isFinishing) place(window, it.animatedValue as Int) }
+        start()
+    }
+}
+
+private fun place(window: Window, y: Int) {
+    window.attributes = window.attributes.apply { this.y = y }
+}
+
+/** Follows a finger that holds the popup by the strip at its top. */
+private class Drag(private val activity: Activity, private val webView: WebView) {
+    private val dp = activity.resources.displayMetrics.density
+    private val slop = ViewConfiguration.get(activity).scaledTouchSlop
+    private var armed = false
+    private var moving = false
+    private var finger = 0f
+    private var from = 0
+
+    /** True when the page should not see the touch. */
+    fun take(e: MotionEvent): Boolean {
+        val top = side(activity) ?: return false
+        val by = e.rawY - finger
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                armed = e.y < GRIP * dp && typing[activity] != true
+                moving = false
+                finger = e.rawY
+                from = activity.window.attributes.y
+            }
+            MotionEvent.ACTION_MOVE -> if (armed) {
+                if (!moving && abs(by) > slop) {
+                    moving = true
+                    cancel(webView, e)
+                }
+                if (moving) {
+                    val room = screen(activity).height - activity.window.attributes.height
+                    place(activity.window, (from + (if (top) by else -by).toInt()).coerceIn(0, maxOf(0, room)))
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (moving) {
+                armed = false
+                moving = false
+                // A short pull is enough.
+                val far = e.actionMasked == MotionEvent.ACTION_UP && (if (top) by else -by) > 48 * dp
+                webView.evaluateJavascript("window.dockPopup && dockPopup(${top != far})", null)
+                return true
+            }
+        }
+        return moving
+    }
+
+    companion object {
+        /** Height of Grip.svelte. */
+        const val GRIP = 26
+    }
+}
+
+/** The page forgets the touch that began in it. */
+private fun cancel(view: View, e: MotionEvent) {
+    val cancel = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
+    view.onTouchEvent(cancel)
+    cancel.recycle()
+}
+
+/** The colour of the page, known before the page is. Kept apart for the light and the dark system. */
+internal fun paperKey(context: Context): String {
+    val mode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+    return if (mode == Configuration.UI_MODE_NIGHT_YES) "paperNight" else "paperDay"
 }

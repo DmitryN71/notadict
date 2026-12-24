@@ -39,6 +39,12 @@ class ListArgs { var quick = false }
 class FullArgs { var full = false }
 
 @InvokeArg
+class DockArgs {
+    var top = false
+    var smooth = true
+}
+
+@InvokeArg
 class WordArgs { lateinit var word: String }
 
 @InvokeArg
@@ -88,6 +94,7 @@ class HostPlugin(private val first: Activity) : Plugin(first) {
         activity.runOnUiThread {
             val window = activity.window
             window.decorView.setBackgroundColor(Color.parseColor(args.color))
+            settings(context).edit().putInt(paperKey(activity), Color.parseColor(args.color)).apply()
             // Before Android 8 the buttons on it are always white.
             if (Build.VERSION.SDK_INT >= 26 && activity !is Popup) window.navigationBarColor = Color.parseColor(args.color)
             if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
@@ -117,6 +124,7 @@ class HostPlugin(private val first: Activity) : Plugin(first) {
         val activity = window(invoke)
         val intent = activity.intent
         val result = JSObject().put("popup", activity is Popup)
+        side(activity)?.let { result.put("side", if (it) "top" else "bottom") }
         // Old WebViews do not tell the page about the theme of the system.
         val mode = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         result.put("night", mode == Configuration.UI_MODE_NIGHT_YES)
@@ -131,6 +139,17 @@ class HostPlugin(private val first: Activity) : Plugin(first) {
     fun popupFull(invoke: Invoke) {
         settings(context).edit().putBoolean("popupFull", invoke.parseArgs(FullArgs::class.java).full).apply()
         invoke.resolve()
+    }
+
+    /** Moves the popup to the other side of the screen. */
+    @Command
+    fun dock(invoke: Invoke) {
+        val args = invoke.parseArgs(DockArgs::class.java)
+        val activity = window(invoke)
+        activity.runOnUiThread {
+            dock(activity, args.top, args.smooth)
+            invoke.resolve()
+        }
     }
 
     @Command

@@ -85,7 +85,13 @@ interface Methods {
   icon: [{ id: string }, { mime: string; data: string } | null];
 }
 
-export interface Start { query?: string; popup?: boolean; night?: boolean }
+export interface Start {
+  query?: string;
+  popup?: boolean;
+  /** Where the popup stands; missing when it takes the whole screen. */
+  side?: 'top' | 'bottom';
+  night?: boolean;
+}
 
 export interface Backend {
   /** Apps read a folder in place; a browser has to copy files into its storage. */
@@ -121,6 +127,8 @@ export interface Backend {
   onNight(f: (night: boolean) => void): void;
   /** Words from other apps open on the whole screen. */
   popupFull(full: boolean): void;
+  /** Moves the popup to the top or to the bottom of the screen. */
+  dock(top: boolean, smooth: boolean): void;
   /** Volume keys turn pages while it is on. */
   volumeKeys(on: boolean): void;
   /** From the popup to the app itself. */
@@ -161,6 +169,7 @@ const app: Backend = {
     return s;
   },
   popupFull: (full) => void invoke('popup_full', { full }),
+  dock: (top, smooth) => void invoke('dock', { top, smooth }),
   volumeKeys: (on) => void invoke('volume_keys', { on }),
   openMain: (word) => void invoke('open_main', { word }),
   close: () => void invoke('close'),

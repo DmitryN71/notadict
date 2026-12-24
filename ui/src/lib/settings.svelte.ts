@@ -81,7 +81,7 @@ const defaults = {
   /** How open tabs are shown on a phone: a strip, or a number that leads to cards. */
   tabs: 'strip' as 'cards' | 'strip',
   /** Holding a word in an article opens it in a new tab instead of selecting it. */
-  holdTab: true,
+  holdTab: false,
   /** New tabs wait until they are chosen. */
   tabsBehind: true,
   /** Web pages about a word; its place in the address is %GDWORD%, as in GoldenDict. */
@@ -96,9 +96,10 @@ const defaults = {
 export type Prefs = typeof defaults;
 
 /** Grows when a default changes for those who already have the app. */
-const VERSION = 4;
+const VERSION = 5;
 const kept = load<Partial<Prefs> & { version?: number }>('prefs', {});
-if ((kept.version ?? 0) < VERSION) delete kept.tabs;
+if ((kept.version ?? 0) < 4) delete kept.tabs;
+if ((kept.version ?? 0) < 5) delete kept.holdTab;
 
 export const prefs: Prefs & { version: number } = $state({ ...defaults, theme: load('theme', ''), ...kept, version: VERSION });
 /** Cards folded for good. */

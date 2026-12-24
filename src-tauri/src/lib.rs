@@ -103,6 +103,10 @@ async fn popup_full(window: WebviewWindow, full: bool) -> Answer<()> {
     on_host(window, move |h, _| h.popup_full(full)).await
 }
 #[tauri::command]
+async fn dock(window: WebviewWindow, top: bool, smooth: bool) -> Answer<()> {
+    on_host(window, move |h, w| h.dock(w, top, smooth)).await
+}
+#[tauri::command]
 async fn volume_keys(window: WebviewWindow, on: bool) -> Answer<()> {
     on_host(window, move |h, _| h.volume_keys(on)).await
 }
@@ -157,7 +161,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             call, add_folder, folders, forget_folder, delete_files, speak, open_url, paste, copy, share, language_names, save, take_query, theme, popup_full,
-            volume_keys, open_main, close
+            dock, volume_keys, open_main, close
         ])
         .build(tauri::generate_context!())
         .expect("the app could not start")

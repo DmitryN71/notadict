@@ -4,3 +4,4 @@ dist/
 ui/src/wasm/
 *.keystore
 *.jks
+.kotlin/

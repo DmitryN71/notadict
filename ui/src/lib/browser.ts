@@ -58,6 +58,7 @@ export function browser(): Backend {
     onQuery: () => {},
     onNight: () => {},
     popupFull: () => {},
+    dock: () => {},
     volumeKeys: () => {},
     openMain: () => {},
     close: () => {},
