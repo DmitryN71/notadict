@@ -90,6 +90,7 @@ export const options: Option[] = [
 
   { part: 'bars', name: 'bars', about: 'barsAbout', find: 'findBars', kind: 'view', view: BarsLink },
   { part: 'bars', name: 'setTabs', about: 'setTabsAbout', kind: 'choose', key: 'tabs', choices: () => [['strip', t('tabsStrip')], ['cards', t('tabsCards')]] },
+  { part: 'bars', name: 'setEachTab', about: 'setEachTabAbout', kind: 'toggle', key: 'eachTab' },
   { part: 'bars', name: 'setBehind', about: 'setBehindAbout', kind: 'toggle', key: 'tabsBehind' },
   { part: 'bars', name: 'setHideBars', find: 'findHideBars', kind: 'toggle', key: 'hideBars' },
 

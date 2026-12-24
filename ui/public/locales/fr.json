@@ -70,6 +70,8 @@
  "setHoldTab": "L’appui long ouvre le mot dans un nouvel onglet",
  "setHoldTabOn": "Désactivez pour sélectionner et copier le texte des articles",
  "setHoldTabOff": "L’appui long sélectionne le texte",
+ "setEachTab": "Chaque mot dans son propre onglet",
+ "setEachTabAbout": "Sinon, le nouveau mot remplace le précédent dans le même onglet",
  "setBehind": "Ouvrir les onglets en arrière-plan",
  "setBehindAbout": "Finissez l’article et revenez plus tard aux nouveaux mots",
  "favorites": "Favoris",

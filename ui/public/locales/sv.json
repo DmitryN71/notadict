@@ -70,6 +70,8 @@
  "setHoldTab": "Långt tryck öppnar ordet i en ny flik",
  "setHoldTabOn": "Stäng av för att markera och kopiera text i artiklar",
  "setHoldTabOff": "Långt tryck markerar nu text",
+ "setEachTab": "Varje ord i en egen flik",
+ "setEachTabAbout": "Annars ersätter ett nytt ord det förra i samma flik",
  "setBehind": "Öppna flikar i bakgrunden",
  "setBehindAbout": "Läs klart artikeln och återvänd till nya ord senare",
  "favorites": "Favoriter",

@@ -70,6 +70,8 @@
  "setHoldTab": "Apăsarea lungă deschide cuvântul într-o filă nouă",
  "setHoldTabOn": "Dezactivați pentru a selecta și copia textul articolelor",
  "setHoldTabOff": "Acum apăsarea lungă selectează textul",
+ "setEachTab": "Fiecare cuvânt în propria filă",
+ "setEachTabAbout": "Altfel, cuvântul nou îl înlocuiește pe cel anterior în aceeași filă",
  "setBehind": "Deschide filele în fundal",
  "setBehindAbout": "Terminați articolul și reveniți mai târziu la cuvintele noi",
  "favorites": "Favorite",

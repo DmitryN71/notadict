@@ -70,6 +70,8 @@
  "setHoldTab": "長押しで単語を新しいタブで開く",
  "setHoldTabOn": "記事の文字を選択してコピーするにはオフにします",
  "setHoldTabOff": "現在、長押しは文字の選択です",
+ "setEachTab": "単語ごとに別のタブで開く",
+ "setEachTabAbout": "オフのときは、同じタブで前の単語と入れ替わります",
  "setBehind": "タブをバックグラウンドで開く",
  "setBehindAbout": "記事を読み終えてから新しい単語に戻れます",
  "favorites": "お気に入り",

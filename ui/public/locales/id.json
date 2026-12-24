@@ -70,6 +70,8 @@
  "setHoldTab": "Tekan lama untuk membuka kata di tab baru",
  "setHoldTabOn": "Matikan untuk memilih dan menyalin teks artikel",
  "setHoldTabOff": "Saat ini tekan lama memilih teks",
+ "setEachTab": "Setiap kata di tabnya sendiri",
+ "setEachTabAbout": "Jika tidak, kata baru menggantikan kata sebelumnya di tab yang sama",
  "setBehind": "Buka tab di latar belakang",
  "setBehindAbout": "Selesaikan artikel, lalu kembali ke kata baru nanti",
  "favorites": "Favorit",

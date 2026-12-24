@@ -70,6 +70,8 @@
  "setHoldTab": "Holding a word opens it in a new tab",
  "setHoldTabOn": "Turn off to select and copy text of articles",
  "setHoldTabOff": "Holding selects text now",
+ "setEachTab": "Every word in its own tab",
+ "setEachTabAbout": "Otherwise a new word replaces the previous one in the same tab",
  "setBehind": "Open tabs in the background",
  "setBehindAbout": "Finish the article and return to new words later",
  "favorites": "Favourites",

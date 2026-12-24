@@ -70,6 +70,8 @@
  "setHoldTab": "Langes Drücken öffnet ein Wort in neuem Tab",
  "setHoldTabOn": "Ausschalten, um Text in Artikeln zu markieren und zu kopieren",
  "setHoldTabOff": "Langes Drücken markiert jetzt Text",
+ "setEachTab": "Jedes Wort in eigenem Tab",
+ "setEachTabAbout": "Sonst ersetzt ein neues Wort das vorige im selben Tab",
  "setBehind": "Tabs im Hintergrund öffnen",
  "setBehindAbout": "Erst den Artikel zu Ende lesen, neue Wörter später ansehen",
  "favorites": "Favoriten",

@@ -70,6 +70,8 @@
  "setHoldTab": "Nhấn giữ một từ để mở trong thẻ mới",
  "setHoldTabOn": "Tắt đi để chọn và sao chép văn bản",
  "setHoldTabOff": "Hiện nhấn giữ sẽ chọn văn bản",
+ "setEachTab": "Mỗi từ trong một thẻ riêng",
+ "setEachTabAbout": "Nếu không, từ mới sẽ thay từ trước trong cùng thẻ",
  "setBehind": "Mở thẻ trong nền",
  "setBehindAbout": "Đọc xong mục từ rồi quay lại các từ mới sau",
  "favorites": "Yêu thích",

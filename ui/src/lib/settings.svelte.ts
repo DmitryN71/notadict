@@ -79,6 +79,8 @@ const defaults = {
   group: '',
   /** How open tabs are shown on a phone: a strip, or a number that leads to cards. */
   tabs: 'strip' as 'cards' | 'strip',
+  /** Every word opens in a tab of its own, not in place of the one being read. */
+  eachTab: false,
   /** Holding a word in an article opens it in a new tab instead of selecting it. */
   holdTab: false,
   /** New tabs wait until they are chosen. */

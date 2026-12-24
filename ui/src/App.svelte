@@ -121,12 +121,12 @@
   const anotherTab = () => 1 + Math.max(0, ...tabs.map((x) => x.id));
 
   /** Opens a word beside the one being read. */
-  function aside(word: string) {
+  function aside(word: string, behind = prefs.tabsBehind) {
     const same = tabs.find((x) => x.word === word);
     if (same && same.id === tab) return;
     const id = same?.id ?? anotherTab();
     if (!same) tabs.splice(tabs.findIndex((x) => x.id === tab) + 1 || tabs.length, 0, { id, word, scroll: 0 });
-    if (!prefs.tabsBehind) return openTab(id);
+    if (!behind) return openTab(id);
     const made = tabs.find((x) => x.id === id)!;
     // Ready before it is asked for.
     void fill(pageOf(made));
@@ -425,6 +425,10 @@
     const apart = typeof e === 'object' ? e.type === 'contextmenu' || (e instanceof MouseEvent && (e.ctrlKey || e.metaKey || e.button === 1)) : e;
     if (typeof e === 'object' && apart) e.preventDefault();
     if (apart && !popup) return aside(word);
+    if (prefs.eachTab && !popup && now && now.word !== word) {
+      aside(word, false);
+      return void arrive(true);
+    }
     if (now) turn(now, word);
     else {
       tab = anotherTab();
@@ -715,9 +719,8 @@
   let here = $derived(within(dicts));
   /** Without groups there is nothing to choose from. */
   let choosable = $derived(!!prefs.groups.length || !!muted.ids.length);
-  /** With one tab there is nothing to switch to, unless it is not the one in use. */
-  let several = $derived(tabs.length > 1 || (tabs.length === 1 && !tab));
-  let strip = $derived((wide || prefs.tabs === 'strip') && !popup && several);
+  /** From the first word on: otherwise nothing shows that there are tabs, nor how to add one. */
+  let strip = $derived((wide || prefs.tabs === 'strip') && !popup && tabs.length > 0);
   let full = $derived(!['home', 'search', 'word'].includes(screen.at));
   /** Nothing to search in yet. */
   let bare = $derived(loaded && !dicts.length);
@@ -742,7 +745,7 @@
   let spare = $derived((['search', 'toc', 'speak', 'prev', 'next', 'star', 'find', 'note', 'copy', 'copyArticle', 'share', 'newTab', 'tabs'] as ButtonId[])
     .filter((id) => !placed.includes(id) && !(popup && apart.includes(id)) && !(id === 'tabs' && tabs.length < 2) && !act(id).off));
 
-  let counter = $derived(!popup && !strip && several && !(screen.at === 'word' && placed.includes('tabs')));
+  let counter = $derived(!popup && !strip && tabs.length > 0 && !(screen.at === 'word' && placed.includes('tabs')));
 
   interface Act {
     run: () => void;
