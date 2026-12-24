@@ -6,8 +6,10 @@ import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.speech.tts.TextToSpeech
@@ -86,6 +88,9 @@ class HostPlugin(private val first: Activity) : Plugin(first) {
         activity.runOnUiThread {
             val window = activity.window
             window.decorView.setBackgroundColor(Color.parseColor(args.color))
+            // Before Android 8 the buttons on it are always white.
+            if (Build.VERSION.SDK_INT >= 26 && activity !is Popup) window.navigationBarColor = Color.parseColor(args.color)
+            if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
             WindowCompat.getInsetsController(window, window.decorView).apply {
                 isAppearanceLightStatusBars = !args.dark
                 isAppearanceLightNavigationBars = !args.dark
@@ -112,6 +117,9 @@ class HostPlugin(private val first: Activity) : Plugin(first) {
         val activity = window(invoke)
         val intent = activity.intent
         val result = JSObject().put("popup", activity is Popup)
+        // Old WebViews do not tell the page about the theme of the system.
+        val mode = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        result.put("night", mode == Configuration.UI_MODE_NIGHT_YES)
         if (intent?.getBooleanExtra(TAKEN, false) == false) {
             textOf(intent)?.let { result.put("query", it) }
             intent.putExtra(TAKEN, true)

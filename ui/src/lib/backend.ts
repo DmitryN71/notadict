@@ -81,6 +81,8 @@ interface Methods {
   icon: [{ id: string }, { mime: string; data: string } | null];
 }
 
+export interface Start { query?: string; popup?: boolean; night?: boolean }
+
 export interface Backend {
   /** Apps read a folder in place; a browser has to copy files into its storage. */
   copies: boolean;
@@ -108,9 +110,11 @@ export interface Backend {
   /** Tells the system what colour surrounds the page. */
   theme(dark: boolean, color: string): void;
   /** Why the window was opened: a word from another app, over that app or not. */
-  start(): Promise<{ query?: string; popup?: boolean }>;
+  start(): Promise<Start>;
   /** Words sent while the window is already there. */
   onQuery(f: (text: string) => void): void;
+  /** Whether the system is dark, for browsers that do not know. Called each time the window comes back. */
+  onNight(f: (night: boolean) => void): void;
   /** Words from other apps open on the whole screen. */
   popupFull(full: boolean): void;
   /** Volume keys turn pages while it is on. */
@@ -121,6 +125,8 @@ export interface Backend {
 }
 
 export const native = '__TAURI_INTERNALS__' in window;
+
+let tellNight: (night: boolean) => void = () => {};
 
 const app: Backend = {
   copies: false,
@@ -144,7 +150,12 @@ const app: Backend = {
     addEventListener('focus', take);
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && take());
   },
-  start: () => invoke('take_query'),
+  onNight: (f) => (tellNight = f),
+  start: async () => {
+    const s = await invoke<Start>('take_query');
+    if (s.night !== undefined) tellNight(s.night);
+    return s;
+  },
   popupFull: (full) => void invoke('popup_full', { full }),
   volumeKeys: (on) => void invoke('volume_keys', { on }),
   openMain: (word) => void invoke('open_main', { word }),

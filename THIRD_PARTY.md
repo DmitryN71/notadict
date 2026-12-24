@@ -6,6 +6,9 @@ of its decoder, and the
 files in `crates/core/tests/fixtures/lsd` come from its test suite. Licence text:
 `crates/core/tests/fixtures/lsd/LICENSE`.
 
+**core-js** by Denis Pushkarev, https://github.com/zloirock/core-js, MIT licence.
+Its bundle is part of `old.js`, which only WebViews older than the app needs load.
+
 Rust and npm dependencies keep their own licences, see `Cargo.lock` and `package-lock.json`.
 
 The layout of Babylon files was looked up in the documentation and source of pyglossary

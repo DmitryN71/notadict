@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { backend, native, type Dict, type Suggestions, type TextHit } from './lib/backend';
+  import { backend, native, type Dict, type Start, type Suggestions, type TextHit } from './lib/backend';
   import type { FrameMessage } from './lib/Card.svelte';
   import DictIcon from './lib/DictIcon.svelte';
   import DictInfo from './lib/DictInfo.svelte';
@@ -68,6 +68,11 @@
   let systemDark = $state(system.matches);
   // Old browsers have no addEventListener here.
   system.onchange = () => (systemDark = system.matches);
+  if (!system.matches && load('night', false)) systemDark = true;
+  backend.onNight((night) => {
+    systemDark = night;
+    store('night', night);
+  });
   let dark = $derived(prefs.theme ? prefs.theme === 'dark' : systemDark);
   $effect(() => backend.theme(dark, paint(dark)));
   let looks = $derived(look(dark));
@@ -585,7 +590,7 @@
 
   // ---- start
 
-  void backend.start().catch(() => ({}) as { query?: string; popup?: boolean }).then(async (start) => {
+  void backend.start().catch(() => ({}) as Start).then(async (start) => {
     if (start.popup) {
       popup = true;
       tabs = [];

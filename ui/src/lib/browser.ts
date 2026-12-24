@@ -56,6 +56,7 @@ export function browser(): Backend {
     theme: (_, color) => document.querySelector('meta[name=theme-color]')?.setAttribute('content', color),
     start: async () => ({ query: new URLSearchParams(location.search).get('q') ?? undefined }),
     onQuery: () => {},
+    onNight: () => {},
     popupFull: () => {},
     volumeKeys: () => {},
     openMain: () => {},

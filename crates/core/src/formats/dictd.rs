@@ -127,7 +127,9 @@ fn links(html: &mut String, text: &str) {
         escape(html, before);
         match tail.split_once('}').filter(|t| !t.0.is_empty() && t.0.len() < 200 && !t.0.contains('{')) {
             Some((target, tail)) => {
-                html.push_str(&format!("<a href=\"entry://{}\">", url_encode(target)));
+                // WordNet marks where an adjective stands: "meaning(a)".
+                let word = ["(a)", "(p)", "(ip)"].iter().find_map(|m| target.strip_suffix(m)).unwrap_or(target);
+                html.push_str(&format!("<a href=\"entry://{}\">", url_encode(word)));
                 escape(html, target);
                 html.push_str("</a>");
                 rest = tail;
@@ -161,5 +163,12 @@ mod tests {
         assert_eq!(words.0, [("cat".to_string(), (35, 95)), ("Kitty".into(), (35, 64))]);
         let Article::Html(h) = d.article("cat", (35, 95)).unwrap() else { panic!() };
         assert_eq!(h, "<div class=\"heads\"><h3>cat</h3></div><div class=\"m1\">1: a &lt;pet&gt; that likes to sleep in the sun for hours, see also <a href=\"entry://big%20dog\">big dog</a></div><div class=\"m1\">2: a whip</div>");
+    }
+
+    #[test]
+    fn adjective_marks() {
+        let mut html = String::new();
+        links(&mut html, "{aware(p)} {f(x)}");
+        assert_eq!(html, "<a href=\"entry://aware\">aware(p)</a> <a href=\"entry://f%28x%29\">f(x)</a>");
     }
 }
