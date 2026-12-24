@@ -15,6 +15,7 @@
   import { learnNames } from './lib/lang';
   import NoteEdit from './lib/NoteEdit.svelte';
   import { noted, noteOf } from './lib/notes.svelte';
+  import { asked, type PartId } from './lib/options/options.svelte';
   import Page from './lib/Page.svelte';
   import { WordPage } from './lib/page.svelte';
   import Progress from './lib/Progress.svelte';
@@ -35,6 +36,7 @@
   type Screen =
     | { at: Section | 'search' | 'tabs' | 'word' | 'review' }
     | { at: 'headwords'; id: string }
+    | { at: 'setting'; part: PartId }
     | { at: 'texts'; query: string }
     | { at: 'reading'; text: string };
   type Overlay = '' | 'menu' | 'toc' | 'find' | 'groups' | 'dict' | 'folders' | 'note';
@@ -260,6 +262,7 @@
   /** From the bar at the bottom: "back" leads to the first screen from there. */
   function section(at: Section) {
     if (at === 'dicts') managed = '';
+    if (at === 'settings') asked.query = '';
     if (screen.at === at) return void (main ?? list)?.scrollTo({ top: 0, behavior: prefs.reader ? 'auto' : 'smooth' });
     go({ at });
     if (at !== 'home') under = [{ screen: { at: 'home' }, scroll: 0 }];
@@ -269,6 +272,10 @@
   function back() {
     if (overlay) {
       overlay = '';
+      return true;
+    }
+    if (screen.at === 'settings' && asked.query) {
+      asked.query = '';
       return true;
     }
     const to = under[under.length - 1];
@@ -688,7 +695,7 @@
 {/snippet}
 {#snippet nav()}
   {#each sections as [at, icon, name] (at)}
-    <button class={{ on: screen.at === at || (at === 'home' && screen.at === 'search') }} aria-current={screen.at === at ? 'page' : undefined} onclick={() => section(at)}><i><Icon name={icon} /></i><span>{t(name)}</span></button>
+    <button class={{ on: screen.at === at || (at === 'home' && screen.at === 'search') || (at === 'settings' && screen.at === 'setting') }} aria-current={screen.at === at ? 'page' : undefined} onclick={() => section(at)}><i><Icon name={icon} /></i><span>{t(name)}</span></button>
   {/each}
 {/snippet}
 
@@ -748,14 +755,15 @@
       {/each}
       {#if full || bare}
         <main bind:this={main}>
-          {#if screen.at === 'settings'}
-            <Settings history={recent.length} onsave={saveHistory} onclear={clearHistory} onsay={say} />
+          {#if screen.at === 'settings' || screen.at === 'setting'}
+            <Settings part={screen.at === 'setting' ? screen.part : undefined} {wide} onpart={(part) => go({ at: 'setting', part })}
+              history={recent.length} onsave={saveHistory} onclear={clearHistory} onsay={say} ondicts={() => { managed = ''; go({ at: 'dicts' }); }} />
           {:else if screen.at === 'tabs'}
             <TabCards {tabs} {tab} onopen={(x) => openTab(x.id)} onclose={closeTab} oncloseall={() => { tabs = []; tab = 0; pages = []; section('home'); }} onnew={newTab} />
           {:else if screen.at === 'favorites'}
             <Favorites {dicts} onopen={open} onnote={note} onsay={say} />
           {:else if screen.at === 'progress'}
-            <Progress {dicts} onopen={open} onreview={() => go({ at: 'review' })} onsay={say} />
+            <Progress {dicts} {dark} onopen={open} onreview={() => go({ at: 'review' })} onsay={say} />
           {:else if screen.at === 'review'}
             <Review {dicts} onopen={open} ondone={back} />
           {:else if screen.at === 'reading'}

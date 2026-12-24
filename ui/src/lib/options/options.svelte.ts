@@ -1,0 +1,146 @@
+// Everything on the screen of settings. To add a setting, add a line to `options`:
+// it takes its place in the category and is found by its name, explanation, choices
+// and the words in `find`, all in the language of the interface.
+import type { Component } from 'svelte';
+import { native } from '../backend';
+import { t, type Key } from '../i18n';
+import { languages } from '../languages';
+import type { IconName } from '../Icon.svelte';
+import { prefs, type Prefs } from '../settings.svelte';
+import SiteList from '../SiteList.svelte';
+import Backup from './Backup.svelte';
+import Colors from './Colors.svelte';
+import Css from './Css.svelte';
+import DictsLink from './DictsLink.svelte';
+import History from './History.svelte';
+import Scale from './Scale.svelte';
+
+/** What settings can ask the app for. */
+export interface Host {
+  /** Words in the history. */
+  history: number;
+  onsave: () => void;
+  onclear: () => void;
+  onsay: (text: string) => void;
+  ondicts: () => void;
+}
+type Of<T> = { [K in keyof Prefs]: Prefs[K] extends T ? K : never }[keyof Prefs];
+type Choice = string | number;
+
+export const parts = [
+  { id: 'look', icon: 'theme', name: 'setLook', about: 'partLook' },
+  { id: 'article', icon: 'bigger', name: 'setArticle', about: 'partArticle' },
+  { id: 'touch', icon: 'touch', name: 'setTouch', about: 'partTouch' },
+  { id: 'bars', icon: 'bars', name: 'setBars', about: 'partBars' },
+  { id: 'search', icon: 'search', name: 'setSearch', about: 'partSearch' },
+  { id: 'data', icon: 'clock', name: 'setData', about: 'partData' },
+] as const satisfies readonly { id: string; icon: IconName; name: Key; about: Key }[];
+export type PartId = (typeof parts)[number]['id'];
+
+interface Common {
+  part: PartId;
+  name: Key;
+  about?: Key | (() => Key);
+  /** Other words people may look for it by, separated by spaces. */
+  find?: Key;
+  /** Not everywhere there is something to set. */
+  when?: () => boolean;
+}
+export type Option = Common &
+  (
+    | { kind: 'toggle'; key: Of<boolean> }
+    | { kind: 'choose'; key: Of<Choice>; choices: () => (readonly [Choice, string])[]; /** What is in force, when it is not what was chosen. */ now?: () => Choice }
+    /** Draws itself: one row of a card, or with `block` a card of its own under its name. */
+    | { kind: 'view'; /* Takes `host: Host` if it needs the app. */ view: Component<any>; block?: boolean }
+  );
+
+const android = () => native && /Android/.test(navigator.userAgent);
+const numbers = (...all: number[]) => all.map((n) => [n, String(n)] as const);
+const few = () => [[0, t('all')] as const, ...numbers(1, 2, 3, 5, 7, 10, 15, 20)];
+
+export const options: Option[] = [
+  { part: 'look', name: 'setTheme', find: 'findTheme', kind: 'choose', key: 'theme', choices: () => [['', t('themeSystem')], ['light', t('themeLight')], ['dark', t('themeDark')]] },
+  { part: 'look', name: 'setLanguage', find: 'findLanguage', kind: 'choose', key: 'lang', choices: () => [['', t('languageSystem')], ...languages.map((l) => [l.code, l.name] as const)] },
+  { part: 'look', name: 'setReader', about: 'setReaderAbout', find: 'findReader', kind: 'toggle', key: 'reader' },
+  { part: 'look', name: 'setPalette', find: 'findPalette', kind: 'view', view: Colors, block: true },
+
+  { part: 'article', name: 'fontSize', find: 'findScale', kind: 'view', view: Scale },
+  { part: 'article', name: 'setCondensed', about: 'setCondensedAbout', kind: 'toggle', key: 'condensed' },
+  { part: 'article', name: 'setExtra', about: 'setExtraAbout', kind: 'toggle', key: 'extra' },
+  { part: 'article', name: 'setCollapse', find: 'findCollapse', kind: 'choose', key: 'collapseAfter', choices: few },
+  { part: 'article', name: 'setStop', kind: 'choose', key: 'stopAfter', choices: few },
+  { part: 'article', name: 'setAutoplay', about: 'setAutoplayAbout', find: 'findAutoplay', kind: 'toggle', key: 'autoplay' },
+  { part: 'article', name: 'setColors', find: 'findTheme', kind: 'choose', key: 'colors', choices: () => [[0, t('colorsOwn')], [1, t('colorsDark')], [2, t('colorsAll')]] },
+  { part: 'article', name: 'setColored', about: 'setColoredAbout', kind: 'toggle', key: 'colored' },
+  { part: 'article', name: 'setStress', about: 'setStressAbout', kind: 'toggle', key: 'stress' },
+  { part: 'article', name: 'customCss', about: 'customCssAbout', find: 'findCss', kind: 'view', view: Css, block: true },
+
+  { part: 'touch', name: 'setTap', about: 'setTapAbout', find: 'findTap', kind: 'toggle', key: 'tapWord' },
+  { part: 'touch', name: 'setHoldTab', about: () => (prefs.holdTab ? 'setHoldTabOn' : 'setHoldTabOff'), find: 'findHold', kind: 'toggle', key: 'holdTab' },
+  { part: 'touch', name: 'setVolume', when: android, kind: 'toggle', key: 'volumeKeys' },
+
+  { part: 'bars', name: 'setTabs', about: 'setTabsAbout', kind: 'choose', key: 'tabs', choices: () => [['strip', t('tabsStrip')], ['cards', t('tabsCards')]] },
+  { part: 'bars', name: 'setBehind', about: 'setBehindAbout', kind: 'toggle', key: 'tabsBehind' },
+  {
+    part: 'bars', name: 'setArrows', about: 'setArrowsAbout', find: 'findArrows', kind: 'choose', key: 'arrows',
+    // An e-reader always has them.
+    now: () => prefs.arrows || (prefs.reader ? 'pages' : ''),
+    choices: () => [...(prefs.reader ? [] : [['', t('off')] as const]), ['dicts', t('arrowsDicts')], ['pages', t('arrowsPages')]],
+  },
+  { part: 'bars', name: 'setHideBars', find: 'findHideBars', kind: 'toggle', key: 'hideBars' },
+
+  { part: 'search', name: 'groupsManage', find: 'findDicts', kind: 'view', view: DictsLink },
+  { part: 'search', name: 'setDeep', about: 'setDeepAbout', kind: 'choose', key: 'deep', choices: () => [[0, t('no')], ...numbers(1, 2, 3, 4, 5, 6, 7, 8, 9)] },
+  { part: 'search', name: 'setMatches', find: 'findMatches', kind: 'choose', key: 'matches', choices: () => numbers(20, 50, 100, 200, 500) },
+  { part: 'search', name: 'setPopupFull', about: 'setPopupFullAbout', find: 'findPopup', when: android, kind: 'toggle', key: 'popupFull' },
+  { part: 'search', name: 'sites', about: 'siteAbout', find: 'findSites', kind: 'view', view: SiteList, block: true },
+
+  { part: 'data', name: 'setHistory', kind: 'choose', key: 'historySize', choices: () => [[0, t('off')], ...numbers(50, 100, 250, 500, 1000)] },
+  { part: 'data', name: 'history', find: 'findHistory', kind: 'view', view: History },
+  { part: 'data', name: 'setStats', about: 'setStatsAbout', kind: 'toggle', key: 'stats' },
+  { part: 'data', name: 'backup', about: 'backupAbout', find: 'findBackup', kind: 'view', view: Backup, block: true },
+];
+export const aboutOf = (o: Option) => (typeof o.about === 'function' ? o.about() : o.about);
+export const shownIn = (part: PartId) => options.filter((o) => o.part === part && (o.when?.() ?? true));
+
+/** What is typed in the search of settings. */
+export const asked = $state({ query: '' });
+
+// Case, accents and the dots of ё do not matter.
+const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0131/g, 'i');
+const cut = (s: string) => plain(s).split(/[\s.,:;!?()«»„“”"'’/|\u2013\u2014-]+/).filter(Boolean);
+/** Thai, Chinese, Japanese and others may write words together. */
+const joined = (s: string) => s.charCodeAt(0) >= 0xe00;
+
+/** Settings for the query by categories, the closest first. */
+export function findOptions(query: string) {
+  const tokens = cut(query);
+  if (!tokens.length) return [];
+  const all = parts.flatMap(({ id, name }) =>
+    shownIn(id).map((option) => {
+      const about = aboutOf(option);
+      // The closer to the name, the better.
+      const fields = [t(option.name), `${option.find ? t(option.find) : ''} ${option.kind === 'choose' ? option.choices().map((c) => c[1]).join(' ') : ''}`, t(name), about ? t(about) : ''];
+      return { option, words: fields.map(cut) };
+    }));
+  const look = (fits: (word: string, token: string) => boolean) =>
+    all.flatMap(({ option, words }) => {
+      const ranks = tokens.map((token) => words.findIndex((field) => field.some((w) => fits(w, token))));
+      return ranks.includes(-1) ? [] : [{ option, rank: Math.max(...ranks) }];
+    });
+  const short = (token: string, by: number) => token.slice(0, Math.max(3, token.length - by));
+  // Beginnings of words, then any part of them, then other endings.
+  const tries: ((word: string, token: string) => boolean)[] = [
+    (w, q) => (joined(q) ? w.includes(q) : w.startsWith(q)),
+    (w, q) => w.includes(q),
+    (w, q) => w.startsWith(short(q, 1)),
+    (w, q) => w.startsWith(short(q, 2)),
+  ];
+  for (const fits of tries) {
+    const found = look(fits).sort((a, b) => a.rank - b.rank);
+    if (!found.length) continue;
+    const order = found.map((f) => f.option.part).filter((p, i, ps) => ps.indexOf(p) === i);
+    return order.map((id) => ({ part: parts.find((p) => p.id === id)!, options: found.filter((f) => f.option.part === id).map((f) => f.option) }));
+  }
+  return [];
+}
