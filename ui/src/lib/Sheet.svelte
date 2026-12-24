@@ -22,10 +22,12 @@
   }
   function up(e: PointerEvent) {
     if (from === undefined) return;
+    // A slow phone may tell of no movement in between.
+    if (e.type === 'pointerup') move(e);
     from = undefined;
     held = false;
     const fast = pulled > 24 && pulled / (e.timeStamp - since) > 0.5;
-    if (e.type === 'pointerup' && (pulled > 96 || fast)) onclose();
+    if (e.type === 'pointerup' && (pulled > Math.min(96, sheet.offsetHeight / 3) || fast)) onclose();
     else pulled = 0;
   }
 </script>
@@ -82,7 +84,11 @@
     display: block;
     width: 32px;
     height: 4px;
-    margin: 0 auto 10px;
+    margin: 0 auto;
+    /* Room for a finger. */
+    box-sizing: content-box;
+    background-clip: content-box;
+    padding-bottom: 14px;
     border-radius: 2px;
     background: var(--off);
   }
