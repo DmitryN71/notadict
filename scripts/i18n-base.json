@@ -314,6 +314,7 @@
  "helpTapAbout": "Its own article opens. The button at the bottom that shows the word you left takes you back to it.",
  "helpHold": "Hold a word",
  "helpHoldAbout": "It opens in a new tab while you finish the article.",
+ "helpHoldSelect": "It gets selected. The button at the bottom looks it up here, and “+” next to it opens it in a new tab.",
  "helpBack": "The arrow at the top left",
  "helpBackAbout": "Closes the article and returns you to where you came from. The back button of the phone does the same.",
  "helpMore": "The “More” button",

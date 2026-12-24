@@ -314,6 +314,7 @@
  "helpTapAbout": "Son article s’ouvre. En bas, le bouton qui porte le mot précédent vous y ramène.",
  "helpHold": "Maintenez un mot",
  "helpHoldAbout": "Il s’ouvre dans un nouvel onglet pendant que vous finissez l’article.",
+ "helpHoldSelect": "Il est sélectionné. Le bouton du bas le cherche ici, et le « + » à côté l’ouvre dans un nouvel onglet.",
  "helpBack": "La flèche en haut à gauche",
  "helpBackAbout": "Ferme l’article et vous ramène d’où vous veniez. Le bouton Retour du téléphone fait de même.",
  "helpMore": "Le bouton « Plus »",

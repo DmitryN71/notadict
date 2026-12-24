@@ -314,6 +314,7 @@
  "helpTapAbout": "Megnyílik a saját szócikke. Vissza az alsó gomb visz, amelyen az előző szó áll.",
  "helpHold": "Tartson nyomva egy szót",
  "helpHoldAbout": "Új lapon nyílik meg, amíg Ön végigolvassa a szócikket.",
+ "helpHoldSelect": "A szó kijelölődik. A lenti gomb itt keresi meg, a mellette lévő „+” pedig új lapon nyitja meg.",
  "helpBack": "A bal felső nyíl",
  "helpBackAbout": "Bezárja a szócikket, és visszavisz oda, ahonnan jött. A telefon vissza gombja ugyanezt teszi.",
  "helpMore": "A „Több” gomb",

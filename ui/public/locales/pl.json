@@ -314,6 +314,7 @@
  "helpTapAbout": "Otworzy się jego hasło. Do poprzedniego słowa wrócisz przyciskiem na dole, na którym jest ono podpisane.",
  "helpHold": "Przytrzymaj słowo",
  "helpHoldAbout": "Otworzy się w nowej karcie, a Ty dokończysz czytanie.",
+ "helpHoldSelect": "Zostanie zaznaczone. Przycisk na dole wyszuka je tutaj, a „+” obok otworzy je w nowej karcie.",
  "helpBack": "Strzałka w lewym górnym rogu",
  "helpBackAbout": "Zamyka hasło i wraca tam, skąd je otwarto. Przycisk Wstecz w telefonie robi to samo.",
  "helpMore": "Przycisk „Więcej”",

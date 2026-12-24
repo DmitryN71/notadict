@@ -314,6 +314,7 @@
  "helpTapAbout": "Onun maddesi açılır. Önceki sözcüğe, alttaki o sözcüğün yazdığı düğmeyle dönersiniz.",
  "helpHold": "Bir sözcüğe basılı tutun",
  "helpHoldAbout": "Siz maddeyi bitirirken o yeni sekmede açılır.",
+ "helpHoldSelect": "Kelime seçilir. Alttaki düğme onu burada arar, yanındaki “+” ise yeni sekmede açar.",
  "helpBack": "Sol üstteki ok",
  "helpBackAbout": "Maddeyi kapatır ve geldiğiniz yere döndürür. Telefonun geri tuşu da aynısını yapar.",
  "helpMore": "“Diğer” düğmesi",

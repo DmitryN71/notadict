@@ -314,6 +314,7 @@
  "helpTapAbout": "O verbete dela se abre. Para voltar, use o botão de baixo que mostra a palavra anterior.",
  "helpHold": "Segure uma palavra",
  "helpHoldAbout": "Ela abre em nova aba enquanto você termina o verbete.",
+ "helpHoldSelect": "Ela é selecionada. O botão embaixo a procura aqui, e o “+” ao lado a abre em uma nova aba.",
  "helpBack": "A seta no alto, à esquerda",
  "helpBackAbout": "Fecha o verbete e leva você de volta para onde estava. O botão Voltar do telefone faz o mesmo.",
  "helpMore": "O botão “Mais”",
