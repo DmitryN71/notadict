@@ -131,7 +131,7 @@ export function look(dark: boolean) {
     colors: prefs.colors,
     tap: prefs.tapWord,
     hold: prefs.holdTab,
-    css: (prefs.reader ? `:root{--fg:${dark ? '#fff' : '#000'}!important;--dim:${dark ? '#ccc' : '#333'}!important}*{transition:none!important;animation:none!important}` : '') + (accent ? `:root{--link:${accent}!important}` : '') + (dark ? prefs.cssDark : prefs.cssLight),
+    css: (prefs.reader ? `:root{--lutra-fg:${dark ? '#fff' : '#000'}!important;--lutra-dim:${dark ? '#ccc' : '#333'}!important}*{transition:none!important;animation:none!important}` : '') + (accent ? `:root{--lutra-link:${accent}!important}` : '') + (dark ? prefs.cssDark : prefs.cssLight),
   };
 }
 export type Look = ReturnType<typeof look> & { scale: number };
