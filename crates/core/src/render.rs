@@ -97,7 +97,7 @@ pub fn page(format: &str, articles: &[String], look: &Look, files: Files) -> Str
     }
     let user = match look.css.trim() {
         "" => String::new(),
-        css => format!("<style>{}</style>", css.replace("</", "<\\/")),
+        css => format!("<style>{}</style>", adapt::scheme(css, look.dark).replace("</", "<\\/")),
     };
     let zoom = look.scale.clamp(25, 500);
     format!(
@@ -583,6 +583,8 @@ mod tests {
         let page = |format| page(format, &[], &Look::default(), Files::Embedded(&nothing));
         assert!(page("DSL").contains(".opt{display:none}") && page("DSL").contains(" data-markup"));
         assert!(!page("MDX").contains(".opt{display:none}") && !page("MDX").contains(" data-markup"));
+        let look = Look { dark: true, css: "@media (prefers-color-scheme:dark){a{b:c}}".into(), ..Look::default() };
+        assert!(super::page("MDX", &[], &look, Files::Embedded(&nothing)).contains("@media (min-width:0){a{b:c}}"));
     }
 
     #[test]

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Everything about one dictionary.
   import { backend, type Dict } from './backend';
+  import DictLook from './DictLook.svelte';
   import { formatName, t } from './i18n';
   import { languageName } from './lang';
 
@@ -43,7 +44,9 @@
 {#if dict.own}
   <button class="item" onclick={() => set()}>{t('langOwn', `${languageName(dict.own[0])} → ${languageName(dict.own[1])}`)}</button>
 {/if}
-{#if dict.state === 'ready'}<button class="item" onclick={onwords}>{t('allWords')}</button>
+{#if dict.state === 'ready'}
+  <DictLook id={dict.id} />
+  <button class="item" onclick={onwords}>{t('allWords')}</button>
   {#if dict.texts}<button class="item" onclick={async () => onchange(await backend.call('forget_text', { id: dict.id }))}>{t('textsForget')}</button>
   {:else}<button class="item" disabled={building} onclick={onbuild}>{t('textsBuildOne')}</button>{/if}
 {/if}
