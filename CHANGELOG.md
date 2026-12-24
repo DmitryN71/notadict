@@ -4,6 +4,7 @@
 
 The first public version, under the GNU GPL 3 or later.
 
+- A new icon, with a single-colour layer for themed icons of Android 13.
 - "About the app" in the settings: the version, the source code and the texts of licences.
 - MDict files with LZO are read by another library, whose licence fits the GPL 3.
 - Public builds are signed with a key of their own: earlier test builds have to be replaced. Save a backup in the old app, remove it, install the new one and load the backup.
