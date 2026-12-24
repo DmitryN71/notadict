@@ -39,7 +39,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [svelte(), plainScopes, mode === 'web' ? { name: 'modules' } : plainScript, { name: 'title', transformIndexHtml: (html: string) => html.replace('%NAME%', conf.productName) }],
   // Left and right change places under [dir=rtl], so styles are written for one direction only.
   css: { postcss: { plugins: [rtl({ mode: Mode.override })] } },
-  define: { __APP_NAME__: JSON.stringify(conf.productName) },
+  define: { __APP_NAME__: JSON.stringify(conf.productName), __APP_VERSION__: JSON.stringify(conf.version) },
   resolve: {
     alias: { '#browser': fileURLToPath(new URL(`./src/lib/${mode === 'web' ? '' : 'no-'}browser.ts`, import.meta.url)) },
   },

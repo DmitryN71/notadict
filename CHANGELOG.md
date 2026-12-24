@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+
+The first public version, under the GNU GPL 3 or later.
+
+- "About the app" in the settings: the version, the source code and the texts of licences.
+- MDict files with LZO are read by another library, whose licence fits the GPL 3.
+- Public builds are signed with a key of their own: earlier test builds have to be replaced. Save a backup in the old app, remove it, install the new one and load the backup.
+
 ## 0.6.1
 
 - Captions under the buttons of the bars no longer disappear when the letters of the system are large.

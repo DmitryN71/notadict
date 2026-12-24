@@ -8,6 +8,15 @@ It reads dictionary files as they are, without conversion, and sends nothing any
 |---|---|---|
 | ![An article](docs/images/article.png) | ![Dictionaries and groups](docs/images/dictionaries.png) | ![Dark theme](docs/images/dark.png) |
 
+## Installing
+
+Take an APK from [Releases](https://github.com/teith/notadict/releases):
+
+- `arm64` for nearly all phones and tablets since 2016;
+- `arm` for older devices and many e-readers. If the first one does not install, take this one.
+
+Then choose the folder with your dictionaries in the app.
+
 ## What it does
 
 - **Searches all dictionaries at once**: by the beginning of a word, inside phrases, by mask, in the text of articles, with typos, and by word forms (`went` → `go`) through Hunspell dictionaries.
@@ -16,7 +25,7 @@ It reads dictionary files as they are, without conversion, and sends nothing any
 - **Shows words over other apps**: from the menu of selected text, "Share", and requests of book readers. The small window can stand at the top or at the bottom, so that it does not cover the word.
 - **Helps to learn**: favourites, your own translations and notes, spaced repetition, reading a text word by word, statistics, cards for Anki.
 - **Fits the hand**: buttons on the bars can be added, removed and moved; every dictionary can have its own colours, text size and CSS.
-- **Works on e-readers**: a black and white mode without animation, with arrows and volume keys to turn pages.
+- **Works on e-readers**: a black and white mode without animation, with arrows at the sides and volume keys to turn pages.
 - **Speaks 30 languages**, right-to-left ones included.
 - **Saves** favourites, notes, statistics and settings into one file.
 
@@ -62,4 +71,6 @@ Also: abbreviations from `_abrv.dsl`, `_abrv.lsd` and `_abrv.ifo`; Hunspell morp
 
 ## Licence
 
-Not chosen yet.
+notadict is free software: you can redistribute it and change it under the terms of the GNU General Public License, [version 3](LICENSE) or any later version. It comes without any warranty.
+
+Other people's work inside it is listed in [THIRD_PARTY.md](THIRD_PARTY.md). No dictionaries come with the app; those you add have licences of their own.

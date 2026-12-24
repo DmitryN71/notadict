@@ -2,13 +2,15 @@
 name = "dict-core"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
+repository.workspace = true
 description = "Dictionary formats, index and search. No platform code."
 
 [dependencies]
 encoding_rs = "0.8"
 flate2 = "1"
 lewton = { version = "0.10", default-features = false }
-lzo1x = "0.2"
+lzokay = { version = "2.0.1", default-features = false, features = ["decompress"] }
 miniz_oxide = "0.9"
 ogg = "0.8"
 oxideav-speex = "0.0.13"

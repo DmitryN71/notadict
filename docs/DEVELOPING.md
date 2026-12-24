@@ -28,10 +28,12 @@ You need Rust 1.95 or newer, Node 22, and `wasm-bindgen-cli` of the version in `
 npm ci
 npm run dev:web        # the browser version at http://localhost:1420
 npm run build:web      # a static site in dist/web
-npm run tauri android build -- --apk --target aarch64
+npm run tauri android build -- --apk --target aarch64   # armv7 for 32 bits
 ```
 
 The APK is not signed. Android accepts an update only with the same key as before; keys do not belong in the repository.
+
+After a change of dependencies run `node scripts/licenses.mjs`: it collects the texts of licences for the app and refuses what does not fit the GPL 3.
 
 ## Checking
 

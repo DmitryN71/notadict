@@ -364,6 +364,11 @@ const ru = {
   findPopup: 'всплывающее окно попап',
   findSites: 'википедия викисловарь google интернет ссылки',
   findHistory: 'недавние удалить стереть экспорт',
+  aboutApp: 'О программе',
+  aboutLicence: 'Свободная программа по лицензии GNU GPL версии 3 или новее. Без каких-либо гарантий.',
+  aboutSource: 'Исходный код',
+  aboutLicences: 'Тексты лицензий',
+  findAbout: 'версия лицензия gpl github',
   findBackup: 'бэкап экспорт импорт перенос восстановить',
   oldWebView: 'Для работы нужен более новый компонент «Android System WebView». Обновите его в магазине приложений и откройте словарь снова.',
   // Articles and forms of words
@@ -749,6 +754,11 @@ const en: typeof ru = {
   findPopup: 'popup floating window',
   findSites: 'wikipedia wiktionary google internet links web',
   findHistory: 'recent delete erase export',
+  aboutApp: 'About the app',
+  aboutLicence: 'Free software under the GNU GPL, version 3 or later. Without any warranty.',
+  aboutSource: 'Source code',
+  aboutLicences: 'Texts of licences',
+  findAbout: 'version license licence gpl github',
   findBackup: 'export import restore transfer',
   // Shown by index.html, before anything else can work.
   oldWebView: 'This app needs a newer “Android System WebView”. Update it in your app store, then open the dictionary again.',

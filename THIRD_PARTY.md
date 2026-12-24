@@ -9,7 +9,9 @@ files in `crates/core/tests/fixtures/lsd` come from its test suite. Licence text
 **core-js** by Denis Pushkarev, https://github.com/zloirock/core-js, MIT licence.
 Its bundle is part of `old.js`, which only WebViews too old for the app load.
 
-Rust and npm dependencies keep their own licences, see `Cargo.lock` and `package-lock.json`.
+Rust and npm dependencies keep their own licences. All of them are compatible with the GNU GPL 3;
+the list and the texts are in `ui/public/licenses.txt`, which is also in the app under
+"Settings → History and data → About the app". `node scripts/licenses.mjs` writes it anew.
 
 The layout of Babylon files was looked up in the documentation and source of pyglossary
 (GPL); `bgl.rs` is our own code.

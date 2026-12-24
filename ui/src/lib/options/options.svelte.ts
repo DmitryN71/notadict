@@ -9,6 +9,7 @@ import type { IconName } from '../Icon.svelte';
 import { prefs, type Prefs } from '../settings.svelte.ts';
 import SiteList from '../SiteList.svelte';
 import BarsLink from './BarsLink.svelte';
+import About from './About.svelte';
 import Backup from './Backup.svelte';
 import Colors from './Colors.svelte';
 import Css from './Css.svelte';
@@ -103,6 +104,7 @@ export const options: Option[] = [
   { part: 'data', name: 'history', find: 'findHistory', kind: 'view', view: History },
   { part: 'data', name: 'setStats', about: 'setStatsAbout', kind: 'toggle', key: 'stats' },
   { part: 'data', name: 'backup', about: 'backupAbout', find: 'findBackup', kind: 'view', view: Backup, block: true },
+  { part: 'data', name: 'aboutApp', find: 'findAbout', kind: 'view', view: About, block: true },
 ];
 export const aboutOf = (o: Option) => (typeof o.about === 'function' ? o.about() : o.about);
 export const shownIn = (part: PartId) => options.filter((o) => o.part === part && (o.when?.() ?? true));

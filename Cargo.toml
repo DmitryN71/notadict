@@ -4,8 +4,10 @@ members = ["crates/core", "crates/wasm", "crates/host", "src-tauri"]
 default-members = ["crates/core"]
 
 [workspace.package]
-version = "0.6.1"
+version = "0.7.0"
 edition = "2021"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/teith/notadict"
 
 [profile.release]
 opt-level = 3

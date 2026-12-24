@@ -14,7 +14,8 @@ The aim is a beautiful and convenient offline dictionary with open source that r
 | Files on Android | A folder chosen in the system dialog | No permission for the whole storage, nothing is copied |
 | Files in the browser | A copy in the storage of the browser | Survives a restart, needs no server |
 | LSD | Our own reader after lsd2dsl | lsd2dsl has the MIT licence; lingvoreader has none, so its code is not used |
-| GoldenDict | Its behaviour is a model, its code is not used | Therefore the GPL does not bind the project |
+| GoldenDict | Its behaviour is a model, its code is not used | A clean start |
+| Licence | GPL-3.0-or-later | The app and what is made from it stay open. Libraries under GPL-2.0 alone do not fit |
 | Translator tools | Only personal translations and notes | A dictionary needs no translation memory |
 | Word forms | Only from Hunspell dictionaries, named in the article | Built-in rules gave wrong words; now they only suggest similar ones |
 
@@ -22,7 +23,7 @@ The aim is a beautiful and convenient offline dictionary with open source that r
 
 1. The other platforms: Windows, macOS, Linux, iOS; the browser version as an installable app.
 2. More formats: LD2, ZIM, MDict 3.0, EPWING.
-3. Release: licence, icon, F-Droid and app stores.
+3. F-Droid and app stores.
 
 Left out on purpose: watching the clipboard (Android does not allow it in the background), starting other programs, DICT servers and web sites inside articles (the app has no access to the network).
 

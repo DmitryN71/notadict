@@ -228,7 +228,8 @@ fn unpack(block: &[u8], full: u64) -> Result<Vec<u8>> {
         0 => data.to_vec(),
         1 => {
             let mut out = vec![0; full as usize];
-            lzo1x::decompress(data, &mut out).or_else(|_| bad("LZO block"))?;
+            let n = lzokay::decompress::decompress(data, &mut out).or_else(|_| bad("LZO block"))?;
+            out.truncate(n);
             out
         }
         2 => {
