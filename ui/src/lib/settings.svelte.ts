@@ -143,7 +143,7 @@ export function look(dark: boolean) {
     colors: prefs.colors,
     tap: prefs.tapWord,
     hold: prefs.holdTab,
-    css: (prefs.reader ? `:root{--lutra-fg:${dark ? '#fff' : '#000'}!important;--lutra-dim:${dark ? '#ccc' : '#333'}!important}*{transition:none!important;animation:none!important}` : '') + (accent ? `:root{--lutra-link:${accent}!important}` : '') + (dark ? prefs.cssDark : prefs.cssLight),
+    css: (prefs.reader ? `:root{--notadict-fg:${dark ? '#fff' : '#000'}!important;--notadict-dim:${dark ? '#ccc' : '#333'}!important}*{transition:none!important;animation:none!important}` : '') + (accent ? `:root{--notadict-link:${accent}!important}` : '') + (dark ? prefs.cssDark : prefs.cssLight),
   };
 }
 /** The common look with what was chosen for one dictionary. */

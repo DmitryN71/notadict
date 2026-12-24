@@ -815,7 +815,7 @@
 {/snippet}
 {#snippet button(id: ButtonId, captions = true)}
   {const a = $derived(act(id))}
-  <button class={{ on: a.on, main: id === 'speak', star: id === 'star' }} aria-label={a.label ?? t(buttons[id][1])} aria-current={sections.includes(id) && a.on ? 'page' : undefined}
+  <button class={{ on: a.on, main: id === 'speak', star: id === 'star', bare: !captions }} aria-label={a.label ?? t(buttons[id][1])} aria-current={sections.includes(id) && a.on ? 'page' : undefined}
     aria-pressed={id === 'star' ? !!a.on : undefined} disabled={a.off} onclick={a.run}><i>{@render picture(id)}</i>{#if captions}<span data-cap={id === 'prev' || id === 'next' ? 'any' : ''}>{a.caption ?? t(buttons[id][2])}</span>{/if}</button>
 {/snippet}
 {#snippet groupName()}
@@ -939,7 +939,7 @@
     {#if screen.at === 'word'}
       <footer {@attach fitted} class={['tools', { bold: !prefs.captions }]}>{#each fitting('bottom') as id (id)}{@render button(id, prefs.captions)}{/each}</footer>
     {:else if !popup}
-      <footer {@attach fitted} class="sections">{#each bar('main') as id (id)}{@render button(id)}{/each}</footer>
+      <footer {@attach fitted} class="sections">{#each bar('main') as id (id)}{@render button(id, !id.startsWith('page'))}{/each}</footer>
     {/if}
   {/if}
 
@@ -1296,7 +1296,8 @@
   }
   footer span,
   .sections span {
-    max-width: 100%;
+    /* Neighbours do not run into one another. */
+    max-width: calc(100% - 4px);
     margin-top: 2px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1312,6 +1313,10 @@
     flex-grow: 1.6;
   }
   .tools .on:not(.main),
+  /* Arrows speak for themselves and leave the room to the names. */
+  .sections .bare {
+    flex-grow: 0.6;
+  }
   .sections .on {
     color: var(--accent);
   }

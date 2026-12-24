@@ -105,7 +105,7 @@
   // What an abbreviation means. There is no mouse to hover with on a phone.
   function tip(el) {
     const b = document.createElement('div');
-    b.className = 'lutra-tip';
+    b.className = 'notadict-tip';
     b.textContent = el.title;
     document.body.appendChild(b);
     // Positions inside a zoomed body are in its own units.
@@ -128,7 +128,7 @@
     if (held) return;
     const el = e.target;
     if (el.tagName === 'IMG' && !el.closest('a')) return el.classList.toggle('full-size');
-    const old = document.querySelector('.lutra-tip');
+    const old = document.querySelector('.notadict-tip');
     if (old) old.remove();
     if (e.defaultPrevented || selecting || !getSelection().isCollapsed) return;
     // Buttons and folding sections of the dictionary keep their own meaning.

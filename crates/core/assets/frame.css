@@ -1,14 +1,14 @@
-:root{--lutra-fg:#1d1b20;--lutra-dim:#6b6672;--lutra-link:#2459a9;--lutra-accent:#8a5a00;--lutra-line:#e3e0e8;color-scheme:light}
-:root[data-theme=dark]{--lutra-fg:#e6e1e9;--lutra-dim:#a49fae;--lutra-link:#9fc2ff;--lutra-accent:#e8bf73;--lutra-line:#3a3742;color-scheme:dark}
+:root{--notadict-fg:#1d1b20;--notadict-dim:#6b6672;--notadict-link:#2459a9;--notadict-accent:#8a5a00;--notadict-line:#e3e0e8;color-scheme:light}
+:root[data-theme=dark]{--notadict-fg:#e6e1e9;--notadict-dim:#a49fae;--notadict-link:#9fc2ff;--notadict-accent:#e8bf73;--notadict-line:#3a3742;color-scheme:dark}
 html,body{margin:0;padding:0;background:transparent}
 /* The page is as tall as its text and the app scrolls it, whatever the dictionary wants of its body. */
 html,body{width:auto!important;min-width:0!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;float:none!important}
 html{position:static!important}
 body{position:relative!important}
-body{color:var(--lutra-fg);font:16px/1.5 system-ui,-apple-system,Roboto,"Noto Sans",sans-serif;word-break:break-word;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+body{color:var(--notadict-fg);font:16px/1.5 system-ui,-apple-system,Roboto,"Noto Sans",sans-serif;word-break:break-word;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
 article{display:flow-root;padding:2px 16px 12px}
-article+article{border-top:1px solid var(--lutra-line);padding-top:10px}
-a{color:var(--lutra-link);text-decoration:none}
+article+article{border-top:1px solid var(--notadict-line);padding-top:10px}
+a{color:var(--notadict-link);text-decoration:none}
 img{max-width:100%;height:auto}
 table{max-width:100%}
 h4{font-size:1.05em;margin:14px 0 4px}
@@ -17,6 +17,6 @@ article{overflow-x:auto;overflow-y:hidden}
 img.full-size{max-width:none}
 mark{background:#ffe08a;color:#1d1b20;border-radius:2px}
 mark.on{background:#ff9d3c}
-.lutra-tip{position:absolute;z-index:9;max-width:80vw;padding:8px 12px;border-radius:10px;background:var(--lutra-fg);color:var(--lutra-bg,#fff);font:14px/1.4 system-ui,sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.33)}
-[data-theme=dark] .lutra-tip{color:#1d1b20}
-abbr[title]{text-decoration:underline dotted;text-decoration-color:var(--lutra-dim);text-underline-offset:3px}
+.notadict-tip{position:absolute;z-index:9;max-width:80vw;padding:8px 12px;border-radius:10px;background:var(--notadict-fg);color:var(--notadict-bg,#fff);font:14px/1.4 system-ui,sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.33)}
+[data-theme=dark] .notadict-tip{color:#1d1b20}
+abbr[title]{text-decoration:underline dotted;text-decoration-color:var(--notadict-dim);text-underline-offset:3px}

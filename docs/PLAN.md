@@ -1,85 +1,36 @@
-# План
+# Plan
 
-Цель: красивый и удобный офлайн-словарь с открытым кодом, который читает все распространённые форматы и работает везде. Сначала Android и браузер.
+The aim is a beautiful and convenient offline dictionary with open source that reads all common formats and works everywhere, first of all on Android and in the browser.
 
-## Решения
+## Decisions
 
-| Вопрос | Решение | Почему |
+| Question | Decision | Why |
 |---|---|---|
-| Ядро | Rust | Один код нативно и в браузере (WebAssembly), быстрый, безопасно читает повреждённые файлы |
-| Интерфейс | Svelte, веб | Статьи словарей и есть HTML; экран один на всех платформах |
-| Оболочка | Tauri 2 | Android, iOS, Windows, macOS, Linux; в браузере не нужна |
-| Статьи | Изолированный фрейм на словарь | Стили и скрипты словарей не конфликтуют; сети у них нет |
-| Файлы на Android | Папка через системный выбор | Не нужно разрешение на всю память, словари не копируются |
-| Файлы в браузере | Копия в хранилище браузера | Переживает перезапуск, работает без сервера |
-| LSD | Свой парсер по lsd2dsl | У lsd2dsl лицензия MIT; у lingvoreader лицензии нет, его код не используем |
-| Код GoldenDict | Не используем | Ни мод, ни оригинал; ограничений GPL поэтому нет |
+| Core | Rust | One code for apps and, as WebAssembly, for the browser; fast; reads damaged files safely |
+| Interface | Svelte, web | Articles of dictionaries are HTML anyway; one interface for all platforms |
+| Shell | Tauri 2 | Android, iOS, Windows, macOS, Linux; the browser does not need it. Tauri 3 is still an alpha and is not used yet |
+| Articles | An isolated frame for each dictionary | Styles and scripts of dictionaries do not collide and have no network |
+| Speed | Articles, styles and pictures are served by address, open words stay in memory | Large dictionaries used to carry all their CSS and hidden pictures in every article |
+| Files on Android | A folder chosen in the system dialog | No permission for the whole storage, nothing is copied |
+| Files in the browser | A copy in the storage of the browser | Survives a restart, needs no server |
+| LSD | Our own reader after lsd2dsl | lsd2dsl has the MIT licence; lingvoreader has none, so its code is not used |
+| GoldenDict | Its behaviour is a model, its code is not used | Therefore the GPL does not bind the project |
+| Translator tools | Only personal translations and notes | A dictionary needs no translation memory |
+| Word forms | Only from Hunspell dictionaries, named in the article | Built-in rules gave wrong words; now they only suggest similar ones |
 
-## Этапы
+## Next
 
-1. **Прототип.** Сделано: DSL, LSD, MDX/MDD, StarDict; индекс и поиск; статьи; порядок словарей; светлая и тёмная тема.
-2. **Функции GoldenDict для Android.** Сделано, список ниже. Переносится поведение, код не копируется.
-3. **Проверка на настоящих словарях.** Внешний вид, скорость, память, редкие варианты форматов.
-4. **Лучшее из десктопных GoldenDict и GoldenDict-ng.** Сделано, список ниже. Дальше: LD2, ZIM, MDict 3.0, EPWING.
-5. **Удобство и скорость (0.4).** Сделано, список ниже.
-6. **Остальные платформы.** Windows, macOS, Linux, iOS; установка браузерной версии как приложения.
-7. **Выпуск.** Название, иконка, лицензия, F-Droid и магазин.
+1. The other platforms: Windows, macOS, Linux, iOS; the browser version as an installable app.
+2. More formats: LD2, ZIM, MDict 3.0, EPWING.
+3. Release: licence, icon, F-Droid and app stores.
 
-## Функции GoldenDict для Android
+Left out on purpose: watching the clipboard (Android does not allow it in the background), starting other programs, DICT servers and web sites inside articles (the app has no access to the network).
 
-| Область | Что перенесено |
-|---|---|
-| Поиск | фразы со словом внутри, число подсказок, похожие слова при опечатке, морфология |
-| Статья | касание слова ищет его, поиск на странице, переход к словарю, стрелки, размер шрифта и щипок, плотный вид, ударения, скрытые пояснения с «+», цветные заголовки, картинка крупно, расшифровка сокращений |
-| Длинный список | свернуть или не показывать словари после N-го |
-| Звук | произнести сразу, средняя кнопка на касание или удержание, Speex, LSA |
-| Вид | тёмная тема, цвета и свой CSS, скрытие панелей |
-| История | размер, очистка, сохранение в файл |
-| Словари | порядок, включение, свои языки, удаление файлов, несколько папок, значки |
-| Другие приложения | всплывающее окно и полный экран: «Перевести» для выделенного текста, «Поделиться», запросы ColorDict и GoldenDict, буфер обмена |
-| Форматы | DSL, LSD, StarDict, BGL, dictd, LSA; из мода MDict |
+## Known limits
 
-Вместо языковых пар у нас группы, их можно создать по языкам одним касанием.
-
-Не переносится: проверка лицензии и всё вокруг неё, очистка кэша WebView, «классический» стиль, словари других программ.
-
-## Функции десктопных версий
-
-| Область | Что взято |
-|---|---|
-| Группы | свои наборы словарей со своим порядком; создаются вручную, по языкам или по папкам |
-| Вкладки | карточки со счётчиком или корешки над статьёй, на широком экране всегда корешки; долгое касание слова открывает его в новой вкладке |
-| Избранное | папки, загрузка и сохранение списком и в XML GoldenDict, карточки для Anki |
-| Поиск | в тексте статей, по маске `* ? [а-в]`, набор латиницей и в чужой раскладке, разбор фразы на слова |
-| Словари | все слова словаря с фильтром, временно выключить или оставить один |
-| Наружу | свои сайты под статьёй (`%GDWORD%`), отправка статьи в другие приложения, ссылки `goldendict://слово` |
-| Форматы | XDXF, Slob, GLS, папки и архивы со звуком |
-
-Не взято: слежение за буфером обмена (Android не даёт делать это в фоне), запуск внешних программ, словари с серверов DICT и сайтов внутри статьи (у приложения нет доступа в сеть).
-
-## Версия 0.4
-
-| Вопрос | Решение | Почему |
-|---|---|---|
-| Скорость | Приложение отдаёт статью, стили и картинки по адресу, а не вшивает их в страницу | В Oxford каждая карточка несла в себе весь CSS и скрытые картинки |
-| Вкладки | До восьми страниц остаются в памяти, на слабых устройствах две или четыре | Переключение и разворачивание ничего не загружают |
-| «Назад» | Закрывает открытое, потом ведёт из статьи к списку, потом из приложения | По прошлым словам ходит своя кнопка внизу |
-| Нижняя панель | Пять разделов, в статье её действия | Раньше она повторяла GoldenDict |
-| Словари и группы | Один экран, строки с кнопками вверх и вниз | На читалках перетаскивать неудобно |
-| Из программ для переводчиков | Только свои переводы и заметки | Память переводов словарю не нужна |
-| Из других словарей | Повторение (KOReader), случайное слово (Aard 2), разбор текста, резервная копия | Пригодятся каждому, кто читает на чужом языке |
-
-## Нужно решить до открытия репозитория
-
-- Название.
-- Лицензия. Предложение: GPLv3, чтобы из проекта нельзя было сделать закрытый платный клон. Альтернатива: MIT или Apache 2.0, если это не важно.
-
-## Известные ограничения
-
-- LSD проверен на маленьких тестовых файлах lsd2dsl (версии 12, x3, x5) и на настоящем Cambridge Advanced Learner's Dictionary (300 МБ, 65 тысяч слов).
-- MDX с регистрационным ключом и MDict 3.0 приложение распознаёт, но не открывает.
-- XDXF, Slob и GLS проверены на файлах, собранных из FreeDict и WordNet, а не на словарях из сети.
-- MDX и MDD проверены на Oxford Advanced Learner's Dictionary 10 (1,9 ГБ), BGL на Practical English Usage. Файл `.css` рядом со словарём важнее того, что внутри MDD, как и в GoldenDict.
-- Внешние стили (`googleapis.css` в Oxford) не загружаются: у статей нет доступа в сеть.
-- LSA проверен на архиве, собранном тестом.
-- Проверено в эмуляторе: Android 11 с WebView 83 и Android 7.0 с WebView 52. На Android 5 и 6 не проверялось.
+- Real dictionaries that were checked: Oxford Advanced Learner's Dictionary 10 (MDX and MDD, 1.9 GB), Cambridge Advanced Learner's Dictionary (LSD, 300 MB), Practical English Usage (BGL). LSD was also checked on the small test files of lsd2dsl for the versions 12, x3 and x5.
+- XDXF, Slob and GLS were checked on files made from FreeDict and WordNet, LSA on an archive made by a test.
+- MDX with a registration key and MDict 3.0 are recognised but not opened.
+- Styles from the internet, such as `googleapis.css` in Oxford, are not loaded.
+- Checked in emulators of Android 11 (WebView 83) and Android 7.0 (WebView 52). Android 5 and 6 were not checked.
+- Translations of the interface have not been read by native speakers.

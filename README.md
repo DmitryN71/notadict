@@ -1,76 +1,65 @@
 # notadict
 
-Офлайн-словарь с открытым кодом: Android и браузер сейчас, iOS, Windows, macOS и Linux из того же кода позже.
-Написан с нуля. Читает словари напрямую, без конвертации, и ничего никуда не отправляет: у приложения для Android нет даже разрешения на интернет.
+An open-source offline dictionary for Android and the browser. iOS, Windows, macOS and Linux can follow from the same code.
 
-План и состояние: [docs/PLAN.md](docs/PLAN.md). Что нового: [CHANGELOG.md](CHANGELOG.md). Чужой код и лицензии: [THIRD_PARTY.md](THIRD_PARTY.md).
+It reads dictionary files as they are, without conversion, and sends nothing anywhere: the Android app does not even ask for access to the internet.
 
-## Что умеет
-
-- Ищет сразу во всех словарях: по началу слова, внутри фраз, по маске, в тексте статей, с опечатками и по формам слова.
-- Держит открытые слова во вкладках. Возврат к ним и разворачивание статей не загружают ничего заново.
-- Собирает словари в группы, для каждой свой порядок.
-- Показывает слово поверх других программ: «Перевести» для выделенного текста, «Поделиться», запросы читалок.
-- Помогает учить: избранное, свои переводы и заметки, повторение через растущие промежутки, разбор текста по словам, статистика, карточки для Anki.
-- Имеет режим для читалок с электронными чернилами: чёрное на белом, без анимаций, листание стрелками и кнопками громкости.
-- Сохраняет избранное, заметки, статистику и настройки в один файл.
-
-## Какой нужен Android
-
-| Android | Что нужно |
-|---|---|
-| 7 и новее | Ничего, работает со встроенным движком |
-| 5 и 6 | Обновить «Android System WebView»: движок, с которым они вышли, слишком старый |
-| 4.4 и старше | Не поддерживается: для них нет ни Rust, ни подходящего движка |
-
-## Данные
-
-Всё остаётся на устройстве. Статистику можно выключить и стереть в настройках. Словари читаются из папки, которую выбрал пользователь, и меняются, только если он сам удаляет их в приложении.
-
-## Форматы
-
-| Формат | Файлы | Что читается |
+| | | |
 |---|---|---|
-| DSL | `.dsl`, `.dsl.dz`, `.files.zip` | UTF-8, UTF-16, Windows-125x; варианты заголовков, подстатьи, картинки, звук |
-| LSD | `.lsd` | Lingvo 11, 12, x3, x5, x6, картинки внутри файла |
-| MDict | `.mdx`, `.mdd` | версии 1.x и 2.x, zlib и LZO, скрытый индекс; стили, скрипты, картинки, звук |
-| StarDict | `.ifo`, `.idx`, `.dict(.dz)`, `.syn` | текст, HTML, XDXF |
-| Babylon | `.bgl` | кодировки, формы слов, картинки внутри файла |
-| dictd | `.index`, `.dict(.dz)` | ссылки; строки, разорванные под ширину терминала, склеиваются |
-| XDXF | `.xdxf`, `.xdxf.dz` | обе разметки, внешняя и смысловая; сокращения, необязательные части слов, звук |
-| Slob (Aard 2) | `.slob` | сжатие lzma2, bz2 и zlib; стили, скрипты и картинки внутри файла |
-| GLS | `.gls`, `.gls.dz` | исходники словарей Babylon |
-| Папки со звуком | от десяти `.mp3`, `.ogg`, `.wav`… | слово берётся из имени файла, в том числе в виде Forvo, Wiktionary и Lingua Libre; подходят и для других словарей |
-| Архивы со звуком | `.zip`, `.zips` | то же самое |
-| Lingvo LSA | `.lsa` | записи слов; подходят и для словарей, у которых своих записей нет |
+| ![An article](docs/images/article.png) | ![Dictionaries and groups](docs/images/dictionaries.png) | ![Dark theme](docs/images/dark.png) |
 
-Кроме того: сокращения из `_abrv.dsl`, `_abrv.lsd` и `_abrv.ifo`, морфология Hunspell (`.aff` и `.dic` рядом со словарями), звук Speex (`.spx`), значок словаря из файла с тем же именем (`.png`, `.bmp`, `.ico`, `.jpg`).
+## What it does
 
-## Устройство
+- **Searches all dictionaries at once**: by the beginning of a word, inside phrases, by mask, in the text of articles, with typos, and by word forms (`went` → `go`) through Hunspell dictionaries.
+- **Keeps words in tabs.** Going back to them loads nothing again.
+- **Sorts dictionaries into groups**, each with an order of its own.
+- **Shows words over other apps**: from the menu of selected text, "Share", and requests of book readers. The small window can stand at the top or at the bottom, so that it does not cover the word.
+- **Helps to learn**: favourites, your own translations and notes, spaced repetition, reading a text word by word, statistics, cards for Anki.
+- **Fits the hand**: buttons on the bars can be added, removed and moved; every dictionary can have its own colours, text size and CSS.
+- **Works on e-readers**: a black and white mode without animation, with arrows and volume keys to turn pages.
+- **Speaks 30 languages**, right-to-left ones included.
+- **Saves** favourites, notes, statistics and settings into one file.
 
-| Папка | Что там |
+## Android versions
+
+| Android | What it needs |
 |---|---|
-| `crates/core` | Ядро на Rust: форматы, индекс, поиск, сборка страницы статьи. Не знает, где работает |
-| `crates/wasm` | То же ядро для браузера |
-| `crates/host` | То, что нужно от системы: выбор папки, озвучка, ссылки (Kotlin для Android) |
-| `src-tauri` | Приложение на Tauri 2. Название меняется в `tauri.conf.json` |
-| `ui` | Интерфейс на Svelte, один для всех платформ |
+| 7 and newer | Nothing, the built-in WebView is enough |
+| 5 and 6 | An updated Android System WebView: the one they came with is too old |
+| 4.4 and older | Not supported: neither Rust nor a suitable WebView exists for them |
 
-Каждый словарь показывается в своём изолированном фрейме. Его стили и скрипты не видят ни приложение, ни соседей, ни сеть.
+## Your data
 
-## Сборка
+Everything stays on the device. Statistics can be turned off and erased. Dictionaries are read from the folder you choose, and are changed only when you delete them in the app.
 
-Нужны Rust 1.95 или новее, Node 22 и `wasm-bindgen-cli` той же версии, что в `crates/wasm/Cargo.toml`. Для Android ещё JDK 17+, SDK и NDK.
+## Formats
 
-```sh
-npm ci
-cargo test                                # тесты ядра
-npm run dev:web                           # браузер: http://localhost:1420
-npm run build:web                         # статический сайт в dist/web
-npm run tauri android build -- --apk --target aarch64
-cargo run --release --example dictcli -p dict-core -- <папка> <кэш> suggest '{"query":"horse"}'
-```
+| Format | Files | What is read |
+|---|---|---|
+| DSL | `.dsl`, `.dsl.dz`, `.files.zip` | UTF-8, UTF-16, Windows-125x; headword variants, subentries, pictures, sound |
+| LSD | `.lsd` | Lingvo 11, 12, x3, x5, x6, pictures inside the file |
+| MDict | `.mdx`, `.mdd` | versions 1.x and 2.x, zlib and LZO, hidden index; styles, scripts, pictures, sound |
+| StarDict | `.ifo`, `.idx`, `.dict(.dz)`, `.syn` | text, HTML, XDXF |
+| Babylon | `.bgl` | encodings, word forms, pictures inside the file |
+| dictd | `.index`, `.dict(.dz)` | links; lines broken for a terminal are joined |
+| XDXF | `.xdxf`, `.xdxf.dz` | both the visual and the logical markup; abbreviations, optional parts of words, sound |
+| Slob (Aard 2) | `.slob` | lzma2, bz2 and zlib; styles, scripts and pictures inside the file |
+| GLS | `.gls`, `.gls.dz` | sources of Babylon dictionaries |
+| Folders of recordings | ten or more `.mp3`, `.ogg`, `.wav`… | the word is taken from the file name, as Forvo, Wiktionary and Lingua Libre write it; other dictionaries use them too |
+| Archives of recordings | `.zip`, `.zips` | the same |
+| Lingvo LSA | `.lsa` | recordings of words, also for dictionaries that have none |
 
-### Эмулятор без KVM
+Also: abbreviations from `_abrv.dsl`, `_abrv.lsd` and `_abrv.ifo`; Hunspell morphology (`.aff` and `.dic` next to the dictionaries); Speex sound (`.spx`); the icon of a dictionary from a file of the same name (`.png`, `.bmp`, `.ico`, `.jpg`).
 
-На машинах без аппаратной виртуализации приложение в эмуляторе показывает белый экран из-за ошибки самого эмулятора. `scripts/patch_emulator.py` исправляет её в файле эмулятора 37.3.10, APK менять не нужно. На телефонах этой ошибки нет.
+## Documents
+
+- [docs/DEVELOPING.md](docs/DEVELOPING.md): how the code is arranged, how to build and test it
+- [docs/STYLES.md](docs/STYLES.md): how the CSS of dictionaries and your own CSS work
+- [docs/TRANSLATING.md](docs/TRANSLATING.md): texts of the interface
+- [docs/PLAN.md](docs/PLAN.md): decisions, what is next, known limits
+- [CHANGELOG.md](CHANGELOG.md)
+- [THIRD_PARTY.md](THIRD_PARTY.md): other people's work and licences
+
+## Licence
+
+Not chosen yet.

@@ -1,37 +1,41 @@
-# Тексты интерфейса и переводы
+# Texts of the interface and translations
 
-Язык выбирается по системе или в настройках (`prefs.lang`, список в `ui/src/lib/languages.ts`) и меняется сразу, без перезапуска.
+The language is taken from the system or from the settings (`prefs.lang`, the list is in `ui/src/lib/languages.ts`) and changes at once, without a restart.
 
-## Добавить новый текст
+## Adding a text
 
-1. Впишите ключ в `ui/src/lib/i18n.ts` дважды: в `ru` и в `en`. Больше ничего не нужно: на остальных языках, пока перевода нет, показывается английский.
-2. В разметке: `{t('key')}`, с подстановкой `{t('key', name)}` (место в тексте `{0}`), с числом `{count('key', n)}`.
-3. Для чисел по-русски три формы через черту, `'{0} слово|{0} слова|{0} слов'`, по-английски две. Сколько форм у других языков, знает `languages.ts`.
+1. Write the key into `ui/src/lib/i18n.ts` twice: in `ru` and in `en`. That is enough: other languages show English until they are translated.
+2. In the markup: `{t('key')}`; with a value `{t('key', name)}` (its place in the text is `{0}`); with a number `{count('key', n)}`.
+3. For numbers English has two forms separated by a bar, `'{0} word|{0} words'`, and Russian has three. `languages.ts` knows how many the other languages have.
 
-Чтобы текст менялся вместе с языком:
+For a text to change together with the language:
 
-- вызывайте `t()` в разметке или внутри `$derived`, а не в обычной константе компонента или модуля;
-- числа пишите через `number(n)`, даты через `date(d, { … })` из `i18n.ts`, а не `toLocaleString()`;
-- не склеивайте фразы из кусков: порядок слов везде разный;
-- не проверяйте язык в коде, заведите ещё один текст.
+- call `t()` in the markup or inside `$derived`, not in a plain constant of a component or a module;
+- write numbers through `number(n)` and dates through `date(d, { … })` from `i18n.ts`, not `toLocaleString()`;
+- do not build phrases from pieces: the order of words differs;
+- do not check the language in code, add another text instead.
 
-## Справа налево
+## Right to left
 
-Стили пишутся как обычно, с `left` и `right`: при сборке `postcss-rtlcss` сам добавляет зеркальные для `[dir=rtl]` (арабский, иврит, персидский). Вручную остаётся только то, что задано не в CSS: `style:left={…}` и сдвиги по горизонтали в скриптах. Направленные значки перечислены в `Icon.svelte` (`sided`). Статьи словарей это не затрагивает, у них свой документ.
+Styles are written as usual, with `left` and `right`: during the build `postcss-rtlcss` adds mirrored ones for `[dir=rtl]` (Arabic, Hebrew, Persian). Only what is set outside CSS needs care: `style:left={…}` and horizontal movement in scripts. Icons with a direction are listed in `Icon.svelte` (`sided`). Articles are not affected, they are documents of their own.
 
-## Длинные строки
+`t()` puts marks around Latin words in these languages. Do not use the isolates U+2068 and U+2069: WebView 83 draws the letters around them backwards.
 
-Немецкий, греческий и венгерский длиннее русского в полтора раза. Не задавайте тексту и кнопкам фиксированную ширину, пусть строка переносится или обрезается с многоточием.
+## Long texts
 
-## Переводы
+German, Greek and Hungarian are up to one and a half times longer than English. Do not give texts and buttons a fixed width; let them wrap or end with an ellipsis.
 
-`ui/public/locales/<код>.json`, загружается только нужный.
+## Translations
 
-| Команда | Что делает |
+`ui/public/locales/<code>.json`; only the one in use is loaded.
+
+| Command | What it does |
 |---|---|
-| `npm run i18n` | показывает, чего не хватает, и находит ошибки: подстановки, число форм, лишние ключи |
-| `npm run i18n todo` | печатает тексты, которые нужно перевести или перевести заново |
-| `npm run i18n take de файл` | добавляет в язык строки вида `ключ=текст` |
-| `npm run i18n done` | запоминает английские тексты, чтобы потом заметить изменённые |
+| `npm run i18n` | shows what is missing and finds mistakes: values, number forms, extra keys |
+| `npm run i18n todo` | prints the texts to translate, or to translate again |
+| `npm run i18n take de file` | adds lines of the form `key=text` to a language |
+| `npm run i18n done` | remembers the English texts, to notice later which have changed |
 
-Новый язык: строка в `languages.ts` и файл рядом с остальными.
+A new language is a line in `languages.ts` and a file next to the others.
+
+The translations have not been read by native speakers yet.

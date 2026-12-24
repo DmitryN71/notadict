@@ -1,31 +1,55 @@
-# Что нового
+# Changelog
+
+## 0.5.0
+
+The app is now called notadict. It used to be LutraDict.
+
+**New**
+- The interface speaks 30 languages, Arabic, Hebrew and Persian from right to left.
+- Buttons on the bars can be added, removed and moved.
+- Settings are sorted into categories and can be searched.
+- Each dictionary can have its own colours, text size and CSS.
+- Each article has a menu of its own: copy, send, play, keep only this dictionary, turn it off for now.
+- A short guide, "How it works".
+
+**Word forms**
+- Forms of words are found through Hunspell dictionaries, irregular ones included, and the article says so: `went → go`.
+
+**Window over other apps**
+- It takes half of the screen and moves between the top and the bottom, so that the selected word stays visible.
+
+**Navigation**
+- Buttons under an article have captions. The one that goes back shows the word it goes back to.
+- "Back" from an article returns to the list the word was chosen from.
+- Holding a word selects it, as in other apps. "+" next to "Look up" opens it in a new tab. The former behaviour is in the settings.
+- Long presses no longer select the interface itself. Sheets close with a pull.
+
+**Dictionary styles**
+- Classes, addresses, `@import`, conditions and encodings of styles in MDX and MDD are handled the way dictionaries expect.
+- The dark theme understands CSS variables and SVG.
+
+**Fixed**
+- The list of dictionaries in "Progress" no longer cuts names and bars.
+- The number of tabs is not shown when the strip of tabs is.
 
 ## 0.4.0
 
-**Быстрее**
-- Открытые слова и свёрнутые статьи остаются в памяти: переключение вкладок и разворачивание ничего не загружают заново.
-- Стили и картинки больших MDD берутся по мере надобности, а не вшиваются в каждую статью.
+**Faster**
+- Open words and folded articles stay in memory: switching tabs and unfolding load nothing again.
+- Styles and pictures of large MDD files are taken when needed instead of being put into every article.
 
-**Удобнее**
-- Системная «назад» закрывает открытое, выводит из статьи к списку, потом из приложения. По прошлым словам ходит отдельная кнопка внизу.
-- Новая нижняя панель: поиск, избранное, прогресс, словари и настройки; в статье её действия.
-- Вкладки полоской над статьёй по умолчанию, число вкладок стоит ровно. Полоска со словарями убрана.
-- Словари и группы на одном экране: компактные строки, плавное перетаскивание, кнопки вверх и вниз.
+**Easier**
+- The system "back" closes what is open, then leads from the article to the list, then out of the app.
+- A new bottom bar, tabs as a strip by default.
+- Dictionaries and groups on one screen: compact rows, smooth dragging, buttons to move up and down.
 
-**Новое**
-- Режим для читалок. Стрелки для листания и кнопки громкости включаются и отдельно от него.
-- Свои переводы и заметки к словам, видны прямо в статье.
-- Прогресс: сколько слов и дней, какие словари помогают чаще.
-- Повторение отмеченных слов через растущие промежутки.
-- Разбор текста: вставьте или отправьте в словарь абзац и касайтесь слов.
-- Случайное слово.
-- Резервная копия избранного, заметок, статистики и настроек одним файлом.
+**New**
+- A mode for e-readers; arrows and volume keys to turn pages also work without it.
+- Your own translations and notes, shown in the article.
+- Progress: words, days, dictionaries.
+- Spaced repetition of marked words, reading a text word by word, a random word.
+- A backup of favourites, notes, statistics and settings in one file.
 
 **Android**
-- Минимальная версия теперь Android 5. На Android 7 работает со встроенным движком, на 5 и 6 нужно обновить Android System WebView.
-- Тема следует за системной и там, где старый движок о ней не сообщает.
-
-**Исправлено**
-- Пустая статья после смены группы.
-- Картинки и стили с адресами вида `../`.
-- Ссылки WordNet с пометами: `meaning(a)`.
+- Android 5 is now the oldest supported version.
+- The theme follows the system also where an old WebView does not tell about it.
