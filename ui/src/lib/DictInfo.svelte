@@ -1,7 +1,8 @@
 <script lang="ts">
   // Everything about one dictionary.
   import { backend, type Dict } from './backend';
-  import { formatName, t } from './i18n';
+  import DictLook from './DictLook.svelte';
+  import { arrow, formatName, number, t } from './i18n';
   import { languageName } from './lang';
 
   let { dict, onchange, onreindex, onremove, onwords, onbuild, building }: {
@@ -26,7 +27,7 @@
 
 <dl>
   <dt>{t('infoFormat')}</dt><dd>{formatName(dict.format) || '?'}, {size(dict.size)}</dd>
-  {#if dict.state === 'ready'}<dt>{t('infoWords')}</dt><dd>{dict.words.toLocaleString()}</dd>{/if}
+  {#if dict.state === 'ready'}<dt>{t('infoWords')}</dt><dd>{number(dict.words)}</dd>{/if}
   <dt>{t('infoFile')}</dt><dd>{dict.path}</dd>
   {#if dict.error}<dt>{t('infoError')}</dt><dd class="bad">{dict.error}</dd>{/if}
 </dl>
@@ -41,9 +42,11 @@
   {/each}
 </div>
 {#if dict.own}
-  <button class="item" onclick={() => set()}>{t('langOwn', `${languageName(dict.own[0])} → ${languageName(dict.own[1])}`)}</button>
+  <button class="item" onclick={() => set()}>{t('langOwn', `${languageName(dict.own[0])} ${arrow()} ${languageName(dict.own[1])}`)}</button>
 {/if}
-{#if dict.state === 'ready'}<button class="item" onclick={onwords}>{t('allWords')}</button>
+{#if dict.state === 'ready'}
+  <DictLook id={dict.id} />
+  <button class="item" onclick={onwords}>{t('allWords')}</button>
   {#if dict.texts}<button class="item" onclick={async () => onchange(await backend.call('forget_text', { id: dict.id }))}>{t('textsForget')}</button>
   {:else}<button class="item" disabled={building} onclick={onbuild}>{t('textsBuildOne')}</button>{/if}
 {/if}

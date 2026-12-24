@@ -5,13 +5,12 @@
   import { prefs } from './settings.svelte';
   import type { Tab } from './tabs';
 
-  let { tabs, tab, onopen, onclose, oncloseall, onnew }: {
+  let { tabs, tab, onopen, onclose, onnew }: {
     tabs: Tab[];
     /** The one being read. */
     tab: number;
     onopen: (t: Tab) => void;
     onclose: (t: Tab) => void;
-    oncloseall: () => void;
     onnew: () => void;
   } = $props();
 
@@ -46,36 +45,19 @@
   }
 </script>
 
-<div class="top"><h1>{t('tabs')}</h1>{#if tabs.length > 1}<button onclick={oncloseall}>{t('tabsCloseAll')}</button>{/if}</div>
 <div class="grid">
   {#each tabs as item (item.id)}
     <div class={['card', { on: item.id === tab, held: held === item.id }]} style:transform={held === item.id && shift ? `translateX(${shift}px) rotate(${shift / 40}deg)` : null}
       style:opacity={held === item.id ? Math.max(0.2, 1 - Math.abs(shift) / 260) : null} role="presentation"
       onpointerdown={(e) => down(e, item.id)} onpointermove={move} onpointerup={(e) => up(e, item)} onpointercancel={() => { held = 0; shift = 0; }}>
-      <button class="open" onclick={() => !moved && onopen(item)}><b>{item.word}</b><span>{item.gist ?? ''}</span><small>{item.dict ?? ''}</small></button>
+      <button class="open" onclick={() => !moved && onopen(item)}><b dir="auto">{item.word}</b><span>{item.gist ?? ''}</span><small dir="auto">{item.dict ?? ''}</small></button>
       <button class="icon" aria-label={t('tabClose', item.word)} onclick={() => onclose(item)}><Icon name="close" /></button>
     </div>
   {/each}
-  <button class="new" aria-label={t('tabNew')} onclick={onnew}><Icon name="plus" /></button>
+  <button class="new" onclick={onnew}><Icon name="plus" />{t('tabNew')}</button>
 </div>
 
 <style>
-  .top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 12px 0 24px;
-  }
-  h1 {
-    font-size: 26px;
-    margin: 10px 0 12px;
-  }
-  .top button {
-    height: 44px;
-    padding: 0 12px;
-    color: var(--accent);
-    font-weight: 600;
-  }
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -148,6 +130,8 @@
   }
   .new {
     display: flex;
+    flex-direction: column;
+    font-size: 14px;
     align-items: center;
     justify-content: center;
     border: 2px dashed var(--off);

@@ -180,7 +180,7 @@ impl Engine {
             "index" => self.index(s("id"), args["again"].as_bool().unwrap_or(false)),
             "arrange" => self.arrange(args),
             "codes" => Ok(json!(lang::codes().collect::<Vec<_>>())),
-            "morphology" => Ok(json!(self.morphs.read().unwrap().0.iter().map(|m| &m.0).collect::<Vec<_>>())),
+            "morphology" => Ok(self.morphology()),
             // Loads what the first search would otherwise wait for.
             "warm" => {
                 self.stems("");
@@ -437,15 +437,27 @@ impl Engine {
         all
     }
 
-    fn stems(&self, word: &str) -> Vec<String> {
+    /// Hunspell dictionaries and how many words each has: none when it cannot be read.
+    fn morphology(&self) -> Value {
         let morphs = self.morphs.read().unwrap().clone();
         let files = self.files.read().unwrap().clone();
-        let mut out: Vec<String> = Vec::new();
+        let row = |(path, cell): &(String, OnceLock<Option<Morph>>)| {
+            let words = cell.get_or_init(|| Morph::open(&*files, path).ok()).as_ref().map_or(0, Morph::len);
+            json!({ "path": path, "words": words })
+        };
+        json!(morphs.0.iter().map(row).collect::<Vec<_>>())
+    }
+
+    /// Words this one is a form of, folded, each with the Hunspell dictionary that says so.
+    fn stems(&self, word: &str) -> Vec<(String, String)> {
+        let morphs = self.morphs.read().unwrap().clone();
+        let files = self.files.read().unwrap().clone();
+        let mut out: Vec<(String, String)> = Vec::new();
         for (path, cell) in &morphs.0 {
             let Some(m) = cell.get_or_init(|| Morph::open(&*files, path).ok()) else { continue };
             for s in m.stems(word).iter().map(|s| fold(s)) {
-                if !out.contains(&s) {
-                    out.push(s);
+                if !out.iter().any(|o| o.0 == s) {
+                    out.push((s, formats::stem(path).rsplit('/').next().unwrap_or("").to_string()));
                 }
             }
         }
@@ -501,7 +513,7 @@ impl Engine {
             }
             Ok(out)
         };
-        let mut forms = self.stems(query);
+        let mut forms: Vec<String> = self.stems(query).into_iter().map(|s| s.0).collect();
         forms.extend(base_forms(query));
         words.extend(exact(forms)?);
         // A typing mistake.
@@ -522,33 +534,34 @@ impl Engine {
         Ok(words.into_iter().take(limit).map(|(w, n)| json!({ "word": w, "dicts": n, "inner": false })).collect())
     }
 
-    /// Which dictionaries have the word, or its base form.
+    /// Which dictionaries have the word or its base forms. `words` of each are what its
+    /// card shows: the word itself first, then the forms that Hunspell dictionaries know.
     fn lookup(&self, word: &str, dicts: &Dicts) -> Result<Value> {
-        let stems = self.stems(word);
-        let mut forms = vec![fold(word)];
-        forms.extend(stems);
+        let key = fold(word);
+        let stems: Vec<_> = self.stems(word).into_iter().filter(|s| s.0 != key).collect();
         let mut found = Vec::new();
-        for guesses in [false, true] {
-            if guesses {
-                // Rules of thumb may be wrong ("news" is not "new"), so they are the last resort.
-                forms = base_forms(word);
+        // The base form as it is written in the first dictionary that has it.
+        let mut bases: Vec<Option<String>> = vec![None; stems.len()];
+        for (info, live) in dicts {
+            let mut words: Vec<String> = Vec::new();
+            if live.words.exact(&key)?.into_iter().next().is_some() {
+                words.push(word.to_string());
             }
-            for (info, live) in dicts {
-                for (i, form) in forms.iter().enumerate() {
-                    let Some(entry) = live.words.exact(form)?.into_iter().next() else { continue };
-                    let word = if i == 0 && !guesses { word } else { &entry.word };
-                    found.push(json!({ "id": info.id, "name": info.meta.name, "format": info.meta.format, "word": word }));
-                    break;
+            for ((stem, _), base) in stems.iter().zip(&mut bases) {
+                if let Some(entry) = live.words.exact(stem)?.into_iter().next() {
+                    base.get_or_insert_with(|| entry.word.clone());
+                    words.push(entry.word);
                 }
             }
-            if !found.is_empty() {
-                break;
+            if let Some(first) = words.first() {
+                found.push(json!({ "id": info.id, "name": info.meta.name, "format": info.meta.format, "word": first, "words": words }));
             }
         }
         // The word itself when any dictionary has it.
         let shown = if found.iter().any(|f| f["word"] == word) { word } else { found.first().and_then(|f| f["word"].as_str()).unwrap_or(word) };
         let parts = if found.is_empty() { self.parts(word, dicts)? } else { vec![] };
-        Ok(json!({ "word": shown, "dicts": found, "parts": parts }))
+        let bases: Vec<_> = stems.iter().zip(&bases).filter_map(|((_, by), base)| Some(json!({ "word": base.as_ref()?, "form": by }))).collect();
+        Ok(json!({ "word": shown, "dicts": found, "parts": parts, "bases": bases }))
     }
 
     /// A phrase that is in no dictionary, cut into the longest pieces that are.
@@ -559,8 +572,7 @@ impl Engine {
         }
         let known = |text: &str| -> Result<Option<String>> {
             let mut forms = vec![fold(text)];
-            forms.extend(self.stems(text));
-            forms.extend(base_forms(text));
+            forms.extend(self.stems(text).into_iter().map(|s| s.0));
             for f in &forms {
                 for (_, live) in dicts {
                     if let Some(e) = live.words.exact(f)?.into_iter().next() {
@@ -587,10 +599,13 @@ impl Engine {
         Ok(out)
     }
 
-    /// Articles of one dictionary without their markup.
+    /// Articles of one dictionary without their markup. Several words are on lines of their own.
     fn text(&self, id: &str, word: &str) -> Result<Value> {
-        let mut articles = Vec::new();
-        self.live(id)?.1.collect(word, false, &mut HashSet::new(), &mut articles, 0)?;
+        let (_, live) = self.live(id)?;
+        let (mut articles, mut seen) = (Vec::new(), HashSet::new());
+        for word in word.lines() {
+            live.collect(word, false, &mut seen, &mut articles, 0)?;
+        }
         Ok(json!(text::plain(&articles.join("<br>"))))
     }
 
@@ -640,7 +655,7 @@ impl Engine {
         }
     }
 
-    /// A complete page with all articles of one dictionary for a word.
+    /// A complete page with all articles of one dictionary for a word, or for several on lines of their own.
     fn article(&self, id: &str, word: &str, look: render::Look) -> Result<Value> {
         let html = self.page(id, word, look, None)?;
         Ok(json!({ "html": html }))
@@ -651,11 +666,13 @@ impl Engine {
         let (info, live) = self.live(id)?;
         let mut articles = Vec::new();
         let mut seen = HashSet::new();
-        live.collect(word, false, &mut seen, &mut articles, 0)?;
+        for word in word.lines() {
+            live.collect(word, false, &mut seen, &mut articles, 0)?;
+        }
         let files = self.files.read().unwrap().clone();
         let resolve = |name: &str| live.resource(&files, name);
         let from = match origin {
-            Some(origin) => render::Files::Served(origin, format!("/file/{id}/{}/", letter(look.adapt()))),
+            Some(origin) => render::Files::Served(origin, format!("/file/{id}/{}/", letter(look.adapt(), look.dark))),
             None => render::Files::Embedded(&resolve),
         };
         Ok(render::page(&info.meta.format, &articles, &look, from))
@@ -689,7 +706,8 @@ impl Engine {
         // Style sheets name files next to themselves or in the root of the dictionary.
         let mut places = std::iter::successors(Some(name.as_str()), |n| Some(n.split_once('/')?.1));
         let found = places.find_map(|n| live.resource(&files, n))?;
-        let data = Arc::new(render::served(&name, found, adapt_of(letter)));
+        let (adapt, dark) = adapt_of(letter);
+        let data = Arc::new(render::served(&name, found, adapt, dark, &format!("/file/{id}/{letter}/")));
         // Styles, scripts and icons come with every article; big pictures do not.
         if data.len() < 1 << 20 {
             let mut kept = self.served.lock().unwrap_or_else(|e| e.into_inner());
@@ -739,15 +757,21 @@ impl Engine {
     }
 }
 
-fn letter(a: Adapt) -> &'static str {
+/// How files should look, in their address.
+fn letter(a: Adapt, dark: bool) -> &'static str {
     match a {
+        Adapt::No if dark => "o",
         Adapt::No => "n",
         Adapt::Dark => "d",
         Adapt::Light => "l",
     }
 }
-fn adapt_of(letter: &str) -> Adapt {
-    [Adapt::Dark, Adapt::Light].into_iter().find(|a| self::letter(*a) == letter).unwrap_or(Adapt::No)
+fn adapt_of(letter: &str) -> (Adapt, bool) {
+    match letter {
+        "d" => (Adapt::Dark, true),
+        "l" => (Adapt::Light, false),
+        _ => (Adapt::No, letter == "o"),
+    }
 }
 
 fn packed(mime: &str, data: &[u8]) -> Value {

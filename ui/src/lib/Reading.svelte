@@ -31,7 +31,6 @@
   const mine = (w: string) => kept(w) || kept(w.toLowerCase()) || !!noteOf(w);
 </script>
 
-<h1>{t('reading')}</h1>
 <article>
   {#each lines as line, i (i)}
     <p>{#each line as part, j (j)}{#if j % 2 && part}<button class={{ mine: mine(part) }} onclick={(e) => onopen(part, e)} oncontextmenu={(e) => onopen(part, e)}>{part}</button>{:else}{part}{/if}{/each}</p>
@@ -40,10 +39,6 @@
 <p class="about">{t('readingAbout')}</p>
 
 <style>
-  h1 {
-    font-size: 26px;
-    margin: 10px 24px 14px;
-  }
   article {
     margin: 0 12px;
     padding: 6px 18px 12px;

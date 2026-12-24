@@ -16,9 +16,22 @@
     <script>
       // Android 5 and 6 came with a WebView that cannot run the app at all.
       if (!window.Proxy) {
-        document.getElementById('app').innerHTML = '<p style="margin:3em 1.5em;font:18px/1.5 sans-serif">' + (/^(ru|uk|be)/.test(navigator.language)
-          ? 'Для работы нужен более новый компонент «Android System WebView». Обновите его в магазине приложений и откройте словарь снова.'
-          : 'This app needs a newer “Android System WebView”. Update it in your app store, then open the dictionary again.') + '</p>';
+        var tell = function (text) {
+          document.getElementById('app').innerHTML = '<p dir="auto" style="margin:3em 1.5em;font:18px/1.5 sans-serif">' + text + '</p>';
+        };
+        var lang = navigator.language.slice(0, 2).toLowerCase();
+        if (/^(ru|be)/.test(lang)) tell('Для работы нужен более новый компонент «Android System WebView». Обновите его в магазине приложений и откройте словарь снова.');
+        else {
+          tell('This app needs a newer “Android System WebView”. Update it in your app store, then open the dictionary again.');
+          // Other languages keep the same text as "oldWebView" in their files.
+          var file = { zh: /hant|tw|hk/i.test(navigator.language) ? 'zh-Hant' : 'zh-Hans', iw: 'he', 'in': 'id' }[lang] || lang;
+          var ask = new XMLHttpRequest();
+          ask.onload = function () {
+            try { tell(JSON.parse(ask.responseText).oldWebView || document.getElementById('app').textContent); } catch (e) {}
+          };
+          ask.open('GET', './locales/' + file + '.json');
+          ask.send();
+        }
       }
     </script>
     <script type="module" src="/src/main.ts"></script>

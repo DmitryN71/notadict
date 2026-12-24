@@ -1,44 +1,22 @@
-:root{--fg:#1d1b20;--dim:#6b6672;--link:#2459a9;--accent:#8a5a00;--line:#e3e0e8;color-scheme:light}
-:root[data-theme=dark]{--fg:#e6e1e9;--dim:#a49fae;--link:#9fc2ff;--accent:#e8bf73;--line:#3a3742;color-scheme:dark}
-html,body{margin:0;padding:0;background:transparent;height:auto;min-height:0}
-body{color:var(--fg);font:16px/1.5 system-ui,-apple-system,Roboto,"Noto Sans",sans-serif;word-break:break-word;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+:root{--lutra-fg:#1d1b20;--lutra-dim:#6b6672;--lutra-link:#2459a9;--lutra-accent:#8a5a00;--lutra-line:#e3e0e8;color-scheme:light}
+:root[data-theme=dark]{--lutra-fg:#e6e1e9;--lutra-dim:#a49fae;--lutra-link:#9fc2ff;--lutra-accent:#e8bf73;--lutra-line:#3a3742;color-scheme:dark}
+html,body{margin:0;padding:0;background:transparent}
+/* The page is as tall as its text and the app scrolls it, whatever the dictionary wants of its body. */
+html,body{width:auto!important;min-width:0!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;float:none!important}
+html{position:static!important}
+body{position:relative!important}
+body{color:var(--lutra-fg);font:16px/1.5 system-ui,-apple-system,Roboto,"Noto Sans",sans-serif;word-break:break-word;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
 article{display:flow-root;padding:2px 16px 12px}
-article+article{border-top:1px solid var(--line);padding-top:10px}
-a{color:var(--link);text-decoration:none}
+article+article{border-top:1px solid var(--lutra-line);padding-top:10px}
+a{color:var(--lutra-link);text-decoration:none}
 img{max-width:100%;height:auto}
 table{max-width:100%}
-[data-format] .heads h3{font-size:1.3em;line-height:1.3;margin:6px 0;font-weight:650}
 h4{font-size:1.05em;margin:14px 0 4px}
-.pre{white-space:pre-wrap}
-.m1{margin-left:0}.m2{margin-left:1em}.m3{margin-left:2em}.m4{margin-left:3em}.m5{margin-left:4em}.m6{margin-left:5em}.m7{margin-left:6em}.m8{margin-left:7em}.m9{margin-left:8em}
-.ex{color:var(--dim)}
-.xd{counter-reset:d1}.d1{counter-reset:d2}.d2{counter-reset:d3}.d3{counter-reset:d4}
-.def{margin:2px 0}.def .def{margin-left:1em}.xd .ex{margin-left:1em}
-.def:not(:only-of-type)::before{color:var(--dim)}
-.d1:not(:only-of-type)::before{counter-increment:d1;content:counter(d1) ". "}
-.d2:not(:only-of-type)::before{counter-increment:d2;content:counter(d2) ". "}
-.d3:not(:only-of-type)::before{counter-increment:d3;content:counter(d3) ") "}
-.d4:not(:only-of-type)::before{counter-increment:d4;content:counter(d4) ") "}
-.p,font.c{color:var(--accent)}
-.p{font-style:italic}
-.com{color:var(--dim)}
-.t{font-family:"Noto Sans","Doulos SIL","Lucida Sans Unicode",sans-serif}
-[data-stress] .acc{color:#d32f2f}
-[data-stress][data-theme=dark] .acc{color:#ff8a80}
-:root:not([data-extra]) article:not(.all) .opt{display:none}
-.more{width:30px;height:30px;margin:0 0 0 10px;padding:0;border:0;border-radius:50%;vertical-align:middle;background:rgba(127,140,156,.2);cursor:pointer}
-.more::before{content:"";display:block;width:14px;height:14px;margin:auto;background:linear-gradient(var(--link),var(--link)) center/14px 2px no-repeat,linear-gradient(var(--link),var(--link)) center/2px 14px no-repeat}
-.all .more::before{background:linear-gradient(var(--link),var(--link)) center/14px 2px no-repeat}
 [data-condensed] article{padding:0 10px 6px;line-height:1.3}
-[data-condensed][data-format=dsl] [class^=m],[data-condensed][data-format=lsd] [class^=m]{margin-left:0}
-[data-condensed] .heads h3{margin:2px 0}
 article{overflow-x:auto;overflow-y:hidden}
 img.full-size{max-width:none}
 mark{background:#ffe08a;color:#1d1b20;border-radius:2px}
 mark.on{background:#ff9d3c}
-a.snd{display:inline-flex;width:30px;height:30px;margin:0 4px;border-radius:50%;background:rgba(127,140,156,.2);vertical-align:middle}
-a.snd::before{content:"";margin:auto;width:16px;height:16px;background:var(--link);clip-path:polygon(0 32%,28% 32%,62% 4%,62% 96%,28% 68%,0 68%)}
-.p[title],abbr[title]{text-decoration:underline dotted;text-decoration-color:var(--dim);text-underline-offset:3px}
-.tip{position:absolute;z-index:9;max-width:80vw;padding:8px 12px;border-radius:10px;background:var(--fg);color:var(--bg,#fff);font:14px/1.4 system-ui,sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.33)}
-[data-theme=dark] .tip{color:#1d1b20}
-@supports (color:color-mix(in srgb,red,blue)){.more,a.snd{background:color-mix(in srgb,var(--link) 14%,transparent)}}
+.lutra-tip{position:absolute;z-index:9;max-width:80vw;padding:8px 12px;border-radius:10px;background:var(--lutra-fg);color:var(--lutra-bg,#fff);font:14px/1.4 system-ui,sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.33)}
+[data-theme=dark] .lutra-tip{color:#1d1b20}
+abbr[title]{text-decoration:underline dotted;text-decoration-color:var(--lutra-dim);text-underline-offset:3px}

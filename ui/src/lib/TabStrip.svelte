@@ -4,18 +4,15 @@
   import Icon from './Icon.svelte';
   import type { Tab } from './tabs';
 
-  import { count } from './i18n';
   import { prefs } from './settings.svelte';
 
-  let { tabs, tab, wide, onopen, onclose, onnew, onall }: {
+  let { tabs, tab, wide, onopen, onclose, onnew }: {
     tabs: Tab[];
     tab: number;
     wide: boolean;
     onopen: (t: Tab) => void;
     onclose: (t: Tab) => void;
     onnew: () => void;
-    /** Show them all as cards. */
-    onall: () => void;
   } = $props();
 
   let strip: HTMLElement;
@@ -26,36 +23,20 @@
   });
 </script>
 
-<div class="bar">
 <div class={['strip', { wide }]} bind:this={strip} role="tablist">
   {#each tabs as item (item.id)}
     <div class={['tab', { on: item.id === tab }]} data-tab={item.id}>
-      <button class="open" role="tab" aria-selected={item.id === tab} onclick={() => onopen(item)}
+      <button class="open" dir="auto" role="tab" aria-selected={item.id === tab} onclick={() => onopen(item)}
         onauxclick={(e) => e.button === 1 && onclose(item)}>{item.word}</button>
       {#if wide || item.id === tab}<button class="x" aria-label={t('tabClose', item.word)} onclick={() => onclose(item)}><Icon name="close" /></button>{/if}
     </div>
   {/each}
   <button class="new" aria-label={t('tabNew')} onclick={onnew}><Icon name="plus" /></button>
 </div>
-<button class="all" aria-label={count('tabsOpen', tabs.length)} onclick={onall}><b class="count">{tabs.length}</b></button>
-</div>
 
 <style>
-  .bar {
-    display: flex;
-    flex: none;
-  }
-  .all {
-    flex: none;
-    width: 46px;
-    height: 42px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
   .strip {
-    flex: 1;
-    min-width: 0;
+    flex: none;
     position: relative;
     display: flex;
     align-items: flex-end;

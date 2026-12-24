@@ -11,12 +11,15 @@
     "build:web": "npm run wasm && vite build ui --mode web",
     "preview": "vite preview ui",
     "check": "svelte-check --tsconfig ui/tsconfig.json",
+    "i18n": "node scripts/i18n.mjs",
     "tauri": "tauri"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tauri-apps/cli": "^2.13.1",
     "core-js-bundle": "^3.52.0",
+    "postcss": "^8.5.35",
+    "postcss-rtlcss": "^6.1.0",
     "svelte": "^5.63.0",
     "svelte-check": "^4.8.2",
     "typescript": "^5.9.3",

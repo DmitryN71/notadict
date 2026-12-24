@@ -1,6 +1,8 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import rtl from 'postcss-rtlcss';
+import { Mode } from 'postcss-rtlcss/options';
 import { defineConfig, type Plugin } from 'vite';
 
 // The name lives in one place, the Tauri config.
@@ -35,6 +37,8 @@ export default defineConfig(({ mode }) => ({
   root: import.meta.dirname,
   base: './',
   plugins: [svelte(), plainScopes, mode === 'web' ? { name: 'modules' } : plainScript, { name: 'title', transformIndexHtml: (html: string) => html.replace('%NAME%', conf.productName) }],
+  // Left and right change places under [dir=rtl], so styles are written for one direction only.
+  css: { postcss: { plugins: [rtl({ mode: Mode.override })] } },
   define: { __APP_NAME__: JSON.stringify(conf.productName) },
   resolve: {
     alias: { '#browser': fileURLToPath(new URL(`./src/lib/${mode === 'web' ? '' : 'no-'}browser.ts`, import.meta.url)) },
@@ -42,6 +46,6 @@ export default defineConfig(({ mode }) => ({
   worker: { format: 'es' },
   build: mode === 'web'
     ? { outDir: '../dist/web', emptyOutDir: true, target: 'chrome80' }
-    : { outDir: '../dist/app', emptyOutDir: true, target: 'chrome51', modulePreload: false, cssCodeSplit: false, rolldownOptions: { output: { format: 'iife' } } },
+    : { outDir: '../dist/app', emptyOutDir: true, target: 'chrome51', modulePreload: false, cssCodeSplit: false, rolldownOptions: { checks: { emptyImportMeta: false }, output: { format: 'iife' } } },
   server: { port: 1420, strictPort: true, host: process.env.TAURI_DEV_HOST || false },
 }));

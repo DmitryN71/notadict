@@ -35,7 +35,7 @@
     style:transform={pulled ? `translateY(${pulled}px)` : null}>
     <div class="top" role="presentation" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
       {#if !prefs.reader}<i></i>{/if}
-      {#if title}<h2>{title}</h2>{/if}
+      {#if title}<h2 dir="auto">{title}</h2>{/if}
     </div>
     {@render children()}
   </div>

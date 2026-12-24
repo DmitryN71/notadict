@@ -205,7 +205,7 @@ impl Dictionary for Slob {
         let text = String::from_utf8_lossy(&data);
         let mut html = heads_html(&[word]);
         if kind.starts_with("text/plain") {
-            html.push_str("<div class=\"pre\">");
+            html.push_str("<div style=\"white-space:pre-wrap\">");
             escape(&mut html, &text);
             return Ok(Article::Html(html + "</div>"));
         }

@@ -28,7 +28,7 @@
   let folderInput = $state<HTMLInputElement>();
   let fileInput = $state<HTMLInputElement>();
   let folders = $state<Folder[]>([]);
-  let morphology = $state<string[]>([]);
+  let morphology = $state<{ path: string; words: number }[]>([]);
   $effect(() => {
     // Whenever the list changes.
     void dicts.length;
@@ -113,7 +113,7 @@
 {#snippet line(d: Dict, on: boolean)}
   <button class={['text', { off: !d.enabled }]} onclick={() => oninfo(d)}>
     <DictIcon id={d.id} name={d.name} {dark} ready={d.state === 'ready'} size={26} />
-    <span><b>{d.name}</b><small class={{ bad: d.state === 'error' }}>{formatName(d.format)}{#if d.from || d.to}&ensp;{pairName(d.from, d.to, '?')}{/if}&ensp;{status(d)}</small></span>
+    <span><b dir="auto">{d.name}</b><small class={{ bad: d.state === 'error' }}>{formatName(d.format)}{#if d.from || d.to}&ensp;{pairName(d.from, d.to, '?')}{/if}&ensp;{status(d)}</small></span>
   </button>
   {#if d.id === working}<span class="bar"></span>{/if}
   <input type="checkbox" role="switch" aria-label={d.name} checked={on} onchange={(e) => toggle(d, e.currentTarget.checked)} />
@@ -190,7 +190,7 @@
       <p><Icon name="folder" /><span>{f.name}</span>
         <button class="icon" aria-label={t('forget', f.name)} onclick={() => forget(f)}><Icon name="close" /></button></p>
     {/each}
-    {#if morphology.length}<p class="morph">{t('morphology', morphology.map((m) => m.split('/').pop()!.replace(/\.aff$/i, '')).join(', '))}</p>{/if}
+    {#if morphology.length}<p class="morph">{t('morphology', morphology.map((m) => m.path.split('/').pop()!.replace(/\.aff$/i, '') + (m.words ? '' : ` (${t('morphologyBad')})`)).join(', '))}</p>{/if}
   </div>
 {/if}
 

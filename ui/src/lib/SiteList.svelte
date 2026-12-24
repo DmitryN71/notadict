@@ -1,15 +1,17 @@
 <script lang="ts">
   import { t } from './i18n';
+  import { language } from './language.svelte';
   import Icon from './Icon.svelte';
   import { prefs, type Site } from './settings.svelte';
 
-  const ru = document.documentElement.lang === 'ru';
-  const known: Site[] = [
-    ru ? { name: 'Викисловарь', url: 'https://ru.wiktionary.org/wiki/%GDWORD%' } : { name: 'Wiktionary', url: 'https://en.wiktionary.org/wiki/%GDWORD%' },
-    ru ? { name: 'Википедия', url: 'https://ru.wikipedia.org/w/index.php?search=%GDWORD%' } : { name: 'Wikipedia', url: 'https://en.wikipedia.org/w/index.php?search=%GDWORD%' },
+  // Each language has its own, both Chinese scripts share one.
+  let wiki = $derived(language.code.split('-')[0]);
+  let known: Site[] = $derived([
+    { name: t('wiktionary'), url: `https://${wiki}.wiktionary.org/wiki/%GDWORD%` },
+    { name: t('wikipedia'), url: `https://${wiki}.wikipedia.org/w/index.php?search=%GDWORD%` },
     { name: 'Forvo', url: 'https://forvo.com/word/%GDWORD%/' },
     { name: 'Google', url: 'https://www.google.com/search?q=%GDWORD%' },
-  ];
+  ]);
   let others = $derived(known.filter((k) => !prefs.sites.some((s) => s.url === k.url)));
   let name = $state('');
   let url = $state('');
