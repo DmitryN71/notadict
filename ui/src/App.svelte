@@ -32,6 +32,7 @@
   import Review from './lib/Review.svelte';
   import { due } from './lib/learn.svelte';
   import Settings from './lib/Settings.svelte';
+  import SideArrows from './lib/SideArrows.svelte';
   import Sheet from './lib/Sheet.svelte';
   import { load, look, paint, prefs, store } from './lib/settings.svelte';
   import { play } from './lib/sound';
@@ -701,8 +702,6 @@
 
   // ---- bars
 
-  /** The bar on the screen where they are arranged. */
-  let place = $state<Place>('bottom');
   /** The popup has one word and no sections. */
   const apart: ButtonId[] = ['newTab', 'tabs', 'note', 'favorites', 'progress', 'dicts', 'settings'];
   const fitting = (at: Place) => bar(at).filter((id) => (!popup || !apart.includes(id)) && (id !== 'groups' || at !== 'top' || choosable));
@@ -759,7 +758,7 @@
   }
   function fitted(el: HTMLElement) {
     // Whatever changes the room for captions.
-    void [width, bar('main'), bar('bottom'), prefs.captions, prefs.reader, language.code];
+    void [width, bar('main'), bar('bottom'), prefs.captions, language.code];
     fit(el);
   }
   let helped = $state(load('helped', false));
@@ -817,9 +816,9 @@
 {#snippet picture(id: ButtonId)}
   {#if id === 'tabs' && tabs.length}<b class="count">{tabs.length}</b>{:else}<Icon name={buttons[id][0]} />{/if}
 {/snippet}
-{#snippet button(id: ButtonId, captions = true)}
+{#snippet button(id: ButtonId, captions = prefs.captions)}
   {const a = $derived(act(id))}
-  <button class={{ on: a.on, main: id === 'speak', star: id === 'star', bare: !captions }} aria-label={a.label ?? t(buttons[id][1])} aria-current={sections.includes(id) && a.on ? 'page' : undefined}
+  <button class={{ on: a.on, main: id === 'speak', star: id === 'star' }} aria-label={a.label ?? t(buttons[id][1])} aria-current={sections.includes(id) && a.on ? 'page' : undefined}
     aria-pressed={id === 'star' ? !!a.on : undefined} disabled={a.off} onclick={a.run}><i>{@render picture(id)}</i>{#if captions}<span data-cap={id === 'prev' || id === 'next' ? 'any' : ''}>{a.caption ?? t(buttons[id][2])}</span>{/if}</button>
 {/snippet}
 {#snippet groupName()}
@@ -908,7 +907,7 @@
           {:else if screen.at === 'review'}
             <Review {dicts} onopen={open} ondone={back} />
           {:else if screen.at === 'bars'}
-            <BarsEdit bind:place />
+            <BarsEdit />
           {:else if screen.at === 'reading'}
             <Reading text={screen.text} onopen={open} />
           {:else if screen.at === 'headwords'}
@@ -923,6 +922,10 @@
     </div>
   </div>
 
+  {#if prefs.arrows && !typing && !bare && screen.at !== 'bars' && (prefs.arrows === 'pages' || screen.at === 'word')}
+    {const by = $derived(prefs.arrows)}
+    <SideArrows {by} off={by === 'dicts' && !reading} onturn={(n) => (by === 'dicts' ? page?.view?.turn(n) : leaf(n))} />
+  {/if}
   {#if selection && screen.at === 'word' && !overlay}
     <div class="pick">
       <button onclick={(e) => open(selection, e)}><Icon name="search" /><span>{t('find', selection)}</span></button>
@@ -941,9 +944,9 @@
 
   {#if !typing && overlay !== 'find'}
     {#if screen.at === 'word'}
-      <footer {@attach fitted} class={['tools', { bold: !prefs.captions }]}>{#each fitting('bottom') as id (id)}{@render button(id, prefs.captions)}{/each}</footer>
+      <footer {@attach fitted} class={['tools', { bold: !prefs.captions }]}>{#each fitting('bottom') as id (id)}{@render button(id)}{/each}</footer>
     {:else if !popup}
-      <footer {@attach fitted} class="sections">{#each bar('main') as id (id)}{@render button(id, !id.startsWith('page'))}{/each}</footer>
+      <footer {@attach fitted} class={['sections', { bold: !prefs.captions }]}>{#each bar('main') as id (id)}{@render button(id)}{/each}</footer>
     {/if}
   {/if}
 
@@ -960,9 +963,9 @@
         <button class="item" onclick={() => { lower(); a.run(); }}>{@render picture(id)}{a.label ?? t(buttons[id][1])}</button>
       {/each}
       {#if !popup}
-        <button class="item" onclick={() => { place = 'bottom'; go({ at: 'bars' }); }}><Icon name="gear" />{t('bars')}</button>
+        <button class="item" onclick={() => go({ at: 'bars' })}><Icon name="gear" />{t('bars')}</button>
         <button class="item" onclick={() => (overlay = 'help')}><Icon name="help" />{t('help')}</button>
-        <div {@attach fitted} class="sections">{#each sections as id (id)}{@render button(id)}{/each}</div>
+        <div {@attach fitted} class="sections">{#each sections as id (id)}{@render button(id, true)}{/each}</div>
       {/if}
     </Sheet>
   {:else if overlay === 'help'}
@@ -1282,6 +1285,7 @@
     height: 28px;
     border-radius: 14px;
   }
+  .terse i,
   .bold i {
     height: 40px;
     border-radius: 20px;
@@ -1310,22 +1314,21 @@
     line-height: 14px;
     font-weight: 500;
   }
-  .terse button:not(.on) [data-cap] {
+  /* All have captions or none has. */
+  .terse [data-cap] {
     display: none;
   }
-  .terse .on {
-    flex-grow: 1.6;
-  }
   .tools .on:not(.main),
-  /* Arrows speak for themselves and leave the room to the names. */
-  .sections .bare {
-    flex-grow: 0.6;
-  }
   .sections .on {
     color: var(--accent);
   }
   .sections .on i {
     background: var(--soft);
+  }
+  /* Greys are hard to tell apart on electronic ink. */
+  :global(.reader) .sections .on i {
+    background: var(--accent);
+    color: var(--on-accent);
   }
   div.sections {
     display: flex;

@@ -41,8 +41,6 @@ export type ButtonId = keyof typeof buttons;
 /** The bar of sections, and the two around an article. */
 export type Place = 'main' | 'top' | 'bottom';
 export const places: Record<Place, {
-  name: Key;
-  about: Key;
   start: ButtonId[];
   /** More would not fit on a small phone. */
   most: number;
@@ -50,60 +48,34 @@ export const places: Record<Place, {
   locked: ButtonId[];
   offer: ButtonId[];
 }> = {
-  bottom: {
-    name: 'barBottom',
-    about: 'barBottomAbout',
-    start: ['search', 'toc', 'speak', 'prev', 'more'],
-    most: 7,
-    locked: ['more'],
-    offer: ['search', 'toc', 'speak', 'prev', 'next', 'star', 'note', 'find', 'copy', 'copyArticle', 'share', 'groups', 'newTab', 'tabs', 'pageDown', 'pageUp', 'nextDict', 'prevDict',
-      'smaller', 'bigger', 'theme', 'paste', 'random', 'favorites', 'progress', 'dicts', 'settings', 'more'],
-  },
   top: {
-    name: 'barTop',
-    about: 'barTopAbout',
     start: ['groups', 'star'],
     most: 3,
     locked: [],
     offer: ['groups', 'star', 'speak', 'toc', 'prev', 'next', 'note', 'find', 'copy', 'copyArticle', 'share', 'newTab', 'tabs', 'smaller', 'bigger', 'theme'],
   },
+  bottom: {
+    start: ['search', 'toc', 'speak', 'prev', 'more'],
+    most: 6,
+    locked: ['more'],
+    offer: ['search', 'toc', 'speak', 'prev', 'next', 'star', 'note', 'find', 'copy', 'copyArticle', 'share', 'groups', 'newTab', 'tabs', 'pageDown', 'pageUp', 'nextDict', 'prevDict',
+      'smaller', 'bigger', 'theme', 'paste', 'random', 'favorites', 'progress', 'dicts', 'settings', 'more'],
+  },
   main: {
-    name: 'barMain',
-    about: 'barMainAbout',
     start: ['home', 'favorites', 'progress', 'dicts', 'settings'],
-    most: 7,
+    most: 6,
     locked: ['home', 'settings'],
     offer: ['home', 'favorites', 'progress', 'dicts', 'settings', 'review', 'random', 'paste', 'newTab', 'tabs', 'groups', 'theme', 'pageDown', 'pageUp'],
   },
 };
 
-const ARROWS: ButtonId[] = ['pageDown', 'pageUp', 'nextDict', 'prevDict'];
-/** The arrows that the settings ask for. */
-const wanted = (place: Place) => (place === 'top' ? '' : place === 'main' ? (prefs.reader ? 'pages' : '') : prefs.arrows || (prefs.reader ? 'pages' : ''));
-
-function withArrows(list: ButtonId[], place: Place, arrows: string) {
-  const rest = list.filter((id) => !ARROWS.includes(id));
-  if (!arrows) return rest;
-  const pair: ButtonId[] = arrows === 'dicts' ? ['nextDict', 'prevDict'] : ['pageDown', 'pageUp'];
-  if (place === 'main') return [...rest, ...pair];
-  // On both sides of the middle, under the thumbs.
-  const middle = Math.floor(rest.length / 2);
-  return [...rest.slice(0, middle), pair[0], ...rest.slice(middle, middle + 1), pair[1], ...rest.slice(middle + 1)];
-}
-
 /** What stands in a bar now. */
 export function bar(place: Place): ButtonId[] {
   const own = prefs.bars[place];
-  const arrows = wanted(place);
-  if (!own) return withArrows(places[place].start, place, arrows);
+  if (!own) return places[place].start;
   // A copy of the settings may come from another version.
   const list = own.list.filter((id) => id in buttons);
   for (const id of places[place].locked) if (!list.includes(id)) list.push(id);
-  // The setting has changed since: it wins over the arrows of that time.
-  return own.arrows === arrows ? list : withArrows(list, place, arrows);
+  return list;
 }
-export function arrange(place: Place, list: ButtonId[]) {
-  prefs.bars[place] = { list, arrows: wanted(place) };
-}
-export const restore = (place: Place) => delete prefs.bars[place];
-export const isOwn = (place: Place) => !!prefs.bars[place];
+export const arrange = (place: Place, list: ButtonId[]) => (prefs.bars[place] = { list });

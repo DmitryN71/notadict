@@ -21,8 +21,6 @@ export interface Group {
 /** A bar arranged by the reader. */
 export interface Bar {
   list: ButtonId[];
-  /** Which arrows the settings asked for when it was arranged. */
-  arrows: string;
 }
 export interface Site {
   name: string;
@@ -40,6 +38,7 @@ export interface View {
   scale?: number;
   css?: string;
 }
+const eink = /boox|onyx|pocketbook|likebook|meebook|inkbook|tolino|kobo|kindle|nook|bigme|dasung|boyue/i.test(navigator.userAgent);
 const defaults = {
   /** Of the interface, see languages.ts; empty for the language of the system. */
   lang: '',
@@ -56,10 +55,10 @@ const defaults = {
   stopAfter: 0,
   autoplay: false,
   tapWord: true,
-  /** Arrows in the bottom bar: none, between dictionaries, or by a screen. */
-  arrows: '' as '' | 'dicts' | 'pages',
+  /** Arrows at the sides of the screen: none, between dictionaries, or by a screen. */
+  arrows: (eink ? 'pages' : '') as '' | 'dicts' | 'pages',
   /** For electronic ink: no animation, no swipes, plain black on white. */
-  reader: /boox|onyx|pocketbook|likebook|meebook|inkbook|tolino|kobo|kindle|nook|bigme|dasung|boyue/i.test(navigator.userAgent),
+  reader: eink,
   /** Volume keys turn pages. */
   volumeKeys: false,
   /** Keep count of words looked up. */
@@ -68,7 +67,7 @@ const defaults = {
   popupFull: false,
   /** Bars the reader has arranged; the others are as they come. */
   bars: {} as Partial<Record<Place, Bar>>,
-  /** Words under the buttons of an article. */
+  /** Words under the buttons of the bars. */
   captions: true,
   historySize: 500,
   matches: 50,
@@ -96,10 +95,18 @@ const defaults = {
 export type Prefs = typeof defaults;
 
 /** Grows when a default changes for those who already have the app. */
-const VERSION = 5;
+const VERSION = 6;
 const kept = load<Partial<Prefs> & { version?: number }>('prefs', {});
 if ((kept.version ?? 0) < 4) delete kept.tabs;
 if ((kept.version ?? 0) < 5) delete kept.holdTab;
+if ((kept.version ?? 0) < 6) {
+  if (!kept.arrows) delete kept.arrows;
+  // Arrows used to be put among the buttons.
+  for (const own of Object.values(kept.bars ?? {}) as (Bar & { arrows?: string })[]) {
+    if (own.arrows) own.list = own.list.filter((id) => !['pageDown', 'pageUp', 'nextDict', 'prevDict'].includes(id));
+    delete own.arrows;
+  }
+}
 
 export const prefs: Prefs & { version: number } = $state({ ...defaults, theme: load('theme', ''), ...kept, version: VERSION });
 /** Cards folded for good. */

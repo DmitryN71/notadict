@@ -66,6 +66,7 @@ export const options: Option[] = [
   { part: 'look', name: 'setTheme', find: 'findTheme', kind: 'choose', key: 'theme', choices: () => [['', t('themeSystem')], ['light', t('themeLight')], ['dark', t('themeDark')]] },
   { part: 'look', name: 'setLanguage', find: 'findLanguage', kind: 'choose', key: 'lang', choices: () => [['', t('languageSystem')], ...languages.map((l) => [l.code, l.name] as const)] },
   { part: 'look', name: 'setReader', about: 'setReaderAbout', find: 'findReader', kind: 'toggle', key: 'reader' },
+  { part: 'look', name: 'setArrows', about: 'setArrowsAbout', find: 'findArrows', kind: 'choose', key: 'arrows', choices: () => [['', t('off')], ['pages', t('arrowsPages')], ['dicts', t('arrowsDicts')]] },
   { part: 'look', name: 'setPalette', find: 'findPalette', kind: 'view', view: Colors, block: true },
 
   { part: 'article', name: 'fontSize', find: 'findScale', kind: 'view', view: Scale },
@@ -87,12 +88,6 @@ export const options: Option[] = [
   { part: 'bars', name: 'bars', about: 'barsAbout', find: 'findBars', kind: 'view', view: BarsLink },
   { part: 'bars', name: 'setTabs', about: 'setTabsAbout', kind: 'choose', key: 'tabs', choices: () => [['strip', t('tabsStrip')], ['cards', t('tabsCards')]] },
   { part: 'bars', name: 'setBehind', about: 'setBehindAbout', kind: 'toggle', key: 'tabsBehind' },
-  {
-    part: 'bars', name: 'setArrows', about: 'setArrowsAbout', find: 'findArrows', kind: 'choose', key: 'arrows',
-    // An e-reader always has them.
-    now: () => prefs.arrows || (prefs.reader ? 'pages' : ''),
-    choices: () => [...(prefs.reader ? [] : [['', t('off')] as const]), ['dicts', t('arrowsDicts')], ['pages', t('arrowsPages')]],
-  },
   { part: 'bars', name: 'setHideBars', find: 'findHideBars', kind: 'toggle', key: 'hideBars' },
 
   { part: 'search', name: 'groupsManage', find: 'findDicts', kind: 'view', view: DictsLink },
