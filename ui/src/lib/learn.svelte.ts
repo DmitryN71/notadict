@@ -1,7 +1,7 @@
 // Words the reader wants to remember come back after growing pauses.
-import { favorites } from './favorites.svelte';
+import { favorites } from './favorites.svelte.ts';
 import { notes } from './notes.svelte';
-import { load, store } from './settings.svelte';
+import { load, store } from './settings.svelte.ts';
 import { dayOf, daysAgo } from './stats.svelte';
 
 /** Days until a word comes again, after every time it was remembered. */

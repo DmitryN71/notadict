@@ -4,7 +4,7 @@
   import type { Snippet } from 'svelte';
   import { t } from './i18n';
   import Icon from './Icon.svelte';
-  import { prefs } from './settings.svelte';
+  import { prefs } from './settings.svelte.ts';
 
   let { items, row, onmove, ondone }: {
     items: T[];

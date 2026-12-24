@@ -1,5 +1,5 @@
 // What the reader looks up. Never leaves the device.
-import { load, prefs, store } from './settings.svelte';
+import { load, prefs, store } from './settings.svelte.ts';
 
 interface Stats {
   /** By day, as 20261224: words looked up, and those looked up for the first time. */

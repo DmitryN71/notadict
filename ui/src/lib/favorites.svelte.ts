@@ -1,7 +1,7 @@
 // Words the reader keeps, in folders. The first folder is always there.
 import { newId } from './groups.svelte';
 import { t } from './i18n';
-import { load, store } from './settings.svelte';
+import { load, store } from './settings.svelte.ts';
 
 export interface Folder {
   id: string;

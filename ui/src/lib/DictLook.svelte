@@ -1,7 +1,7 @@
 <script lang="ts">
   // How articles of one dictionary look, when that differs from the rest.
   import { t } from './i18n';
-  import { prefs, type View } from './settings.svelte';
+  import { prefs, type View } from './settings.svelte.ts';
 
   let { id }: { id: string } = $props();
 

@@ -2,7 +2,7 @@
   // The whole app in five lines.
   import { t, type Key } from './i18n';
   import Icon, { type IconName } from './Icon.svelte';
-  import { prefs } from './settings.svelte';
+  import { prefs } from './settings.svelte.ts';
 
   let { onclose }: { onclose: () => void } = $props();
   const lines: [IconName, Key, Key][] = $derived([

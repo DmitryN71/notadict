@@ -1,5 +1,5 @@
 // The reader's own translations and remarks.
-import { load, store } from './settings.svelte';
+import { load, store } from './settings.svelte.ts';
 
 export interface Note {
   word: string;

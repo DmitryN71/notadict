@@ -1,7 +1,7 @@
 // Which buttons the bars hold, and in what order.
 import type { Key } from './i18n';
 import type { IconName } from './Icon.svelte';
-import { prefs } from './settings.svelte';
+import { prefs } from './settings.svelte.ts';
 
 /** Every button there is: its picture, what it does, and a caption short enough to stand under it. */
 export const buttons = {

@@ -3,7 +3,7 @@
   // the screen; a finger that drags it is followed by the system, see Windows.kt.
   import { backend } from './backend';
   import { t } from './i18n';
-  import { prefs } from './settings.svelte';
+  import { prefs } from './settings.svelte.ts';
 
   let { side = $bindable() }: { side: 'top' | 'bottom' } = $props();
   function dock(top: boolean) {

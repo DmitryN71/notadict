@@ -6,7 +6,7 @@
   import { t } from './i18n';
   import Icon from './Icon.svelte';
   import { language } from './language.svelte';
-  import { prefs } from './settings.svelte';
+  import { prefs } from './settings.svelte.ts';
 
   /** The button that was pressed. Without `id` it was the plus of the bar. */
   let chosen = $state.raw<{ place: Place; id?: ButtonId }>();

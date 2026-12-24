@@ -3,7 +3,7 @@
   import { backend, type Dict, type TextHit, type Within } from './backend';
   import { count, t } from './i18n';
 
-  let { query, dicts, within, building, onopen, onbuild }: {
+  let { query, dicts, within, building, onopen, onbuild, ontry }: {
     query: string;
     dicts: Dict[];
     within: Within;
@@ -11,6 +11,8 @@
     building?: { id: string; part: number };
     onopen: (hit: TextHit, e?: Event) => void;
     onbuild: (ids: string[]) => void;
+    /** Puts an example into the search field. */
+    ontry: (query: string) => void;
   } = $props();
 
   let hits = $state.raw<TextHit[]>([]);
@@ -30,8 +32,9 @@
       next = r.next;
       missing = r.missing;
       searched = true;
+      error = '';
     } catch (e) {
-      error = t('error', String(e));
+      if (mine === asked) error = t('error', String(e));
     }
   }
   $effect(() => {
@@ -48,8 +51,7 @@
   let bytes = $derived(dicts.filter((d) => missing.includes(d.id)).reduce((n, d) => n + d.size, 0));
 </script>
 
-<h1>{t('texts')}</h1>
-<p class="about">{t('textsAbout', query)}</p>
+<p class="about">{query ? t('textsAbout', query) : t('textsHow')}</p>
 {#if error}<p class="about">{error}</p>{/if}
 
 {#if building}
@@ -65,22 +67,26 @@
   </div>
 {/if}
 
+{#if !query}
+  <div class="box tips">
+    <!-- A tap tries the example. -->
+    {#each [['make decision', 'textsAny'], ['"make a decision"', 'textsPhrase'], ['decid*', 'textsEnding']] as const as [example, about] (example)}
+      <button onclick={() => ontry(example)}><b dir="ltr">{example}</b><span>{t(about)}</span></button>
+    {/each}
+  </div>
+{/if}
 {#each hits as h, i (i)}
   <button class="hit" onclick={(e) => onopen(h, e)} oncontextmenu={(e) => onopen(h, e)} onauxclick={(e) => e.button === 1 && onopen(h, e)}>
     <b>{h.word}</b><small>{h.name}</small>
     <span>{#each h.text as piece, k (k)}{#if k % 2}<mark>{piece}</mark>{:else}{piece}{/if}{/each}</span>
   </button>
 {/each}
-{#if searched && !hits.length && !next && missing.length < dicts.length}<p class="about">{t('nothing')}</p>{/if}
+{#if query && searched && !hits.length && !next && missing.length < dicts.length}<p class="about">{t('nothing')}</p>{/if}
 <div bind:this={end}></div>
 
 <style>
-  h1 {
-    font-size: 26px;
-    margin: 10px 24px 6px;
-  }
   .about {
-    margin: 0 24px 14px;
+    margin: 6px 24px 14px;
     color: var(--dim);
     font-size: 14px;
     overflow-wrap: anywhere;
@@ -104,6 +110,23 @@
   .box span {
     color: var(--dim);
     font-size: 14px;
+  }
+  .box.tips {
+    padding: 8px 0;
+  }
+  .tips button {
+    display: block;
+    width: 100%;
+    padding: 8px 20px;
+    text-align: inherit;
+  }
+  .tips button:active {
+    background: var(--soft);
+  }
+  .tips b {
+    color: var(--accent);
+    font-size: 16px;
+    font-weight: 600;
   }
   .box .primary {
     margin-top: 12px;

@@ -2,12 +2,12 @@
   // Dictionaries, their order and the groups they make up.
   import { backend, type Dict, type Folder } from './backend';
   import DictIcon from './DictIcon.svelte';
-  import { favorites } from './favorites.svelte';
+  import { favorites } from './favorites.svelte.ts';
   import { newId, sortOut } from './groups.svelte';
   import { count, formatName, t } from './i18n';
   import Icon from './Icon.svelte';
   import { pairName } from './lang';
-  import { prefs, type Group } from './settings.svelte';
+  import { prefs, type Group } from './settings.svelte.ts';
   import Sortable from './Sortable.svelte';
 
   let { dicts = $bindable(), chosen = $bindable(), dark, working, busy, onadd, oninfo, onfolders, onsay }: {

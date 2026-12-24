@@ -3,7 +3,7 @@
 // not have yet is shown in English. See docs/TRANSLATING.md.
 import { follow, language } from './language.svelte';
 import { languages, system } from './languages';
-import { prefs } from './settings.svelte';
+import { prefs } from './settings.svelte.ts';
 
 const ru = {
   search: 'Поиск слова',
@@ -101,7 +101,12 @@ const ru = {
   saveAll: 'Сохранить всё для GoldenDict',
   allWords: 'Все слова',
   filter: 'Фильтр, можно с * и ?',
+  kindWords: 'Слова',
   texts: 'В тексте статей',
+  textsHow: 'Находит слово или фразу внутри статей: в примерах, толкованиях и переводах.',
+  textsAny: 'слова в любом месте статьи',
+  textsPhrase: 'в кавычках: слова подряд',
+  textsEnding: 'со звёздочкой: любое окончание',
   textsAbout: '«{0}». Слова могут стоять где угодно в статье, «в кавычках» только подряд, «слов*» с любым окончанием.',
   textsFind: 'Искать «{0}» в тексте статей',
   textsMissing: 'Нужно подготовить {0} словарь|Нужно подготовить {0} словаря|Нужно подготовить {0} словарей',
@@ -354,6 +359,7 @@ const ru = {
   findArrows: 'кнопки листать',
   findHideBars: 'полный экран скрывать меню',
   findDicts: 'порядок добавить папка удалить',
+  findTexts: 'полнотекстовый поиск примеры индекс',
   findMatches: 'количество список результаты',
   findPopup: 'всплывающее окно попап',
   findSites: 'википедия викисловарь google интернет ссылки',
@@ -481,7 +487,12 @@ const en: typeof ru = {
   saveAll: 'Save all for GoldenDict',
   allWords: 'All words',
   filter: 'Filter, * and ? work',
+  kindWords: 'Words',
   texts: 'In articles',
+  textsHow: 'Finds a word or a phrase inside articles: in examples, definitions and translations.',
+  textsAny: 'the words anywhere in an article',
+  textsPhrase: 'in quotes: the words side by side',
+  textsEnding: 'with an asterisk: any ending',
   textsAbout: '“{0}”. Words may stand anywhere in an article, “in quotes” side by side, word* with any ending.',
   textsFind: 'Search for “{0}” in articles',
   textsMissing: '{0} dictionary has to be prepared|{0} dictionaries have to be prepared',
@@ -733,6 +744,7 @@ const en: typeof ru = {
   findArrows: 'buttons scroll page',
   findHideBars: 'fullscreen toolbar',
   findDicts: 'order add folder remove',
+  findTexts: 'full-text fulltext examples index',
   findMatches: 'number list results',
   findPopup: 'popup floating window',
   findSites: 'wikipedia wiktionary google internet links web',

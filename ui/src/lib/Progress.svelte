@@ -1,11 +1,11 @@
 <script lang="ts">
   // What was looked up, by days, words and dictionaries.
   import { backend, type Dict } from './backend';
-  import { keep, kept } from './favorites.svelte';
+  import { keep, kept } from './favorites.svelte.ts';
   import { count, date, number, t } from './i18n';
   import DictIcon from './DictIcon.svelte';
   import Icon from './Icon.svelte';
-  import { prefs } from './settings.svelte';
+  import { prefs } from './settings.svelte.ts';
   import { due } from './learn.svelte';
   import { clearStats, dayOf, daysAgo, stats, statsCsv, streak } from './stats.svelte';
 

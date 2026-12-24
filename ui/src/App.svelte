@@ -10,7 +10,7 @@
   import DictIcon from './lib/DictIcon.svelte';
   import DictInfo from './lib/DictInfo.svelte';
   import Dicts from './lib/Dicts.svelte';
-  import { drop, favorites, keep, kept } from './lib/favorites.svelte';
+  import { drop, favorites, keep, kept } from './lib/favorites.svelte.ts';
   import Favorites from './lib/Favorites.svelte';
   import { fit } from './lib/fit';
   import Grip from './lib/Grip.svelte';
@@ -24,9 +24,9 @@
   import { learnNames } from './lib/lang';
   import NoteEdit from './lib/NoteEdit.svelte';
   import { noted, noteOf } from './lib/notes.svelte';
-  import { asked, parts, type PartId } from './lib/options/options.svelte';
+  import { asked, parts, type PartId } from './lib/options/options.svelte.ts';
   import Page from './lib/Page.svelte';
-  import { WordPage } from './lib/page.svelte';
+  import { WordPage } from './lib/page.svelte.ts';
   import Progress from './lib/Progress.svelte';
   import Reading from './lib/Reading.svelte';
   import Review from './lib/Review.svelte';
@@ -34,7 +34,7 @@
   import Settings from './lib/Settings.svelte';
   import SideArrows from './lib/SideArrows.svelte';
   import Sheet from './lib/Sheet.svelte';
-  import { load, look, paint, prefs, store } from './lib/settings.svelte';
+  import { load, look, paint, prefs, store } from './lib/settings.svelte.ts';
   import { play } from './lib/sound';
   import { countDict, countWord } from './lib/stats.svelte';
   import TabCards from './lib/TabCards.svelte';
@@ -369,14 +369,40 @@
     const r = await backend.call('suggest', { query, limit: prefs.matches, deep: prefs.deep, ...within(dicts) }).catch(fail);
     if (r && mine === asking) suggestions = r;
   }
+  /** From words to the text of articles. The same query, and no step of its own on the way back. */
+  function inTexts() {
+    const text = query.trim();
+    go({ at: 'texts', query: text }, screen.at === 'search');
+    if (!text) void tick().then(() => input?.focus());
+  }
+  function inWords() {
+    if (screen.at === 'texts') go({ at: 'search', query: query.trim() }, true);
+    input?.focus();
+  }
+  let pause = 0;
+  function seekTexts() {
+    clearTimeout(pause);
+    if (screen.at === 'texts' && screen.query !== query.trim()) screen = { at: 'texts', query: query.trim() };
+  }
+  function clear() {
+    query = '';
+    input?.focus();
+    if (screen.at === 'texts') seekTexts();
+    else void suggest();
+  }
   function oninput() {
+    if (screen.at === 'texts') {
+      clearTimeout(pause);
+      pause = window.setTimeout(seekTexts, 400);
+      return;
+    }
     if (screen.at !== 'search') go({ at: 'search' });
     void suggest();
   }
   let focused = $state(false);
   function onfocus() {
     focused = true;
-    if (screen.at === 'search') return;
+    if (screen.at === 'search' || screen.at === 'texts') return;
     go({ at: 'search' });
     input?.select();
     void suggest();
@@ -409,6 +435,10 @@
   }
   function onsubmit(e: Event) {
     e.preventDefault();
+    if (screen.at === 'texts') {
+      seekTexts();
+      return input?.blur();
+    }
     // A pattern is not a word: its matches are in the list.
     if (suggestions.mask) return input?.blur();
     // Exactly what was typed. When there is no such word, its page offers similar ones.
@@ -505,8 +535,10 @@
   const choice = (share: boolean) => (articles.length > 1 ? raise(share ? 'share' : 'copy') : void send(articles, share));
   async function paste() {
     const text = (await backend.paste().catch(() => ''))?.trim();
-    if (text) take(text);
-    else say(t('clipboardEmpty'));
+    if (!text) return say(t('clipboardEmpty'));
+    if (screen.at !== 'texts') return take(text);
+    query = text;
+    seekTexts();
   }
   /** A word or a phrase is looked up, a longer text is laid out word by word. */
   function take(text: string) {
@@ -752,7 +784,7 @@
       case 'random': return { run: () => void random(), off: !dicts.length };
       case 'review': return { run: () => go({ at: 'review' }), on: screen.at === 'review' };
       case 'more': return { run: () => raise('menu') };
-      case 'home': return { run: () => section('home'), on: screen.at === 'home' || screen.at === 'search' };
+      case 'home': return { run: () => section('home'), on: ['home', 'search', 'texts'].includes(screen.at) };
       default: return { run: () => section(id), on: screen.at === id || (id === 'settings' && screen.at === 'setting') };
     }
   }
@@ -798,7 +830,7 @@
       {#if s.inner && !suggestions.words[i - 1]?.inner}<p class="hint">{t('inPhrases')}</p>{/if}
       {@render item(s.word, s.dicts > 1 ? String(s.dicts) : '')}
     {/each}
-    <button class="word deeper" onclick={() => go({ at: 'texts', query: query.trim() })}><Icon name="search" /><span>{t('textsFind', query.trim())}</span></button>
+    <button class="word deeper" onclick={inTexts}><Icon name="search" /><span>{t('textsFind', query.trim())}</span></button>
   {:else}
     {#if dicts.length && !popup}
       <div class="ideas">
@@ -854,7 +886,7 @@
         {#if popup || screen.at !== 'home'}{@render leave()}
         {:else}<i class="lens"><Icon name="search" /></i>{/if}
         <input bind:this={input} bind:value={query} {oninput} {onfocus} onblur={() => (focused = false)} type="text" inputmode="search" enterkeyhint="search"
-          placeholder={t('search')} aria-label={t('search')} autocomplete="off" autocapitalize="off" spellcheck="false" />
+          placeholder={t(screen.at === 'texts' ? 'texts' : 'search')} aria-label={t(screen.at === 'texts' ? 'texts' : 'search')} autocomplete="off" autocapitalize="off" spellcheck="false" />
         {#if screen.at === 'word'}
           {#each fitting('top') as id (id)}
             {#if id === 'groups'}{@render groupName()}
@@ -869,7 +901,7 @@
         {:else if screen.at === 'word' && (reading || coming) && !wide}
           <!-- A tap on the word selects it, so there is no need to clear it. -->
         {:else if query}
-          <button type="button" class="icon" aria-label={t('clear')} onclick={() => { query = ''; input?.focus(); void suggest(); }}><Icon name="close" /></button>
+          <button type="button" class="icon" aria-label={t('clear')} onclick={clear}><Icon name="close" /></button>
         {:else}
           <button type="button" class="icon" aria-label={t('paste')} onclick={paste}><Icon name="paste" /></button>
         {/if}
@@ -880,6 +912,12 @@
     {/if}
   </header>{/if}
 
+  {#if ['home', 'search', 'texts'].includes(screen.at) && dicts.length && !popup}
+    <div class="kinds" role="tablist" aria-label={t('search')}>
+      <button role="tab" aria-selected={screen.at !== 'texts'} onclick={inWords}>{t('kindWords')}</button>
+      <button role="tab" aria-selected={screen.at === 'texts'} onclick={() => screen.at !== 'texts' && inTexts()}>{t('texts')}</button>
+    </div>
+  {/if}
   {#if strip && !full && (screen.at !== 'search' || wide)}
     <TabStrip {tabs} tab={screen.at === 'word' ? tab : 0} {wide} onopen={(x) => openTab(x.id)} onclose={closeTab} onnew={newTab} />
   {/if}
@@ -897,7 +935,7 @@
         <main class={{ headless: !head }} bind:this={main}>
           {#if screen.at === 'settings' || screen.at === 'setting'}
             <Settings part={screen.at === 'setting' ? screen.part : undefined} {wide} onpart={(part) => go({ at: 'setting', part })}
-              history={recent.length} onsave={saveHistory} onclear={clearHistory} onsay={say} onbars={() => go({ at: 'bars' })} onhelp={() => raise('help')} ondicts={() => { managed = ''; go({ at: 'dicts' }); }} />
+              history={recent.length} onsave={saveHistory} onclear={clearHistory} onsay={say} onbars={() => go({ at: 'bars' })} onhelp={() => raise('help')} ondicts={() => { managed = ''; go({ at: 'dicts' }); }} ontexts={inTexts} />
           {:else if screen.at === 'tabs'}
             <TabCards {tabs} {tab} onopen={(x) => openTab(x.id)} onclose={closeTab} onnew={newTab} />
           {:else if screen.at === 'favorites'}
@@ -913,7 +951,7 @@
           {:else if screen.at === 'headwords'}
             {#each dicts.filter((d) => screen.at === 'headwords' && d.id === screen.id) as d (d.id)}<Headwords dict={d} onopen={open} onsay={say} />{/each}
           {:else if screen.at === 'texts'}
-            <Texts query={screen.query} {dicts} within={here} {building} onopen={openHit} onbuild={build} />
+            <Texts query={screen.query} {dicts} within={here} {building} onopen={openHit} onbuild={build} ontry={(q) => { query = q; seekTexts(); }} />
           {:else}
             <Dicts bind:dicts bind:chosen={managed} {dark} {working} {busy} onadd={add} onfolders={() => refresh()} onsay={say} oninfo={(d) => { about = d.id; raise('dict'); }} />
           {/if}
@@ -1039,6 +1077,34 @@
   }
   form.busy {
     box-shadow: 0 0 0 2px var(--accent);
+  }
+  .kinds {
+    display: flex;
+    margin: 2px 10px 6px;
+    padding: 3px;
+    border-radius: 20px;
+    background: var(--soft);
+  }
+  .kinds button {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 17px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--dim);
+    font-size: 15px;
+  }
+  .kinds [aria-selected='true'] {
+    background: var(--card);
+    box-shadow: var(--shadow);
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .wide .kinds {
+    width: 420px;
   }
   .lens {
     padding: 0 0 0 16px;

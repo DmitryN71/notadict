@@ -1,5 +1,5 @@
 // Everything the reader has made, in one file: for a new phone or just in case.
-import { load } from './settings.svelte';
+import { load } from './settings.svelte.ts';
 
 const KEYS = ['prefs', 'favorites', 'notes', 'learn', 'stats', 'recent', 'closed'];
 

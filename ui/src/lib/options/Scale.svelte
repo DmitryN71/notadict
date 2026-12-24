@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../i18n';
-  import { prefs } from '../settings.svelte';
+  import { prefs } from '../settings.svelte.ts';
 </script>
 
 <label class="option">

@@ -2,7 +2,7 @@
   // Open words as cards. Swiping one aside closes it.
   import { t } from './i18n';
   import Icon from './Icon.svelte';
-  import { prefs } from './settings.svelte';
+  import { prefs } from './settings.svelte.ts';
   import type { Tab } from './tabs';
 
   let { tabs, tab, onopen, onclose, onnew }: {

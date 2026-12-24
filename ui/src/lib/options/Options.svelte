@@ -1,8 +1,8 @@
 <script lang="ts">
   // Settings in cards. Those that draw a card of their own come under their names.
   import { t } from '../i18n';
-  import { prefs } from '../settings.svelte';
-  import { aboutOf, type Host, type Option } from './options.svelte';
+  import { prefs } from '../settings.svelte.ts';
+  import { aboutOf, type Host, type Option } from './options.svelte.ts';
 
   let { options, host }: { options: Option[]; host: Host } = $props();
 
