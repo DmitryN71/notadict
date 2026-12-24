@@ -655,7 +655,7 @@ impl Engine {
         let files = self.files.read().unwrap().clone();
         let resolve = |name: &str| live.resource(&files, name);
         let from = match origin {
-            Some(origin) => render::Files::Served(origin, format!("/file/{id}/{}/", letter(look.adapt()))),
+            Some(origin) => render::Files::Served(origin, format!("/file/{id}/{}/", letter(look.adapt(), look.dark))),
             None => render::Files::Embedded(&resolve),
         };
         Ok(render::page(&info.meta.format, &articles, &look, from))
@@ -689,7 +689,8 @@ impl Engine {
         // Style sheets name files next to themselves or in the root of the dictionary.
         let mut places = std::iter::successors(Some(name.as_str()), |n| Some(n.split_once('/')?.1));
         let found = places.find_map(|n| live.resource(&files, n))?;
-        let data = Arc::new(render::served(&name, found, adapt_of(letter)));
+        let (adapt, dark) = adapt_of(letter);
+        let data = Arc::new(render::served(&name, found, adapt, dark, &format!("/file/{id}/{letter}/")));
         // Styles, scripts and icons come with every article; big pictures do not.
         if data.len() < 1 << 20 {
             let mut kept = self.served.lock().unwrap_or_else(|e| e.into_inner());
@@ -739,15 +740,21 @@ impl Engine {
     }
 }
 
-fn letter(a: Adapt) -> &'static str {
+/// How files should look, in their address.
+fn letter(a: Adapt, dark: bool) -> &'static str {
     match a {
+        Adapt::No if dark => "o",
         Adapt::No => "n",
         Adapt::Dark => "d",
         Adapt::Light => "l",
     }
 }
-fn adapt_of(letter: &str) -> Adapt {
-    [Adapt::Dark, Adapt::Light].into_iter().find(|a| self::letter(*a) == letter).unwrap_or(Adapt::No)
+fn adapt_of(letter: &str) -> (Adapt, bool) {
+    match letter {
+        "d" => (Adapt::Dark, true),
+        "l" => (Adapt::Light, false),
+        _ => (Adapt::No, letter == "o"),
+    }
 }
 
 fn packed(mime: &str, data: &[u8]) -> Value {

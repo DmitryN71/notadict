@@ -13,6 +13,8 @@ pub type Resolver<'a> = dyn Fn(&str) -> Option<Vec<u8>> + 'a;
 
 const FRAME_JS: &str = include_str!("../assets/frame.js");
 const FRAME_CSS: &str = include_str!("../assets/frame.css");
+/// For the markup that we make ourselves, see `own_markup`.
+const MARKUP_CSS: &str = include_str!("../assets/markup.css");
 /// Enough for any sane article; keeps a broken one from eating all memory.
 const EMBED_LIMIT: usize = 24 << 20;
 
@@ -55,6 +57,12 @@ impl Look {
     }
 }
 
+/// Whether articles are converted from markup of the format. Others are pages by
+/// themselves: their classes only look like ours, `ex` or `def` say.
+fn own_markup(format: &str) -> bool {
+    !matches!(format, "mdx" | "slob")
+}
+
 /// Where pages take pictures, styles and scripts from.
 pub enum Files<'a> {
     Embedded(&'a Resolver<'a>),
@@ -68,7 +76,7 @@ pub fn page(format: &str, articles: &[String], look: &Look, files: Files) -> Str
         "default-src 'none'; style-src 'unsafe-inline' {origin}; script-src 'unsafe-inline' {origin}; \
          img-src data: {origin}; font-src data: {origin}; media-src data:"
     );
-    let mut inliner = Inliner { files, left: EMBED_LIMIT, adapt: look.adapt() };
+    let mut inliner = Inliner { files, left: EMBED_LIMIT, adapt: look.adapt(), dark: look.dark, depth: 0 };
     let mut body = String::new();
     for a in articles {
         body.push_str("<article class=\"mdict\">");
@@ -83,6 +91,10 @@ pub fn page(format: &str, articles: &[String], look: &Look, files: Files) -> Str
             attrs.push_str(&format!(" data-{name}"));
         }
     }
+    let markup = if own_markup(&format) { MARKUP_CSS } else { "" };
+    if !markup.is_empty() {
+        attrs.push_str(" data-markup");
+    }
     let user = match look.css.trim() {
         "" => String::new(),
         css => format!("<style>{}</style>", css.replace("</", "<\\/")),
@@ -92,7 +104,7 @@ pub fn page(format: &str, articles: &[String], look: &Look, files: Files) -> Str
         "<!doctype html><html {attrs}><head><meta charset=\"utf-8\">\
          <meta http-equiv=\"Content-Security-Policy\" content=\"{policy}\">\
          <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
-         <style>{FRAME_CSS}</style><script>{FRAME_JS}</script></head><body style=\"zoom:{zoom}%\">{body}{user}</body></html>"
+         <style>{FRAME_CSS}{markup}</style><script>{FRAME_JS}</script></head><body style=\"zoom:{zoom}%\">{body}{user}</body></html>"
     )
 }
 
@@ -164,6 +176,9 @@ struct Inliner<'a> {
     files: Files<'a>,
     left: usize,
     adapt: Adapt,
+    dark: bool,
+    /// Style sheets that import one another.
+    depth: u32,
 }
 
 struct Tag<'a> {
@@ -248,7 +263,7 @@ impl Inliner<'_> {
         }
         let mut data = self.load(name)?;
         if self.adapt == Adapt::Dark && mime(name) == "image/svg+xml" {
-            data = adapt::svg(&String::from_utf8_lossy(&data)).into_owned().into_bytes();
+            data = adapt::svg(&String::from_utf8_lossy(&data), true).into_owned().into_bytes();
         }
         Some(format!("data:{};base64,{}", mime(name), base64::engine::general_purpose::STANDARD.encode(data)))
     }
@@ -274,12 +289,17 @@ impl Inliner<'_> {
             let attr = |k: &str| tag.attrs.iter().find(|a| a.0.eq_ignore_ascii_case(k)).and_then(|a| a.1);
             match tag.name.as_str() {
                 "link" => {
-                    if let Some(name) = attr("href").and_then(local_name) {
+                    let rel = attr("rel").unwrap_or("stylesheet").to_ascii_lowercase();
+                    let mut kinds = rel.split_ascii_whitespace();
+                    // Not an icon of the page and not a style to choose instead.
+                    let wanted = rel.contains("stylesheet") && !kinds.any(|k| k == "alternate");
+                    if let Some(name) = attr("href").filter(|_| wanted).and_then(|h| local_name(&entities(h))) {
+                        let media = self.media(attr("media"));
                         if let Files::Served(..) = self.files {
-                            out.push_str(&format!("<link rel=\"stylesheet\" href=\"{}\">", self.url(&name).unwrap()));
+                            out.push_str(&format!("<link rel=\"stylesheet\"{media} href=\"{}\">", self.url(&name).unwrap()));
                         } else if let Some(css) = self.load(&name) {
-                            let css = self.css(&String::from_utf8_lossy(&css), &name);
-                            out.push_str(&format!("<style>{}</style>", css.replace("</", "<\\/")));
+                            let css = self.css(&adapt::decode(&css), &name);
+                            out.push_str(&format!("<style{media}>{}</style>", css.replace("</", "<\\/")));
                         }
                     }
                 }
@@ -289,9 +309,10 @@ impl Inliner<'_> {
                     let inner = &rest[..end];
                     rest = rest[end..].split_once('>').map_or("", |r| r.1);
                     if tag.name == "style" {
-                        out.push_str(&format!("<style>{}</style>", self.css(inner, "")));
+                        let media = self.media(attr("media"));
+                        out.push_str(&format!("<style{media}>{}</style>", self.css(inner, "")));
                     } else if let Some(src) = attr("src") {
-                        let name = local_name(src);
+                        let name = local_name(&entities(src));
                         if let Files::Served(..) = self.files {
                             let url = name.and_then(|n| self.url(&n));
                             out.extend(url.map(|u| format!("<script src=\"{u}\"></script>")));
@@ -304,6 +325,11 @@ impl Inliner<'_> {
                         out.push_str(inner);
                         out.push_str("</script>");
                     }
+                }
+                "svg" if self.adapt == Adapt::Dark => {
+                    let end = find_ci(rest, "</svg>").unwrap_or(0);
+                    out.push_str(&adapt::svg(&format!("{source}{}", &rest[..end]), false));
+                    rest = &rest[end..];
                 }
                 // The policy blocks these anyway; without them there is less to go wrong.
                 "base" | "meta" | "iframe" | "/iframe" => {}
@@ -334,18 +360,21 @@ impl Inliner<'_> {
                 continue;
             };
             let new = match lower.as_str() {
-                "src" | "poster" | "background" => match local_name(value) {
-                    Some(name) => self.url(&name).unwrap_or_else(|| {
-                        let mut n = String::from("missing:");
-                        escape(&mut n, &name);
-                        n
-                    }),
-                    None if adapt == Adapt::Dark => adapt::data_svg(value).unwrap_or_else(|| value.to_string()),
-                    None => value.to_string(),
-                },
+                "src" | "poster" | "background" => {
+                    let value = entities(value);
+                    let found = match local_name(&value) {
+                        Some(name) => self.url(&name).or_else(|| Some(format!("missing:{name}"))),
+                        None if adapt == Adapt::Dark => adapt::data_svg(&value),
+                        None => None,
+                    };
+                    let mut safe = String::new();
+                    escape(&mut safe, &found.unwrap_or(value));
+                    safe
+                }
                 "srcset" => continue,
                 "style" => {
-                    let v = if adapt == Adapt::No { value.to_string() } else { adapt::style(value, adapt) };
+                    let value = entities(value);
+                    let v = if adapt == Adapt::No { value } else { adapt::style(&value, adapt) };
                     self.urls(&v, "").replace('"', "'")
                 }
                 "color" | "bgcolor" | "bordercolor" | "text" if adapt != Adapt::No => {
@@ -358,9 +387,57 @@ impl Inliner<'_> {
         out.push('>');
     }
 
+    fn media(&self, media: Option<&str>) -> String {
+        media.map_or(String::new(), |m| format!(" media=\"{}\"", adapt::scheme(m, self.dark).replace('"', "&quot;")))
+    }
+
     fn css(&mut self, css: &str, file: &str) -> String {
-        let css = adapt::css(css, self.adapt);
-        self.urls(&css, file)
+        let css = adapt::scheme(css, self.dark);
+        let (imports, rest) = self.imports(&css, file);
+        imports + &self.urls(&adapt::css(rest, self.adapt), file)
+    }
+
+    /// What a style sheet takes from others, and the rest of it. Only the first
+    /// rules may do that.
+    fn imports<'a>(&mut self, css: &'a str, file: &str) -> (String, &'a str) {
+        let mut out = String::new();
+        let mut rest = css;
+        loop {
+            let rule = rest.trim_start();
+            if rule.starts_with("/*") {
+                let Some(end) = rule.find("*/") else { return (out, rest) };
+                rest = &rule[end + 2..];
+                continue;
+            }
+            let end = adapt::piece(rule, b";{}");
+            let lower = |n: usize| rule.get(..n).map(str::to_ascii_lowercase);
+            let import = lower(7).as_deref() == Some("@import");
+            if rule.as_bytes().get(end) != Some(&b';') || !import && lower(8).as_deref() != Some("@charset") {
+                return (out, rest);
+            }
+            rest = &rule[end + 1..];
+            if !import {
+                continue;
+            }
+            let what = rule[7..end].trim();
+            let (address, media) = if what.get(..4).is_some_and(|u| u.eq_ignore_ascii_case("url(")) {
+                address(&what[4..])
+            } else {
+                let Some(quote) = what.chars().next().filter(|q| matches!(q, '"' | '\'')) else { continue };
+                what[1..].split_once(quote).unwrap_or((&what[1..], ""))
+            };
+            let Some(name) = local_name(address) else { continue };
+            let name = join(file.rsplit_once('/').map_or("", |f| f.0), &name);
+            if let Files::Served(..) = self.files {
+                out.push_str(&format!("@import url({}) {};", self.url(&name).unwrap(), media.trim()));
+            } else if self.depth < 8 {
+                let Some(sheet) = self.load(&name) else { continue };
+                self.depth += 1;
+                let sheet = self.css(&adapt::decode(&sheet), &name);
+                self.depth -= 1;
+                out.push_str(&if media.trim().is_empty() { sheet } else { format!("@media {media}{{{sheet}}}") });
+            }
+        }
     }
 
     /// Finds what stands in `url(...)`.
@@ -368,14 +445,10 @@ impl Inliner<'_> {
         let dir = file.rsplit_once('/').map_or("", |f| f.0);
         let mut out = String::with_capacity(css.len());
         let mut rest = css;
-        while let Some(at) = rest.find("url(") {
+        while let Some(at) = find_ci(rest, "url(") {
             out.push_str(&rest[..at]);
             let tail = &rest[at + 4..];
-            let Some(end) = tail.find(')') else {
-                rest = &rest[at..];
-                break;
-            };
-            let url = tail[..end].trim().trim_matches(['"', '\'']);
+            let (url, after) = address(tail);
             let found = match local_name(url) {
                 Some(n) => {
                     let near = join(dir, &n);
@@ -386,29 +459,47 @@ impl Inliner<'_> {
             };
             match found {
                 Some(data) => out.push_str(&format!("url({data})")),
-                None => out.push_str(&rest[at..at + 4 + end + 1]),
+                None => out.push_str(&rest[at..rest.len() - after.len()]),
             }
-            rest = &tail[end + 1..];
+            rest = after;
         }
         out.push_str(rest);
         out
     }
 }
 
-/// A file as the page that links to it expects it.
-pub fn served(name: &str, data: Vec<u8>, adapt: Adapt) -> Vec<u8> {
-    match mime(name) {
-        // Addresses inside are relative to the sheet, which is where it was.
-        "text/css" if adapt != Adapt::No => {
-            let text = String::from_utf8_lossy(&data);
-            let sheet = adapt::css(&text, adapt);
-            if adapt == Adapt::Dark && sheet.contains("data:image/svg") {
-                let nothing = |_: &str| None;
-                return Inliner { files: Files::Embedded(&nothing), left: 0, adapt }.urls(&sheet, "").into_bytes();
+/// The address after `url(` and what follows the bracket. In quotes it may have
+/// brackets of its own.
+fn address(s: &str) -> (&str, &str) {
+    let inner = s.trim_start();
+    if let Some(quote) = inner.chars().next().filter(|q| matches!(q, '"' | '\'')) {
+        if let Some((url, after)) = inner[1..].split_once(quote) {
+            if let Some(after) = after.trim_start().strip_prefix(')') {
+                return (url.trim(), after);
             }
-            sheet.into_owned().into_bytes()
         }
-        "image/svg+xml" if adapt == Adapt::Dark => adapt::svg(&String::from_utf8_lossy(&data)).into_owned().into_bytes(),
+    }
+    let (url, after) = s.split_once(')').unwrap_or((s, ""));
+    (url.trim().trim_matches(['"', '\'']), after)
+}
+
+/// Characters that an attribute cannot have as they are.
+fn entities(s: &str) -> String {
+    if !s.contains('&') {
+        return s.into();
+    }
+    s.replace("&quot;", "\"").replace("&#34;", "\"").replace("&apos;", "'").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+}
+
+/// A file as the page that links to it expects it. `folder` is where the page
+/// takes files of the dictionary from.
+pub fn served(name: &str, data: Vec<u8>, adapt: Adapt, dark: bool, folder: &str) -> Vec<u8> {
+    match mime(name) {
+        "text/css" => {
+            let files = Files::Served("", folder.into());
+            Inliner { files, left: 0, adapt, dark, depth: 0 }.css(&adapt::decode(&data), &join("", name)).into_bytes()
+        }
+        "image/svg+xml" if adapt == Adapt::Dark => adapt::svg(&String::from_utf8_lossy(&data), true).into_owned().into_bytes(),
         _ => data,
     }
 }
@@ -435,20 +526,22 @@ mod tests {
         let files = |n: &str| match n.trim_start_matches('/') {
             "a.png" | "i/b c.png" => Some(b"PNG".to_vec()),
             "css/s.css" => Some(b"p{background:url(../a.png)} q{src:url('http://x/y')}".to_vec()),
+            "css/i.css" => Some(b"@charset \"utf-8\"; /* ; */ @import 's.css'; @import url(\"print.css\") print; @import \"i.css\"; b{c:d}".to_vec()),
+            "css/print.css" => Some(b"i{j:k}".to_vec()),
             "j.js" => Some(b"let a='</script>'".to_vec()),
             _ => None,
         };
-        Inliner { files: Files::Embedded(&files), left: EMBED_LIMIT, adapt: Adapt::No }.html(html)
+        Inliner { files: Files::Embedded(&files), left: EMBED_LIMIT, adapt: Adapt::No, dark: false, depth: 0 }.html(html)
     }
 
     #[test]
     fn serves_resources() {
-        let html = |adapt| Inliner { files: Files::Served("http://x", "/r/1/d/".into()), left: 0, adapt }
+        let html = |adapt| Inliner { files: Files::Served("http://x", "/r/1/d/".into()), left: 0, adapt, dark: false, depth: 0 }
             .html("<link href='a b.css'><script src=j.js>x</script><img src='/i/é.png'><font color=black style='background:url(q.png)'>");
         let same = "<link rel=\"stylesheet\" href=\"/r/1/d/a%20b.css\"><script src=\"/r/1/d/j.js\"></script><img src=\"/r/1/d/i/%C3%A9.png\">";
         assert_eq!(html(Adapt::No), format!("{same}<font color=\"black\" style=\"background:url(/r/1/d/q.png)\">"));
         assert_eq!(html(Adapt::Dark), format!("{same}<font color=\"#dedede\" style=\"background:url(/r/1/d/q.png)\">"));
-        assert_eq!(served("a.css", b"i{color:#000}".to_vec(), Adapt::Dark), b"i{color:#dedede}");
+        assert_eq!(served("a.css", b"i{color:#000}".to_vec(), Adapt::Dark, true, "/"), b"i{color:#dedede}");
     }
 
     #[test]
@@ -461,6 +554,35 @@ mod tests {
         );
         assert_eq!(inline("<script src=\"j.js\"></script>x"), "<script>let a='<\\/script>'</script>x");
         assert_eq!(inline("<img src=\"no.png\">"), "<img src=\"missing:no.png\">");
+    }
+
+    #[test]
+    fn style_sheets_find_their_files() {
+        let sheet = |css: &str| String::from_utf8(served("css/a.css", css.into(), Adapt::No, false, "/f/")).unwrap();
+        assert_eq!(sheet("a{b:url(x.png) URL( '/i/y (1).png' )}"), "a{b:url(/f/css/x.png) url(/f/i/y%20%281%29.png)}");
+        assert_eq!(sheet("a{b:url(../../z.ttf?#iefix)}"), "a{b:url(/f/z.ttf)}");
+        assert_eq!(sheet("@import \"b.css\" screen;a{}"), "@import url(/f/css/b.css) screen;a{}");
+        // Pictures inside the sheet may have brackets.
+        let picture = "a{b:url(\"data:image/svg+xml,<svg><g transform='rotate(45)'/></svg>\") red}";
+        assert_eq!(sheet(picture), picture);
+        let imported = inline("<link rel=stylesheet href=css/i.css>");
+        assert!(imported.contains("p{background:url(data:") && imported.contains("@media  print{i{j:k}}") && imported.ends_with(" b{c:d}</style>"), "{imported}");
+    }
+
+    #[test]
+    fn links_keep_their_conditions() {
+        assert_eq!(inline("<link rel=stylesheet media=print href='css/print.css'>"), "<style media=\"print\">i{j:k}</style>");
+        assert_eq!(inline("<style media='print'>a{}</style>"), "<style media=\"print\">a{}</style>");
+        assert_eq!(inline("<link rel='alternate stylesheet' href='css/print.css'><link rel=icon href=a.png>"), "");
+        assert_eq!(inline("<p style='background:url(&quot;a.png&quot;)'>"), "<p style=\"background:url(data:image/png;base64,UE5H)\">");
+    }
+
+    #[test]
+    fn classes_of_the_dictionary_are_its_own() {
+        let nothing = |_: &str| None;
+        let page = |format| page(format, &[], &Look::default(), Files::Embedded(&nothing));
+        assert!(page("DSL").contains(".opt{display:none}") && page("DSL").contains(" data-markup"));
+        assert!(!page("MDX").contains(".opt{display:none}") && !page("MDX").contains(" data-markup"));
     }
 
     #[test]

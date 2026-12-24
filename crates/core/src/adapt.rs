@@ -5,7 +5,8 @@
 //! that is fast, and sections that open on a tap get right colours as well.
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
-use std::{borrow::Cow, collections::HashMap};
+use encoding_rs::{Encoding, UTF_8};
+use std::borrow::Cow;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Adapt {
@@ -153,7 +154,8 @@ fn role(property: &str) -> Option<Role> {
     let p = property.trim().trim_start_matches("-webkit-").trim_start_matches(['*', '_']).to_ascii_lowercase();
     match p.as_str() {
         "color" | "text-fill-color" | "text-decoration-color" | "text-decoration" | "text-emphasis-color" => Some(Role::Text),
-        "background" | "background-color" | "background-image" => Some(Role::Back),
+        // A pale shadow on a dark page would glow.
+        "background" | "background-color" | "background-image" | "box-shadow" | "text-shadow" => Some(Role::Back),
         _ if p.starts_with("border") || p.starts_with("outline") || p.starts_with("column-rule") => Some(Role::Edge),
         _ => None,
     }
@@ -163,6 +165,8 @@ fn change(c: Color, role: Role, to: Adapt) -> Option<String> {
     match (to, role) {
         (Adapt::Dark, Role::Text) if c.y < 0.6 && c.a > 0.0 => Some(c.readable()),
         (Adapt::Dark, Role::Back) if c.a > 0.05 && c.y > 0.4 => Some(if c.l > 0.97 { "transparent".into() } else { c.css(c.s.min(0.4), 0.2) }),
+        // White lines on white paper were not meant to be seen.
+        (Adapt::Dark, Role::Edge) if c.l > 0.97 => Some("transparent".into()),
         (Adapt::Dark, Role::Edge) if c.a > 0.05 => Some(c.css(c.s.min(0.5), 0.35)),
         (Adapt::Light, Role::Text) if c.y > 0.5 => {
             let l = if c.s < 0.1 { 0.4 } else if c.h > 40.0 && c.h < 200.0 { 0.27 } else { 0.38 };
@@ -174,7 +178,7 @@ fn change(c: Color, role: Role, to: Adapt) -> Option<String> {
 
 /// The end of a piece of a style sheet in which brackets, strings and comments
 /// are whole, up to one of `stops` or to the end.
-fn piece(s: &str, stops: &[u8]) -> usize {
+pub(crate) fn piece(s: &str, stops: &[u8]) -> usize {
     let b = s.as_bytes();
     let (mut i, mut depth) = (0, 0);
     while i < b.len() {
@@ -183,7 +187,8 @@ fn piece(s: &str, stops: &[u8]) -> usize {
             b'\\' => i += 1,
             q @ (b'"' | b'\'') => {
                 i += 1;
-                while i < b.len() && b[i] != q {
+                // A forgotten quote ends with its line, as in browsers.
+                while i < b.len() && b[i] != q && b[i] != b'\n' {
                     i += if b[i] == b'\\' { 2 } else { 1 };
                 }
             }
@@ -210,10 +215,21 @@ impl EndsWith for str {
     }
 }
 
-type Vars<'a> = HashMap<&'a str, &'a str>;
+/// Variables hold colours without saying what they are for. So each gets copies
+/// for text, backgrounds and lines, and a property takes the copy it needs.
+fn copy(role: Role, to: Adapt) -> Option<&'static str> {
+    match (to, role) {
+        (Adapt::Dark | Adapt::Light, Role::Text) => Some("--text"),
+        (Adapt::Dark, Role::Back) => Some("--back"),
+        (Adapt::Dark, Role::Edge) => Some("--edge"),
+        _ => None,
+    }
+}
+/// Longer variables are pictures, not colours.
+const LONGEST: usize = 300;
 
 /// The colours of one value.
-fn value<'a>(v: &'a str, role: Role, to: Adapt, vars: &Vars) -> Cow<'a, str> {
+fn value(v: &str, role: Role, to: Adapt) -> Cow<'_, str> {
     let b = v.as_bytes();
     let mut out = String::new();
     let (mut from, mut i) = (0, 0);
@@ -229,7 +245,22 @@ fn value<'a>(v: &'a str, role: Role, to: Adapt, vars: &Vars) -> Cow<'a, str> {
         let name = v[i..end].to_ascii_lowercase();
         if b.get(end) == Some(&b'(') {
             match name.as_str() {
-                "rgb" | "rgba" | "hsl" | "hsla" | "var" => end = v[end..].find(')').map_or(b.len(), |n| end + n + 1),
+                "rgb" | "rgba" | "hsl" | "hsla" => end = v[end..].find(')').map_or(b.len(), |n| end + n + 1),
+                "var" => {
+                    let inside = &v[end + 1..];
+                    let inside = &inside[..piece(inside, b")")];
+                    let next = (end + 1 + inside.len() + 1).min(b.len());
+                    if let Some(copy) = copy(role, to) {
+                        let (name, other) = inside.split_once(',').map_or((inside, None), |(n, o)| (n, Some(o)));
+                        let name = name.trim();
+                        let other = other.map_or(String::new(), |o| format!(",{}", value(o, role, to)));
+                        out.push_str(&v[from..i]);
+                        out.push_str(&format!("var({name}{copy},var({name}{other}))"));
+                        from = next;
+                    }
+                    i = next;
+                    continue;
+                }
                 "url" => {
                     i = end + 1 + piece(&v[end + 1..], b")");
                     continue;
@@ -240,9 +271,7 @@ fn value<'a>(v: &'a str, role: Role, to: Adapt, vars: &Vars) -> Cow<'a, str> {
                 }
             }
         }
-        let token = &v[i..end];
-        let known = if name == "var" { vars.get(token[4..].trim_end_matches(')').split(',').next().unwrap_or("").trim()).copied() } else { Some(token) };
-        if let Some(new) = known.and_then(|k| Color::parse(k.trim())).and_then(|c| change(c, role, to)) {
+        if let Some(new) = Color::parse(v[i..end].trim()).and_then(|c| change(c, role, to)) {
             out.push_str(&v[from..i]);
             out.push_str(&new);
             from = end;
@@ -256,14 +285,25 @@ fn value<'a>(v: &'a str, role: Role, to: Adapt, vars: &Vars) -> Cow<'a, str> {
     out.into()
 }
 
-fn declaration(out: &mut String, d: &str, to: Adapt, vars: &Vars) {
+fn declaration(out: &mut String, d: &str, to: Adapt) {
     if let Some((name, v)) = d.split_once(':') {
         // A comment may stand before the name.
-        let bare = name.rsplit("*/").next().unwrap_or(name);
+        let bare = name.rsplit("*/").next().unwrap_or(name).trim();
+        if bare.starts_with("--") {
+            out.push_str(d);
+            if v.len() <= LONGEST {
+                for role in [Role::Text, Role::Back, Role::Edge] {
+                    if let Some(copy) = copy(role, to) {
+                        out.push_str(&format!(";{bare}{copy}:{}", value(v, role, to)));
+                    }
+                }
+            }
+            return;
+        }
         if let Some(role) = role(bare) {
             out.push_str(name);
             out.push(':');
-            out.push_str(&value(v, role, to, vars));
+            out.push_str(&value(v, role, to));
             return;
         }
     }
@@ -272,14 +312,11 @@ fn declaration(out: &mut String, d: &str, to: Adapt, vars: &Vars) {
 
 /// What stands in a `style` attribute.
 pub fn style(s: &str, to: Adapt) -> String {
-    list(s, to, &Vars::new())
-}
-fn list(s: &str, to: Adapt, vars: &Vars) -> String {
     let mut out = String::with_capacity(s.len() + 16);
     let mut rest = s;
     loop {
         let n = piece(rest, b";");
-        declaration(&mut out, &rest[..n], to, vars);
+        declaration(&mut out, &rest[..n], to);
         if n == rest.len() {
             return out;
         }
@@ -293,16 +330,6 @@ pub fn css(s: &str, to: Adapt) -> Cow<'_, str> {
     if to == Adapt::No {
         return s.into();
     }
-    let mut vars = Vars::new();
-    if s.contains("var(") {
-        for part in s.split("--").skip(1) {
-            if let Some((name, v)) = part.split_once(':').filter(|p| p.0.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b' '))) {
-                // The name with its dashes: `part` begins right after them.
-                let at = name.as_ptr() as usize - s.as_ptr() as usize - 2;
-                vars.entry(s[at..at + 2 + name.len()].trim()).or_insert(v[..v.find([';', '}']).unwrap_or(v.len())].trim());
-            }
-        }
-    }
     let mut out = String::with_capacity(s.len() + s.len() / 16);
     let mut rest = s;
     while !rest.is_empty() {
@@ -310,7 +337,7 @@ pub fn css(s: &str, to: Adapt) -> Cow<'_, str> {
         match rest.as_bytes().get(n) {
             // A selector, or the head of a block of rules.
             Some(b'{') => out.push_str(&rest[..n]),
-            _ => declaration(&mut out, &rest[..n], to, &vars),
+            _ => declaration(&mut out, &rest[..n], to),
         }
         if let Some(&c) = rest.as_bytes().get(n) {
             out.push(c as char);
@@ -319,6 +346,46 @@ pub fn css(s: &str, to: Adapt) -> Cow<'_, str> {
             break;
         }
     }
+    out.into()
+}
+
+/// The text of a style sheet file, which may be in an old encoding.
+pub fn decode(data: &[u8]) -> Cow<'_, str> {
+    let named = data.strip_prefix(b"@charset \"").and_then(|d| Encoding::for_label(d.split(|&b| b == b'"').next()?));
+    // A sheet whose first line can be read is not in UTF-16. A mark at the start wins over all.
+    named.unwrap_or(UTF_8).output_encoding().decode(data).0
+}
+
+/// Rules for a light or a dark system follow the theme of the app instead.
+pub fn scheme(s: &str, dark: bool) -> Cow<'_, str> {
+    const KEY: &str = "prefers-color-scheme";
+    let lower = s.to_ascii_lowercase();
+    let mut out = String::new();
+    let (mut from, mut at) = (0, 0);
+    while let Some(n) = lower[at..].find(KEY) {
+        let start = at + n;
+        at = start + KEY.len();
+        let open = s[..start].trim_end().len();
+        let Some(close) = s[at..].find(')') else { break };
+        let wanted = lower[at..at + close].trim_start().strip_prefix(':').map(str::trim);
+        let fits = match wanted {
+            Some("dark") => dark,
+            Some("light") => !dark,
+            _ => continue,
+        };
+        if !s[..open].ends_with('(') {
+            continue;
+        }
+        // Always true, or never.
+        out.push_str(&s[from..open]);
+        out.push_str(if fits { "min-width:0" } else { "min-width:999999px" });
+        at += close;
+        from = at;
+    }
+    if from == 0 {
+        return s.into();
+    }
+    out.push_str(&s[from..]);
     out.into()
 }
 
@@ -336,8 +403,9 @@ pub fn attribute(name: &str, v: &str, to: Adapt) -> Option<String> {
 }
 
 /// A drawing in dark ink only, such as a navy loudspeaker. One that has a
-/// light part too brings its own contrast and stays as it is.
-pub fn svg(s: &str) -> Cow<'_, str> {
+/// light part too brings its own contrast and stays as it is. A drawing that is
+/// a part of the page, not a file, takes `currentColor` from the text around.
+pub fn svg(s: &str, file: bool) -> Cow<'_, str> {
     let mut out = String::with_capacity(s.len());
     let mut from = 0;
     let mut at = 0;
@@ -369,7 +437,17 @@ pub fn svg(s: &str) -> Cow<'_, str> {
     out.push_str(&s[from..]);
     if !inked {
         // Without any colour it is black.
-        return s.replacen("<svg", "<svg fill=\"#dedede\"", 1).into();
+        let Some(at) = s.find("<svg") else { return s.into() };
+        let head = &s[at..at + s[at..].find('>').unwrap_or(s.len() - at)];
+        let has = |name: &str| head.split_ascii_whitespace().any(|a| a.strip_prefix(name).is_some_and(|v| v.starts_with('=')));
+        let mut more = String::new();
+        if !has("fill") {
+            more.push_str(" fill=\"#dedede\"");
+        }
+        if file && !has("color") && s.to_ascii_lowercase().contains("currentcolor") {
+            more.push_str(" color=\"#dedede\"");
+        }
+        return format!("{}{more}{}", &s[..at + 4], &s[at + 4..]).into();
     }
     out.into()
 }
@@ -383,7 +461,7 @@ pub fn data_svg(url: &str) -> Option<String> {
     } else {
         crate::render::url_decode(data)
     };
-    Some(format!("data:image/svg+xml;base64,{}", STANDARD.encode(&*svg(&text))))
+    Some(format!("data:image/svg+xml;base64,{}", STANDARD.encode(&*svg(&text, true))))
 }
 
 #[cfg(test)]
@@ -399,7 +477,16 @@ mod tests {
         let open = dark("@media screen{.is-active .body{color:navy;background-color:#FDF3F0}}");
         assert!(open.contains("background-color:#47281f") && !open.contains("navy"), "{open}");
         assert_eq!(dark("a{border:1px solid black}/*x:red;*/"), "a{border:1px solid #595959}/*x:red;*/");
-        assert_eq!(dark(":root{--ink: #000}i{color:var(--ink)}"), ":root{--ink: #000}i{color:#dedede}");
+        assert_eq!(
+            dark(":root{--ink: #000}i{color:var(--ink)}"),
+            ":root{--ink: #000;--ink--text: #dedede;--ink--back: #000;--ink--edge: #595959}i{color:var(--ink--text,var(--ink))}"
+        );
+        assert_eq!(dark("i{color:var( --a , var(--b,#000)) !important}"), "i{color:var(--a--text,var(--a, var(--b--text,var(--b,#dedede)))) !important}");
+        assert_eq!(dark("i{width:var(--w)}"), "i{width:var(--w)}");
+        assert_eq!(css("a{border-color:var(--e)}", Adapt::Light), "a{border-color:var(--e)}");
+        assert_eq!(dark("a{text-shadow:0 1px 0 #fff;border:1px solid white;box-shadow:0 0 5px #000}"), "a{text-shadow:0 1px 0 transparent;border:1px solid transparent;box-shadow:0 0 5px #000}");
+        // The rest of the sheet survives a forgotten quote.
+        assert_eq!(dark("a{content:\"x;}\nb{color:#000}\n"), "a{content:\"x;}\nb{color:#dedede}\n");
         assert_eq!(dark("i{color:red!important;font:12px red}"), format!("i{{color:{}!important;font:12px red}}", Color::parse("red").unwrap().readable()));
         assert_eq!(dark("p{content:\"color:red;}\"}"), "p{content:\"color:red;}\"}");
         assert_eq!(dark("a{color:rgba(0, 0, 0, 0.5)"), "a{color:rgba(222,222,222,0.50)");
@@ -407,7 +494,7 @@ mod tests {
         assert_eq!(css("a{color:#ff0}", Adapt::Light), "a{color:#8a8a00}");
         assert_eq!(style("COLOR: white; Background: White", Adapt::Dark), "COLOR: white; Background: transparent");
         assert_eq!(attribute("color", "000080", Adapt::Dark), attribute("color", "navy", Adapt::Dark));
-        for s in ["", "}", "{", "a{b:url(", "a{color:#", "a{color:var(", "/*", "\"", "a{color:rgb(1"] {
+        for s in ["", "}", "{", "a{b:url(", "a{color:#", "a{color:var(", "a{color:var(--x", "a{color:var(--x,", "--", "--:", "/*", "\"", "a{color:rgb(1"] {
             dark(s);
         }
     }
@@ -415,10 +502,26 @@ mod tests {
     #[test]
     fn pictures() {
         let bright = Color::parse("#283583").unwrap().readable();
-        assert_eq!(svg("<svg><path fill=\"#283583\" d=\"\"/></svg>"), format!("<svg><path fill=\"{bright}\" d=\"\"/></svg>"));
-        assert_eq!(svg("<svg><path fill-rule=\"evenodd\"/></svg>"), "<svg fill=\"#dedede\"><path fill-rule=\"evenodd\"/></svg>");
+        assert_eq!(svg("<svg><path fill=\"#283583\" d=\"\"/></svg>", true), format!("<svg><path fill=\"{bright}\" d=\"\"/></svg>"));
+        assert_eq!(svg("<svg><path fill-rule=\"evenodd\"/></svg>", true), "<svg fill=\"#dedede\"><path fill-rule=\"evenodd\"/></svg>");
         let disc = "<svg><circle fill=\"navy\"/><path style=\"fill:#fff;stroke:none\"/></svg>";
-        assert_eq!(svg(disc), disc);
+        assert_eq!(svg(disc, true), disc);
+        let line = "<svg fill=\"none\" stroke=\"currentColor\"><path/></svg>";
+        assert_eq!(svg(line, false), line);
+        assert_eq!(svg(line, true), "<svg color=\"#dedede\" fill=\"none\" stroke=\"currentColor\"><path/></svg>");
         assert_eq!(data_svg("data:image/svg+xml,%3Csvg%3E%3C/svg%3E").unwrap(), format!("data:image/svg+xml;base64,{}", STANDARD.encode("<svg fill=\"#dedede\"></svg>")));
+    }
+    #[test]
+    fn themes_and_encodings() {
+        let sheet = "@media screen and (Prefers-Color-Scheme : dark){a{b:c}}@media (prefers-color-scheme:light){}";
+        assert_eq!(scheme(sheet, true), "@media screen and (min-width:0){a{b:c}}@media (min-width:999999px){}");
+        assert_eq!(scheme(sheet, false), "@media screen and (min-width:999999px){a{b:c}}@media (min-width:0){}");
+        for s in ["a{}", "(prefers-color-scheme)", "prefers-color-scheme:dark", "(prefers-color-scheme:"] {
+            assert_eq!(scheme(s, true), s);
+        }
+        assert_eq!(decode(b"\xef\xbb\xbfa{}"), "a{}");
+        assert_eq!(decode(b"\xff\xfea\0{\0}\0"), "a{}");
+        assert_eq!(decode(b"@charset \"gbk\";/*\xd6\xd0*/"), "@charset \"gbk\";/*\u{4e2d}*/");
+        assert_eq!(decode("ё{}".as_bytes()), "ё{}");
     }
 }

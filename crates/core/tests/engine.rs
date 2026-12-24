@@ -77,6 +77,20 @@ fn every_mdict_flavour_reads_the_same() {
 }
 
 #[test]
+fn styles_of_an_mdd_lead_to_its_files() {
+    let (e, ids) = engine(Default::default());
+    let id = &ids["mdx/plain.mdx"];
+    let get = |path: &str| e.serve("http://x", path).map(|(mime, data)| (mime, String::from_utf8_lossy(&data).into_owned()));
+    let page = get(&format!("/page/{id}/naive?")).unwrap().1;
+    assert!(page.contains(&format!("href=\"/file/{id}/n/s.css\"")), "{page}");
+    for letter in ["n", "d", "l", "o"] {
+        let picture = format!("/file/{id}/{letter}/img/dot.png");
+        assert_eq!(get(&format!("/file/{id}/{letter}/s.css")).unwrap(), ("text/css", format!("b{{background:url({picture})}}")));
+        assert!(get(&picture).unwrap().1.ends_with("PNG fake"));
+    }
+}
+
+#[test]
 fn search_order_and_settings() {
     let store = Arc::new(Mem::default());
     let (e, ids) = engine(store.clone());

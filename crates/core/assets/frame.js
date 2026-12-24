@@ -105,19 +105,20 @@
   // What an abbreviation means. There is no mouse to hover with on a phone.
   function tip(el) {
     const b = document.createElement('div');
-    b.className = 'tip';
+    b.className = 'lutra-tip';
     b.textContent = el.title;
     document.body.appendChild(b);
     // Positions inside a zoomed body are in its own units.
     const k = (parseFloat(document.body.style.zoom) || 100) / 100;
     const r = el.getBoundingClientRect();
-    const real = document.body.getBoundingClientRect().width / (document.body.offsetWidth || 1);
+    const page = document.body.getBoundingClientRect();
+    const real = page.width / (document.body.offsetWidth || 1);
     const scale = Math.abs(real - k) < 0.02 ? k : 1;
     const left = Math.max(8, Math.min(r.left / scale, root.clientWidth / k - b.offsetWidth - 8));
-    b.style.left = `${left}px`;
+    b.style.left = `${left - page.left / scale}px`;
     const below = r.bottom / scale + 6;
     const fits = below + b.offsetHeight < root.getBoundingClientRect().height / scale;
-    b.style.top = `${fits ? below : r.top / scale - b.offsetHeight - 6}px`;
+    b.style.top = `${(fits ? below : r.top / scale - b.offsetHeight - 6) - page.top / scale}px`;
   }
   let selecting = false;
   /** The finger has opened a tab already; lifting it means nothing more. */
@@ -127,7 +128,7 @@
     if (held) return;
     const el = e.target;
     if (el.tagName === 'IMG' && !el.closest('a')) return el.classList.toggle('full-size');
-    const old = document.querySelector('.tip');
+    const old = document.querySelector('.lutra-tip');
     if (old) old.remove();
     if (e.defaultPrevented || selecting || !getSelection().isCollapsed) return;
     // Buttons and folding sections of the dictionary keep their own meaning.
@@ -273,12 +274,14 @@
       const hide = () => { img.style.display = 'none'; };
       if (img.complete && !img.naturalWidth) hide(); else img.addEventListener('error', hide);
     }
-    if ('stress' in root.dataset) for (const el of document.querySelectorAll('.acc')) {
+    // Classes of a dictionary with pages of its own mean something else.
+    const ours = 'markup' in root.dataset;
+    if (ours && 'stress' in root.dataset) for (const el of document.querySelectorAll('.acc')) {
       const last = el.lastChild;
       if (last && last.nodeType === 3) last.data = last.data.replace(/\u0301$/, '');
     }
     // Optional parts hide behind a button of their article.
-    if (!('extra' in root.dataset)) for (const a of document.querySelectorAll('article')) {
+    if (ours && !('extra' in root.dataset)) for (const a of document.querySelectorAll('article')) {
       if (!a.querySelector('.opt')) continue;
       const b = document.createElement('button');
       b.className = 'more';
