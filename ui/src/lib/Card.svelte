@@ -18,14 +18,14 @@
     | { type: 'found'; id: string; count: number }
     | { type: 'voice'; id: string; name: string };
 
-  let { id, name, word, asked: wanted, guess, dark, look, scale, colored, eager, finding, mark, open = $bindable(), onmessage, onsize, onmenu }: {
+  let { id, name, word, asked: wanted, form, dark, look, scale, colored, eager, finding, mark, open = $bindable(), onmessage, onsize, onmenu }: {
     id: string;
     name: string;
     word: string;
     /** What was looked up, when the article is under another word. */
     asked?: string;
-    /** The other word is only a guess. */
-    guess: boolean;
+    /** The morphology dictionary that led here. */
+    form: string | null;
     dark: boolean;
     look: Omit<Look, 'scale'>;
     scale: number;
@@ -141,7 +141,7 @@
     <button class="menu" aria-label={t('articleMenu', name)} aria-haspopup="dialog" onclick={onmenu}><Icon name="more" /></button>
   </div>
   {#if wanted}
-    <p class="form" aria-label={t(guess ? 'formGuess' : 'formKnown', `${wanted}, ${word}`)}><span>{wanted}</span> → <b>{word}</b>{#if guess}<small>{t('formMaybe')}</small>{/if}</p>
+    <p class="form" ><span>{wanted}</span> → <b>{word}</b><small>{t('formBy', form ?? '')}</small></p>
   {/if}
   {#if error}<p class="error">{error}</p>{/if}
   {#if loaded}

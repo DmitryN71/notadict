@@ -5,23 +5,6 @@
 
 use crate::{engine::Vfs, fold::fold, io, Result};
 use encoding_rs::Encoding;
-use std::{collections::HashMap, sync::OnceLock};
-
-/// Base forms of words that change beyond any rule: "went", "children", "шёл".
-/// Hunspell lists such forms as words of their own, with nothing to tell where they belong.
-pub fn irregular(word: &str) -> &'static [&'static str] {
-    static TABLE: OnceLock<HashMap<String, Vec<&str>>> = OnceLock::new();
-    let table = TABLE.get_or_init(|| {
-        let mut out: HashMap<String, Vec<&str>> = HashMap::new();
-        for line in include_str!("../assets/irregular.txt").lines().filter(|l| !l.starts_with('#')) {
-            let mut words = line.split(' ');
-            let base = words.next().unwrap_or("");
-            words.for_each(|w| out.entry(fold(w)).or_default().push(base));
-        }
-        out
-    });
-    table.get(&fold(word)).map_or(&[], |b| b)
-}
 
 struct Rule {
     flag: u32,
@@ -301,15 +284,6 @@ mod tests {
         for (form, bases) in [("Went", &["go"][..]), ("шёл", &["идти"]), ("кошками", &["кошки", "кошка"]), ("go", &[])] {
             assert_eq!(m.stems(form), bases, "{form}");
         }
-    }
-
-    #[test]
-    fn irregular_forms() {
-        for (form, bases) in [("went", &["go"][..]), ("Children", &["child"]), ("saw", &["see"]), ("better", &["good", "well"]), ("шел", &["идти"]), ("людей", &["человек"])] {
-            assert_eq!(irregular(form), bases, "{form}");
-        }
-        assert!(irregular("go").is_empty());
-        assert!(irregular("").is_empty());
     }
 
     #[test]

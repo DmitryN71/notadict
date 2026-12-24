@@ -258,10 +258,7 @@ const ru = {
   backupAsk: 'Заменить нынешние настройки, избранное, заметки и статистику теми, что в файле?',
   backupBad: 'Это не резервная копия',
   // Articles and forms of words
-  formOf: 'Может быть формой слова:',
-  formKnown: 'Статья по начальной форме: {0}',
-  formGuess: 'Статья по похожему слову: {0}',
-  formMaybe: 'вероятно',
+  formBy: 'морфология {0}',
   morphologyBad: 'не читается, рядом нужен файл .dic',
   copiedWord: 'Скопировано: {0}',
   copiedArticle: 'Скопирована статья из «{0}»',
@@ -545,10 +542,7 @@ const en: typeof ru = {
   backupAsk: 'Replace the present settings, favourites, notes and statistics with those in the file?',
   backupBad: 'This is not a backup',
   // Articles and forms of words
-  formOf: 'May be a form of:',
-  formKnown: 'Article for the base form: {0}',
-  formGuess: 'Article for a similar word: {0}',
-  formMaybe: 'probably',
+  formBy: 'morphology {0}',
   morphologyBad: 'unreadable, needs its .dic file beside it',
   copiedWord: 'Copied: {0}',
   copiedArticle: 'Copied the article from “{0}”',

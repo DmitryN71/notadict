@@ -8,7 +8,7 @@ use crate::{
     index::{Entry, Index, IndexBuilder},
     io, lang,
     mask::Mask,
-    morph::{irregular, Morph},
+    morph::Morph,
     render, sound, text, Error, Result, Source,
 };
 use base64::Engine as _;
@@ -448,16 +448,16 @@ impl Engine {
         json!(morphs.0.iter().map(row).collect::<Vec<_>>())
     }
 
-    /// Words this one is known to be a form of, folded.
-    fn stems(&self, word: &str) -> Vec<String> {
+    /// Words this one is a form of, folded, each with the Hunspell dictionary that says so.
+    fn stems(&self, word: &str) -> Vec<(String, String)> {
         let morphs = self.morphs.read().unwrap().clone();
         let files = self.files.read().unwrap().clone();
-        let mut out: Vec<String> = irregular(word).iter().map(|s| fold(s)).collect();
+        let mut out: Vec<(String, String)> = Vec::new();
         for (path, cell) in &morphs.0 {
             let Some(m) = cell.get_or_init(|| Morph::open(&*files, path).ok()) else { continue };
             for s in m.stems(word).iter().map(|s| fold(s)) {
-                if !out.contains(&s) {
-                    out.push(s);
+                if !out.iter().any(|o| o.0 == s) {
+                    out.push((s, formats::stem(path).rsplit('/').next().unwrap_or("").to_string()));
                 }
             }
         }
@@ -513,7 +513,7 @@ impl Engine {
             }
             Ok(out)
         };
-        let mut forms = self.stems(query);
+        let mut forms: Vec<String> = self.stems(query).into_iter().map(|s| s.0).collect();
         forms.extend(base_forms(query));
         words.extend(exact(forms)?);
         // A typing mistake.
@@ -534,44 +534,34 @@ impl Engine {
         Ok(words.into_iter().take(limit).map(|(w, n)| json!({ "word": w, "dicts": n, "inner": false })).collect())
     }
 
-    /// Which dictionaries have the word, or its base form. `form` tells how an
-    /// article under another word was found: by a "known" form or by a "guess".
+    /// Which dictionaries have the word, or its base form. `form` names the Hunspell
+    /// dictionary that led to an article under another word.
     fn lookup(&self, word: &str, dicts: &Dicts) -> Result<Value> {
-        let stems = self.stems(word);
-        let mut forms = vec![fold(word)];
-        forms.extend(stems);
-        let known = forms.clone();
+        let key = fold(word);
+        let stems: Vec<_> = self.stems(word).into_iter().filter(|s| s.0 != key).collect();
         let mut found = Vec::new();
-        for guesses in [false, true] {
-            if guesses {
-                // Rules of thumb may be wrong ("news" is not "new"), so they are the last resort.
-                forms = base_forms(word);
+        for (info, live) in dicts {
+            let mut add = |word: &str, by: Option<&str>| found.push(json!({ "id": info.id, "name": info.meta.name, "format": info.meta.format, "word": word, "form": by }));
+            if live.words.exact(&key)?.into_iter().next().is_some() {
+                add(word, None);
+                continue;
             }
-            for (info, live) in dicts {
-                for (i, form) in forms.iter().enumerate() {
-                    let Some(entry) = live.words.exact(form)?.into_iter().next() else { continue };
-                    let (word, how) = match (guesses, i) {
-                        (true, _) => (entry.word.as_str(), Some("guess")),
-                        (_, 0) => (word, None),
-                        _ => (entry.word.as_str(), Some("known")),
-                    };
-                    found.push(json!({ "id": info.id, "name": info.meta.name, "format": info.meta.format, "word": word, "form": how }));
+            for (stem, by) in &stems {
+                if let Some(entry) = live.words.exact(stem)?.into_iter().next() {
+                    add(&entry.word, Some(by));
                     break;
                 }
-            }
-            if !found.is_empty() {
-                break;
             }
         }
         // The word itself when any dictionary has it.
         let shown = if found.iter().any(|f| f["word"] == word) { word } else { found.first().and_then(|f| f["word"].as_str()).unwrap_or(word) };
         let parts = if found.is_empty() { self.parts(word, dicts)? } else { vec![] };
         // "saw" has an article of its own, and yet the reader may need "see".
-        let mut bases: Vec<String> = Vec::new();
-        for form in known.iter().skip(1).filter(|f| **f != known[0] && **f != fold(shown)) {
+        let mut bases = Vec::new();
+        for (stem, by) in stems.iter().filter(|s| s.0 != fold(shown)) {
             for (_, live) in dicts {
-                if let Some(entry) = live.words.exact(form)?.into_iter().next() {
-                    bases.push(entry.word);
+                if let Some(entry) = live.words.exact(stem)?.into_iter().next() {
+                    bases.push(json!({ "word": entry.word, "form": by }));
                     break;
                 }
             }
@@ -590,8 +580,7 @@ impl Engine {
         }
         let known = |text: &str| -> Result<Option<String>> {
             let mut forms = vec![fold(text)];
-            forms.extend(self.stems(text));
-            forms.extend(base_forms(text));
+            forms.extend(self.stems(text).into_iter().map(|s| s.0));
             for f in &forms {
                 for (_, live) in dicts {
                     if let Some(e) = live.words.exact(f)?.into_iter().next() {

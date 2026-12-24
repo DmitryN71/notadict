@@ -85,7 +85,9 @@ fn search_order_and_settings() {
     assert_eq!(s["words"].as_array().unwrap().len(), 5);
 
     // Inflected and unknown words.
-    assert_eq!(e.call("lookup", &json!({ "word": "colours" })).unwrap()["word"], "colour");
+    // No Hunspell dictionary here: the base form is offered, not opened.
+    assert_eq!(e.call("lookup", &json!({ "word": "colours" })).unwrap()["dicts"], json!([]));
+    assert_eq!(e.call("suggest", &json!({ "query": "colours" })).unwrap()["words"][0]["word"], "colour");
     let s = e.call("suggest", &json!({ "query": "colourz" })).unwrap();
     assert_eq!((s["similar"].as_bool(), s["words"][0]["word"].as_str()), (Some(true), Some("colour")));
     assert!(e.call("lookup", &json!({ "word": "zzz" })).unwrap()["dicts"].as_array().unwrap().is_empty());
@@ -192,11 +194,12 @@ fn languages_phrases_typos_and_forms() {
     assert_eq!((got, r["word"].as_str()), (vec!["cats", "cat"], Some("cats")));
     // Each article tells how it was found, and the base form is offered beside the word itself.
     let how: Vec<_> = r["dicts"].as_array().unwrap().iter().map(|d| d["form"].as_str()).collect();
-    assert_eq!((how, &r["bases"]), (vec![None, Some("known")], &json!(["cat"])));
+    assert_eq!((how, &r["bases"]), (vec![None, Some("en")], &json!([{ "word": "cat", "form": "en" }])));
     let r = call("lookup", json!({ "word": "собаки" }));
-    assert_eq!((&r["word"], &r["dicts"][0]["form"], &r["bases"]), (&json!("собака"), &json!("known"), &json!([])));
-    let r = call("lookup", json!({ "word": "doggest" }));
-    assert_eq!((&r["word"], &r["dicts"][0]["form"]), (&json!("dog"), &json!("guess")));
+    assert_eq!((&r["word"], &r["dicts"][0]["form"], &r["bases"]), (&json!("собака"), &json!("ru"), &json!([])));
+    // Without a dictionary of forms nothing is guessed, only offered as similar.
+    assert_eq!(call("lookup", json!({ "word": "doggest" }))["dicts"], json!([]));
+    assert_eq!(words(json!({ "query": "doggest" })), ["dog"]);
     assert_eq!(call("morphology", json!({}))[0], json!({ "path": "en.aff", "words": 1 }));
 
     // The text of articles, once it is indexed.

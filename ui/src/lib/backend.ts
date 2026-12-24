@@ -39,10 +39,10 @@ export interface Folder {
 }
 export interface Found {
   word: string;
-  /** `form` tells how an article under another word was found: by a form of the word or by a guess. */
-  dicts: { id: string; name: string; format: string; word: string; form: 'known' | 'guess' | null }[];
-  /** Words this one may be a form of, when there are articles for the word itself. */
-  bases: string[];
+  /** `form` is the Hunspell dictionary that led to an article under another word. */
+  dicts: { id: string; name: string; format: string; word: string; form: string | null }[];
+  /** Other words this one is a form of, by the same dictionaries. */
+  bases: { word: string; form: string }[];
   /** The phrase cut into pieces when it is in no dictionary. */
   parts: { text: string; word: string | null }[];
 }
