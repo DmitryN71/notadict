@@ -8,7 +8,7 @@ use crate::{
     index::{Entry, Index, IndexBuilder},
     io, lang,
     mask::Mask,
-    morph::Morph,
+    morph::{irregular, Morph},
     render, sound, text, Error, Result, Source,
 };
 use base64::Engine as _;
@@ -180,7 +180,7 @@ impl Engine {
             "index" => self.index(s("id"), args["again"].as_bool().unwrap_or(false)),
             "arrange" => self.arrange(args),
             "codes" => Ok(json!(lang::codes().collect::<Vec<_>>())),
-            "morphology" => Ok(json!(self.morphs.read().unwrap().0.iter().map(|m| &m.0).collect::<Vec<_>>())),
+            "morphology" => Ok(self.morphology()),
             // Loads what the first search would otherwise wait for.
             "warm" => {
                 self.stems("");
@@ -437,10 +437,22 @@ impl Engine {
         all
     }
 
+    /// Hunspell dictionaries and how many words each has: none when it cannot be read.
+    fn morphology(&self) -> Value {
+        let morphs = self.morphs.read().unwrap().clone();
+        let files = self.files.read().unwrap().clone();
+        let row = |(path, cell): &(String, OnceLock<Option<Morph>>)| {
+            let words = cell.get_or_init(|| Morph::open(&*files, path).ok()).as_ref().map_or(0, Morph::len);
+            json!({ "path": path, "words": words })
+        };
+        json!(morphs.0.iter().map(row).collect::<Vec<_>>())
+    }
+
+    /// Words this one is known to be a form of, folded.
     fn stems(&self, word: &str) -> Vec<String> {
         let morphs = self.morphs.read().unwrap().clone();
         let files = self.files.read().unwrap().clone();
-        let mut out: Vec<String> = Vec::new();
+        let mut out: Vec<String> = irregular(word).iter().map(|s| fold(s)).collect();
         for (path, cell) in &morphs.0 {
             let Some(m) = cell.get_or_init(|| Morph::open(&*files, path).ok()) else { continue };
             for s in m.stems(word).iter().map(|s| fold(s)) {
@@ -522,11 +534,13 @@ impl Engine {
         Ok(words.into_iter().take(limit).map(|(w, n)| json!({ "word": w, "dicts": n, "inner": false })).collect())
     }
 
-    /// Which dictionaries have the word, or its base form.
+    /// Which dictionaries have the word, or its base form. `form` tells how an
+    /// article under another word was found: by a "known" form or by a "guess".
     fn lookup(&self, word: &str, dicts: &Dicts) -> Result<Value> {
         let stems = self.stems(word);
         let mut forms = vec![fold(word)];
         forms.extend(stems);
+        let known = forms.clone();
         let mut found = Vec::new();
         for guesses in [false, true] {
             if guesses {
@@ -536,8 +550,12 @@ impl Engine {
             for (info, live) in dicts {
                 for (i, form) in forms.iter().enumerate() {
                     let Some(entry) = live.words.exact(form)?.into_iter().next() else { continue };
-                    let word = if i == 0 && !guesses { word } else { &entry.word };
-                    found.push(json!({ "id": info.id, "name": info.meta.name, "format": info.meta.format, "word": word }));
+                    let (word, how) = match (guesses, i) {
+                        (true, _) => (entry.word.as_str(), Some("guess")),
+                        (_, 0) => (word, None),
+                        _ => (entry.word.as_str(), Some("known")),
+                    };
+                    found.push(json!({ "id": info.id, "name": info.meta.name, "format": info.meta.format, "word": word, "form": how }));
                     break;
                 }
             }
@@ -548,7 +566,20 @@ impl Engine {
         // The word itself when any dictionary has it.
         let shown = if found.iter().any(|f| f["word"] == word) { word } else { found.first().and_then(|f| f["word"].as_str()).unwrap_or(word) };
         let parts = if found.is_empty() { self.parts(word, dicts)? } else { vec![] };
-        Ok(json!({ "word": shown, "dicts": found, "parts": parts }))
+        // "saw" has an article of its own, and yet the reader may need "see".
+        let mut bases: Vec<String> = Vec::new();
+        for form in known.iter().skip(1).filter(|f| **f != known[0] && **f != fold(shown)) {
+            for (_, live) in dicts {
+                if let Some(entry) = live.words.exact(form)?.into_iter().next() {
+                    bases.push(entry.word);
+                    break;
+                }
+            }
+            if bases.len() == 3 {
+                break;
+            }
+        }
+        Ok(json!({ "word": shown, "dicts": found, "parts": parts, "bases": bases }))
     }
 
     /// A phrase that is in no dictionary, cut into the longest pieces that are.

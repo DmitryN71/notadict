@@ -119,6 +119,7 @@
   <button disabled={!folder.words.length} onclick={() => save(`${folder.name}.txt`, folder.words.join('\n') + '\n')}>{t('saveList')}</button>
   <button disabled={!folder.words.length || busy} onclick={anki}>{t('saveAnki')}</button>
   <button disabled={!favorites.folders.some((f) => f.words.length)} onclick={() => save('favorites.xml', toXml())}>{t('saveAll')}</button>
+  {#if folder.words.length}<p>{t('saveAnkiAbout')}</p>{/if}
   {/if}
   <input bind:this={picker} type="file" accept=".txt,.xml,text/plain,text/xml,application/xml" hidden onchange={load} />
 </div>

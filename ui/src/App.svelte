@@ -1,6 +1,9 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { backend, native, type Dict, type Start, type Suggestions, type TextHit } from './lib/backend';
+  import { readable, textOf, type Article } from './lib/article';
+  import ArticleMenu from './lib/ArticleMenu.svelte';
+  import ArticlePick from './lib/ArticlePick.svelte';
   import type { FrameMessage } from './lib/Card.svelte';
   import DictIcon from './lib/DictIcon.svelte';
   import DictInfo from './lib/DictInfo.svelte';
@@ -37,7 +40,7 @@
     | { at: 'headwords'; id: string }
     | { at: 'texts'; query: string }
     | { at: 'reading'; text: string };
-  type Overlay = '' | 'menu' | 'toc' | 'find' | 'groups' | 'dict' | 'folders' | 'note';
+  type Overlay = '' | 'menu' | 'toc' | 'find' | 'groups' | 'dict' | 'folders' | 'note' | 'article' | 'copy' | 'share';
 
   let screen = $state.raw<Screen>({ at: 'home' });
   /**
@@ -444,17 +447,27 @@
   let bars = $state(true);
 
   async function copy() {
-    await backend.copy(found?.word ?? query).then(() => say(t('copied')), fail);
+    const word = found?.word ?? query;
+    await backend.copy(word).then(() => say(t('copiedWord', word)), fail);
   }
-  /** The article being read, to another app or to the clipboard. */
-  async function send(share: boolean) {
-    const d = found?.dicts.find((d) => d.id === page?.current) ?? found?.dicts[0];
-    if (!d) return;
-    const text = await backend.call('text', { id: d.id, word: d.word }).catch(fail);
+  /** The article whose menu is open. */
+  let menuOf = $state('');
+  let article = $derived(found?.dicts.find((d) => d.id === menuOf));
+  let articles = $derived(shown.filter(readable));
+  /** The dictionary that needs no choosing. */
+  let one = $derived(articles.length === 1 ? articles[0].name : '');
+  /** Articles to another app or to the clipboard. */
+  async function send(list: Article[], share: boolean) {
+    lower();
+    const text = await textOf(list).catch(fail);
     if (text === undefined) return;
-    if (share && (await backend.share(d.word, text).catch(() => false))) return;
-    await backend.copy(text).then(() => say(t('copied')), fail);
+    if (!text) return say(t('articleEmpty'));
+    if (share && (await backend.share(list[0].word, text).catch(() => false))) return;
+    const done = list.length > 1 ? t('copiedArticles', String(list.length)) : t('copiedArticle', list[0].name);
+    await backend.copy(text).then(() => say(done), fail);
   }
+  /** From the menu of the page: with several articles the reader says which. */
+  const choice = (share: boolean) => (articles.length > 1 ? raise(share ? 'share' : 'copy') : void send(articles, share));
   async function paste() {
     const text = (await backend.paste().catch(() => ''))?.trim();
     if (text) take(text);
@@ -487,7 +500,10 @@
     const { current, voices } = page;
     // A real recording first: from the dictionary being read, then from any other.
     const id = voices[current] ? current : found?.dicts.find((d) => voices[d.id])?.id;
-    if (id && (await play(id, voices[id]).then(() => true, () => false))) return;
+    if (id && (await play(id, voices[id]).then(() => true, () => false))) {
+      if (id !== current) say(t('speakFrom', found?.dicts.find((d) => d.id === id)?.name));
+      return;
+    }
     const word = found?.word ?? page.word;
     const from = dicts.find((d) => d.id === current)?.from ?? '';
     const cyrillic = /[\u0400-\u04ff]/.test(word);
@@ -507,7 +523,7 @@
       return say(t('dropped', word), { label: t('undo'), run: () => from.forEach((id) => keep(word, id)) });
     }
     const f = keep(word, group()?.folder);
-    say(t('kept', f.name), favorites.folders.length > 1 ? { label: t('folderOther'), run: () => raise('folders') } : undefined);
+    say(t('kept', `${word} (${f.name})`), favorites.folders.length > 1 ? { label: t('folderOther'), run: () => raise('folders') } : undefined);
   }
   function note(word: string) {
     noting = word;
@@ -744,7 +760,8 @@
       {#each pages as p (p.key)}
         <Page page={p} active={p === page && screen.at === 'word'} {dark} {looks} finding={p === page ? finding : ''} mark={p === page ? mark : undefined}
           onmessage={(m) => onmessage(p, m)} onmove={(by) => { bars = by < 0; if (now && p === page) now.scroll = p.scroll; }} onopen={open}
-          onall={() => { muted.ids = []; choose(''); }} onnote={() => note(found?.word ?? p.word)} similar={wide ? undefined : words} />
+          onall={() => { muted.ids = []; choose(''); }} onnote={() => note(found?.word ?? p.word)}
+          onmenu={(id) => { menuOf = id; raise('article'); }} similar={wide ? undefined : words} />
       {/each}
       {#if full || bare}
         <main bind:this={main}>
@@ -815,17 +832,31 @@
       </div>
       {#if reading}<button class="item" onclick={() => (overlay = 'find')}><Icon name="search" />{t('findOnPage')}</button>{/if}
       {#if found && !popup}
-        <button class="item" onclick={() => note(found!.word)}><Icon name="note" />{t(noteOf(found.word) ? 'noteEdit' : 'noteAdd')}</button>
+        <button class="item" onclick={() => note(found!.word)}><Icon name="note" />{t(noteOf(found.word) ? 'noteEditTo' : 'noteAddTo', found.word)}</button>
       {/if}
       {#if reading}
         <button class="item" onclick={() => { void copy(); lower(); }}><Icon name="copy" />{t('copyWord', found!.word)}</button>
-        <button class="item" onclick={() => { void send(false); lower(); }}><Icon name="copy" />{t('copyArticle')}</button>
-        <button class="item" onclick={() => { void send(true); lower(); }}><Icon name="share" />{t('shareArticle')}</button>
+      {/if}
+      {#if reading && articles.length}
+        <button class="item" onclick={() => choice(false)}><Icon name="copy" />{one ? t('copyArticleOf', one) : t('copyArticle')}</button>
+        <button class="item" onclick={() => choice(true)}><Icon name="share" />{one ? t('shareArticleOf', one) : t('shareArticle')}</button>
       {/if}
       {#if !popup}
         <button class="item" onclick={newTab}><Icon name="plus" />{t('tabNew')}</button>
         <div class="sections">{@render nav()}</div>
       {/if}
+    </Sheet>
+  {:else if overlay === 'article' && article}
+    <Sheet title={article.name} onclose={lower}>
+      <ArticleMenu {article} voice={!!page?.voices[article.id]} several={shown.length > 1}
+        oncopy={() => send([article!], false)} onshare={() => send([article!], true)}
+        onplay={() => { const id = article!.id; lower(); void play(id, page!.voices[id]).catch(() => say(t('noSound'))); }}
+        ononly={() => mute(article!.id, true)} onmute={() => mute(article!.id)}
+        onabout={() => { about = article!.id; raise('dict'); }} />
+    </Sheet>
+  {:else if overlay === 'copy' || overlay === 'share'}
+    <Sheet title={t(overlay === 'copy' ? 'copyWhich' : 'shareWhich')} onclose={lower}>
+      <ArticlePick {articles} current={page?.current ?? ''} {dark} onpick={(list) => send(list, overlay === 'share')} />
     </Sheet>
   {:else if overlay === 'groups'}
     <Sheet title={t('groups')} onclose={lower}><GroupPick {dicts} onchoose={choose} onmanage={() => { managed = prefs.group; go({ at: 'dicts' }); }} /></Sheet>

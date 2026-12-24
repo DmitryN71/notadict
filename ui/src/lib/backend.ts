@@ -39,7 +39,10 @@ export interface Folder {
 }
 export interface Found {
   word: string;
-  dicts: { id: string; name: string; format: string; word: string }[];
+  /** `form` tells how an article under another word was found: by a form of the word or by a guess. */
+  dicts: { id: string; name: string; format: string; word: string; form: 'known' | 'guess' | null }[];
+  /** Words this one may be a form of, when there are articles for the word itself. */
+  bases: string[];
   /** The phrase cut into pieces when it is in no dictionary. */
   parts: { text: string; word: string | null }[];
 }
@@ -71,7 +74,8 @@ interface Methods {
   text: [{ id: string; word: string }, string];
   headwords: [{ id: string; filter?: string; from?: number; limit?: number }, { words: string[]; next: number | null }];
   codes: [{}, string[]];
-  morphology: [{}, string[]];
+  /** Hunspell dictionaries; one without words could not be read. */
+  morphology: [{}, { path: string; words: number }[]];
   languages: [{ id: string; from?: string; to?: string }, Dict[]];
   files: [{ id: string }, string[]];
   warm: [{}, null];

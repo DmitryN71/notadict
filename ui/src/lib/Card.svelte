@@ -18,10 +18,14 @@
     | { type: 'found'; id: string; count: number }
     | { type: 'voice'; id: string; name: string };
 
-  let { id, name, word, dark, look, scale, colored, eager, finding, mark, open = $bindable(), onmessage, onsize }: {
+  let { id, name, word, asked: wanted, guess, dark, look, scale, colored, eager, finding, mark, open = $bindable(), onmessage, onsize, onmenu }: {
     id: string;
     name: string;
     word: string;
+    /** What was looked up, when the article is under another word. */
+    asked?: string;
+    /** The other word is only a guess. */
+    guess: boolean;
     dark: boolean;
     look: Omit<Look, 'scale'>;
     scale: number;
@@ -35,6 +39,7 @@
     open: boolean;
     onmessage: (m: FrameMessage) => void;
     onsize: () => void;
+    onmenu: () => void;
   } = $props();
 
   let card: HTMLElement;
@@ -126,12 +131,18 @@
 <svelte:window onmessage={receive} />
 
 <section bind:this={card} data-dict={id}>
-  <button class="head" style:background={colored ? `hsl(${hue}, ${dark ? '32%, 22%' : '62%, 88%'})` : null}
-    style:color={colored ? `hsl(${hue}, ${dark ? '50%, 80%' : '60%, 25%'})` : null} onclick={() => (open = !open)} aria-expanded={open}>
-    <DictIcon {id} {name} {dark} size={22} />
-    <b>{name}</b>
-    <i class={{ open }}><Icon name="down" /></i>
-  </button>
+  <div class="head" style:background={colored ? `hsl(${hue}, ${dark ? '32%, 22%' : '62%, 88%'})` : null}
+    style:color={colored ? `hsl(${hue}, ${dark ? '50%, 80%' : '60%, 25%'})` : null}>
+    <button class="fold" onclick={() => (open = !open)} aria-expanded={open}>
+      <DictIcon {id} {name} {dark} size={22} />
+      <b>{name}</b>
+      <i class={{ open }}><Icon name="down" /></i>
+    </button>
+    <button class="menu" aria-label={t('articleMenu', name)} aria-haspopup="dialog" onclick={onmenu}><Icon name="more" /></button>
+  </div>
+  {#if wanted}
+    <p class="form" aria-label={t(guess ? 'formGuess' : 'formKnown', `${wanted}, ${word}`)}><span>{wanted}</span> → <b>{word}</b>{#if guess}<small>{t('formMaybe')}</small>{/if}</p>
+  {/if}
   {#if error}<p class="error">{error}</p>{/if}
   {#if loaded}
     <div class={['body', { open }]} style:height={open ? `${height || 96}px` : '0'}>
@@ -155,17 +166,47 @@
   }
   .head {
     display: flex;
+    color: var(--accent);
+  }
+  .fold {
+    display: flex;
     align-items: center;
-    gap: 10px;
-    width: 100%;
-    min-height: 42px;
-    padding: 0 10px 0 14px;
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 4px 0 14px;
     text-align: left;
     font-size: 13px;
     font-weight: 600;
-    color: var(--accent);
+    color: inherit;
   }
-  .head b {
+  .menu {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 44px;
+    color: var(--dim);
+  }
+  .menu:active {
+    background: var(--soft);
+  }
+  .form {
+    margin: 0;
+    padding: 2px 16px 6px;
+    font-size: 15px;
+    color: var(--dim);
+    overflow-wrap: anywhere;
+  }
+  .form b {
+    color: var(--fg);
+  }
+  .form small {
+    margin-left: 8px;
+    font-size: 13px;
+  }
+  .fold b {
+    margin-left: 10px;
     font-weight: inherit;
     flex: 1;
     overflow: hidden;

@@ -3,8 +3,25 @@
 //! Only what is needed to go from "кошками" back to "кошка": affix rules are
 //! undone and the result is checked against the word list.
 
-use crate::{engine::Vfs, io, Result};
+use crate::{engine::Vfs, fold::fold, io, Result};
 use encoding_rs::Encoding;
+use std::{collections::HashMap, sync::OnceLock};
+
+/// Base forms of words that change beyond any rule: "went", "children", "шёл".
+/// Hunspell lists such forms as words of their own, with nothing to tell where they belong.
+pub fn irregular(word: &str) -> &'static [&'static str] {
+    static TABLE: OnceLock<HashMap<String, Vec<&str>>> = OnceLock::new();
+    let table = TABLE.get_or_init(|| {
+        let mut out: HashMap<String, Vec<&str>> = HashMap::new();
+        for line in include_str!("../assets/irregular.txt").lines().filter(|l| !l.starts_with('#')) {
+            let mut words = line.split(' ');
+            let base = words.next().unwrap_or("");
+            words.for_each(|w| out.entry(fold(w)).or_default().push(base));
+        }
+        out
+    });
+    table.get(&fold(word)).map_or(&[], |b| b)
+}
 
 struct Rule {
     flag: u32,
@@ -22,6 +39,9 @@ pub struct Morph {
     text: String,
     words: Vec<(u32, u32, u32)>,
     flags: Vec<Vec<u32>>,
+    /// Forms with a base of their own ("went st:go"): the folded form, then the base, sorted.
+    told: String,
+    pairs: Vec<(u32, u32, u32)>,
 }
 
 #[derive(Clone, Copy)]
@@ -127,11 +147,17 @@ impl Morph {
         let mut rows: Vec<(&str, u32)> = Vec::new();
         let mut flags: Vec<Vec<u32>> = vec![vec![]];
         let mut known = std::collections::HashMap::from([("", 0u32)]);
+        let mut told: Vec<(String, &str)> = Vec::new();
         for line in list.lines().skip(1) {
             let entry = line.split(['\t', ' ']).next().unwrap_or("");
             let (word, f) = entry.split_once('/').unwrap_or((entry, ""));
             if word.is_empty() {
                 continue;
+            }
+            for base in line.split_whitespace().skip(1).filter_map(|f| f.strip_prefix("st:")) {
+                if !base.is_empty() && base != word {
+                    told.push((fold(word), base));
+                }
             }
             let id = *known.entry(f).or_insert_with(|| {
                 flags.push(match (&aliases, f.parse::<usize>()) {
@@ -152,7 +178,24 @@ impl Morph {
                 (at, w.len() as u32, *f)
             })
             .collect();
-        Ok(Morph { suffixes, prefixes, text, words, flags })
+        // Of several bases for a form, the order in the file is the order of likelihood.
+        told.sort_by(|a, b| a.0.cmp(&b.0));
+        let mut both = String::new();
+        let pairs = told
+            .iter()
+            .map(|(form, base)| {
+                let at = both.len() as u32;
+                both.push_str(form);
+                both.push_str(base);
+                (at, at + form.len() as u32, both.len() as u32)
+            })
+            .collect();
+        Ok(Morph { suffixes, prefixes, text, words, flags, told: both, pairs })
+    }
+
+    /// How many words are in the list.
+    pub fn len(&self) -> usize {
+        self.words.len()
     }
 
     fn word(&self, i: usize) -> &str {
@@ -167,8 +210,34 @@ impl Morph {
             .any(|i| want.iter().all(|f| self.flags[self.words[i].2 as usize].contains(f)))
     }
 
-    /// Words this one may be a form of, without the word itself.
+    /// Bases the word list itself names for a form.
+    fn named(&self, word: &str) -> Vec<&str> {
+        let key = fold(word);
+        let form = |p: &(u32, u32, u32)| &self.told[p.0 as usize..p.1 as usize];
+        let from = self.pairs.partition_point(|p| form(p) < key.as_str());
+        self.pairs[from..].iter().take_while(|p| form(p) == key).map(|p| &self.told[p.1 as usize..p.2 as usize]).collect()
+    }
+
+    /// Words this one may be a form of, without the word itself. The most certain come first.
     pub fn stems(&self, word: &str) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        let mut add = |s: String| {
+            if fold(&s) != fold(word) && !out.contains(&s) {
+                out.push(s);
+            }
+        };
+        let named = self.named(word);
+        named.iter().for_each(|s| add(s.to_string()));
+        self.undone(word).into_iter().for_each(&mut add);
+        // The base may be a form too: "кошками" is under "кошки".
+        for s in named {
+            self.named(s).iter().for_each(|s| add(s.to_string()));
+            self.undone(s).into_iter().for_each(&mut add);
+        }
+        out
+    }
+
+    fn undone(&self, word: &str) -> Vec<String> {
         let lower = word.to_lowercase();
         let mut title = lower.chars();
         let title = title.next().map_or(String::new(), |c| c.to_uppercase().collect::<String>() + title.as_str());
@@ -221,6 +290,26 @@ mod tests {
         assert!(m.stems("кошкы").is_empty());
         assert!(m.stems("прелампы").is_empty());
         assert!(m.stems("").is_empty());
+    }
+
+    #[test]
+    fn bases_named_in_the_list() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("a.aff"), "SET UTF-8\nSFX K Y 1\nSFX K а и [гкх]а\n").unwrap();
+        std::fs::write(dir.path().join("a.dic"), "6\nwent\nwent st:go\ngo/K\nшел st:идти\nкошками st:кошки\nкошка/K\n").unwrap();
+        let m = Morph::open(&DirVfs(dir.path().into()), "a.aff").unwrap();
+        for (form, bases) in [("Went", &["go"][..]), ("шёл", &["идти"]), ("кошками", &["кошки", "кошка"]), ("go", &[])] {
+            assert_eq!(m.stems(form), bases, "{form}");
+        }
+    }
+
+    #[test]
+    fn irregular_forms() {
+        for (form, bases) in [("went", &["go"][..]), ("Children", &["child"]), ("saw", &["see"]), ("better", &["good", "well"]), ("шел", &["идти"]), ("людей", &["человек"])] {
+            assert_eq!(irregular(form), bases, "{form}");
+        }
+        assert!(irregular("go").is_empty());
+        assert!(irregular("").is_empty());
     }
 
     #[test]

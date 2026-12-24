@@ -59,7 +59,7 @@
     <h2>{word}</h2>
     {#if shown}
       {#if note}<p class="mine"><b>{note.mine}</b>{#if note.text}<span>{note.text}</span>{/if}</p>{/if}
-      {#if gist?.text}<p class="gist">{gist.text}</p>{/if}
+      {#if gist?.text}<p class="gist">{gist.text}</p><small class="from">{gist.name}</small>{/if}
       <button class="open" onclick={(e) => onopen(word, e)}>{t('reviewOpen')}</button>
     {:else}
       <button class="show" onclick={() => (shown = true)}>{t('reviewShow')}</button>
@@ -83,6 +83,11 @@
   h1 {
     font-size: 26px;
     margin: 10px 24px 14px;
+  }
+  .from {
+    display: block;
+    margin-bottom: 12px;
+    color: var(--dim);
   }
   .bar {
     display: block;

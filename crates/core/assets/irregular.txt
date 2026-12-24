@@ -1,0 +1,280 @@
+# Forms that no rule leads back from: the base form, then its forms.
+# English verbs
+arise arose arisen
+awake awoke awoken
+be am is are was were been being
+bear bore borne born
+beat beaten
+become became
+befall befell befallen
+beget begot begotten
+begin began begun
+behold beheld
+bend bent
+bereave bereft
+beseech besought
+beset besetting
+bid bade bidden
+bind bound
+bite bit bitten
+bleed bled
+blow blew blown
+break broke broken
+breed bred
+bring brought
+build built
+burn burnt
+buy bought
+can could
+catch caught
+choose chose chosen
+cling clung
+come came
+creep crept
+deal dealt
+dig dug
+do does did done
+draw drew drawn
+dream dreamt
+drink drank drunk
+drive drove driven
+dwell dwelt
+eat ate eaten
+fall fell fallen
+feed fed
+feel felt
+fight fought
+find found
+flee fled
+fling flung
+fly flew flown flies
+forbid forbade forbad forbidden
+foresee foresaw foreseen
+foretell foretold
+forget forgot forgotten
+forgive forgave forgiven
+forgo forwent forgone
+forsake forsook forsaken
+freeze froze frozen
+get got gotten
+give gave given
+go goes went gone
+grind ground
+grow grew grown
+hang hung
+have has had
+hear heard
+hide hid hidden
+hold held
+keep kept
+kneel knelt
+know knew known
+lay laid
+lead led
+lean leant
+leap leapt
+learn learnt
+leave left
+lend lent
+lie lay lain lying
+light lit
+lose lost
+make made
+may might
+mean meant
+meet met
+mislead misled
+mistake mistook mistaken
+misunderstand misunderstood
+mow mown
+outdo outdid outdone
+overcome overcame
+overdo overdid overdone
+overhear overheard
+oversee oversaw overseen
+overtake overtook overtaken
+overthrow overthrew overthrown
+partake partook partaken
+pay paid
+plead pled
+prove proven
+rend rent
+repay repaid
+ride rode ridden
+ring rang rung
+rise rose risen
+run ran
+saw sawn
+say said
+see saw seen
+seek sought
+sell sold
+send sent
+sew sewn
+shake shook shaken
+shall should
+shear shorn
+shine shone
+shoe shod
+shoot shot
+show shown
+shrink shrank shrunk shrunken
+sing sang sung
+sink sank sunk sunken
+sit sat
+slay slew slain
+sleep slept
+slide slid
+sling slung
+slink slunk
+smell smelt
+smite smote smitten
+sow sown
+speak spoke spoken
+speed sped
+spell spelt
+spend spent
+spill spilt
+spin spun
+spit spat
+spoil spoilt
+spring sprang sprung
+stand stood
+steal stole stolen
+stick stuck
+sting stung
+stink stank stunk
+strew strewn
+stride strode stridden
+strike struck stricken
+string strung
+strive strove striven
+swear swore sworn
+sweep swept
+swell swollen
+swim swam swum
+swing swung
+take took taken
+teach taught
+tear tore torn
+tell told
+think thought
+thrive throve thriven
+throw threw thrown
+tread trod trodden
+undergo underwent undergone
+understand understood
+undertake undertook undertaken
+undo undid undone
+uphold upheld
+wake woke woken
+wear wore worn
+weave wove woven
+weep wept
+will would
+win won
+wind wound
+withdraw withdrew withdrawn
+withhold withheld
+withstand withstood
+wring wrung
+write wrote written
+# English nouns
+analysis analyses
+axis axes
+bacterium bacteria
+basis bases
+calf calves
+child children
+crisis crises
+criterion criteria
+curriculum curricula
+diagnosis diagnoses
+die dice
+foot feet
+goose geese
+half halves
+hoof hooves
+hypothesis hypotheses
+knife knives
+leaf leaves
+life lives
+loaf loaves
+louse lice
+man men
+medium media
+mouse mice
+nucleus nuclei
+ox oxen
+parenthesis parentheses
+person people
+phenomenon phenomena
+scarf scarves
+self selves
+sheaf sheaves
+shelf shelves
+stimulus stimuli
+synthesis syntheses
+thesis theses
+thief thieves
+tooth teeth
+wife wives
+wolf wolves
+woman women
+# English adjectives and pronouns
+bad worse worst
+badly worse worst
+far farther farthest further furthest
+good better best
+little less least
+many more most
+much more most
+well better best
+I me
+he him
+she her
+they them
+we us
+# Russian
+быть есть буду будешь будет будем будете будут был была было были будь будучи
+есть ем ешь ест едим едите едят ел ела ели
+идти иду идёшь идёт идём идёте идут шёл шла шло шли шедший иди идите
+войти вошёл вошла вошло вошли
+выйти вышел вышла вышло вышли
+дойти дошёл дошла дошло дошли
+зайти зашёл зашла зашло зашли
+найти нашёл нашла нашло нашли
+обойти обошёл обошла обошло обошли
+отойти отошёл отошла отошло отошли
+перейти перешёл перешла перешло перешли
+подойти подошёл подошла подошло подошли
+пойти пошёл пошла пошло пошли
+прийти приду придёшь придёт придём придёте придут пришёл пришла пришло пришли
+пройти прошёл прошла прошло прошли
+произойти произошёл произошла произошло произошли
+разойтись разошёлся разошлась разошлось разошлись
+сойти сошёл сошла сошло сошли
+уйти ушёл ушла ушло ушли
+ехать еду едешь едет едем едете едут
+хотеть хочу хочешь хочет хотим хотите хотят
+человек люди людей людям людьми людях
+ребёнок дети детей детям детьми детях
+год лет
+хороший лучше лучший
+хорошо лучше
+плохой хуже худший
+плохо хуже
+большой больше больший
+много больше
+маленький меньше меньший
+мало меньше
+я меня мне мной мною
+ты тебя тебе тобой тобою
+он его него ему нему им ним нём
+она её неё ей ней ею нею
+они их них им ним ими ними
+мы нас нам нами
+вы вас вам вами
+кто кого кому кем ком
+что чего чему чем чём
+себя себе собой собою

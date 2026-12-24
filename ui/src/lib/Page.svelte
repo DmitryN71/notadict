@@ -10,7 +10,7 @@
   import { closed, prefs, store, type Look } from './settings.svelte';
   import Sites from './Sites.svelte';
 
-  let { page, active, dark, looks, finding, mark, onmessage, onmove, onopen, onall, onnote, similar }: {
+  let { page, active, dark, looks, finding, mark, onmessage, onmove, onopen, onall, onnote, onmenu, similar }: {
     page: WordPage;
     active: boolean;
     dark: boolean;
@@ -24,6 +24,8 @@
     /** Search in all dictionaries instead of the chosen ones. */
     onall: () => void;
     onnote: () => void;
+    /** What can be done with the article of one dictionary. */
+    onmenu: (id: string) => void;
     /** Words to offer when there is no such word. */
     similar?: Snippet;
   } = $props();
@@ -129,10 +131,12 @@
   {#if found}
     <NoteCard word={found.word} onedit={onnote} />
     {#if found.dicts.length}
-      {#if found.word !== page.word}<p class="hint">{t('baseForm', page.word)}</p>{/if}
+      {#if found.bases.length}
+        <p class="hint">{t('formOf')}{#each found.bases as b (b)}<button onclick={(e) => onopen(b, e)}>{b}</button>{/each}</p>
+      {/if}
       {#each shown as d, i (d.id)}
-        <Card id={d.id} name={d.name} word={d.word} look={looks} scale={prefs.scale} colored={prefs.colored} {dark} eager={i < 3 || !!finding}
-          {finding} mark={mark?.id === d.id ? mark.index : -1} bind:open={() => isOpen(d.id, i), (v) => toggle(d.id, i, v)} onmessage={receive} {onsize} />
+        <Card id={d.id} name={d.name} word={d.word} asked={d.form ? page.word : undefined} guess={d.form === 'guess'} look={looks} scale={prefs.scale} colored={prefs.colored} {dark} eager={i < 3 || !!finding}
+          {finding} mark={mark?.id === d.id ? mark.index : -1} bind:open={() => isOpen(d.id, i), (v) => toggle(d.id, i, v)} onmessage={receive} {onsize} onmenu={() => onmenu(d.id)} />
       {/each}
       {#if shown.length < found.dicts.length}
         <button class="plain rest" onclick={() => (page.everything = true)}>{t('showMore', String(found.dicts.length - shown.length))}</button>
@@ -176,10 +180,20 @@
     pointer-events: auto;
   }
   .hint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     margin: 0;
-    padding: 4px 24px 12px;
+    padding: 0 20px 6px 24px;
     color: var(--dim);
     font-size: 14px;
+  }
+  .hint button {
+    min-height: 40px;
+    padding: 0 8px;
+    color: var(--accent);
+    font-size: 15px;
+    font-weight: 600;
   }
   .rest {
     display: block;

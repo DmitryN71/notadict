@@ -190,7 +190,14 @@ fn languages_phrases_typos_and_forms() {
     let r = call("lookup", json!({ "word": "cats" }));
     let got: Vec<_> = r["dicts"].as_array().unwrap().iter().map(|d| d["word"].as_str().unwrap()).collect();
     assert_eq!((got, r["word"].as_str()), (vec!["cats", "cat"], Some("cats")));
-    assert_eq!(call("lookup", json!({ "word": "собаки" }))["word"], "собака");
+    // Each article tells how it was found, and the base form is offered beside the word itself.
+    let how: Vec<_> = r["dicts"].as_array().unwrap().iter().map(|d| d["form"].as_str()).collect();
+    assert_eq!((how, &r["bases"]), (vec![None, Some("known")], &json!(["cat"])));
+    let r = call("lookup", json!({ "word": "собаки" }));
+    assert_eq!((&r["word"], &r["dicts"][0]["form"], &r["bases"]), (&json!("собака"), &json!("known"), &json!([])));
+    let r = call("lookup", json!({ "word": "doggest" }));
+    assert_eq!((&r["word"], &r["dicts"][0]["form"]), (&json!("dog"), &json!("guess")));
+    assert_eq!(call("morphology", json!({}))[0], json!({ "path": "en.aff", "words": 1 }));
 
     // The text of articles, once it is indexed.
     let texts = |q: &str, from: Value| call("texts", json!({ "query": q, "from": from, "limit": 1 }));
