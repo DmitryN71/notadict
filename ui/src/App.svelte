@@ -1359,7 +1359,8 @@
     text-align: left;
     overflow-wrap: anywhere;
   }
-  .item > :global(svg) {
+  .item > :global(svg),
+  .item > .count {
     margin-right: 18px;
   }
   .jump .item > span {

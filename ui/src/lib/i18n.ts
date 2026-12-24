@@ -792,7 +792,10 @@ follow(() => {
 
 const text = (key: Key) => ((language.table as Table)[key] ?? en[key]).replace('{app}', __APP_NAME__);
 /** What is put into a text keeps its own direction: an English word in an Arabic sentence. */
-const put = (text: string, arg: string) => text.replace('{0}', () => (language.rtl && arg ? `\u2068${arg}\u2069` : arg));
+// Marks keep the brackets and dots of a Latin name on its side. WebView 83 draws the
+// letters around a proper isolate backwards.
+const latin = (s: string) => /^[^\u0590-\u08ff\ufb1d-\ufeff]*$/.test(s) && /[a-z\u00c0-\u052f]/i.test(s);
+const put = (text: string, arg: string) => text.replace('{0}', () => (language.rtl && latin(arg) ? `\u200e${arg}\u200e` : arg));
 
 export const t = (key: Key, arg = '') => put(text(key), arg);
 /** From one thing to the next, the way the text goes. */
