@@ -850,7 +850,7 @@
 {/snippet}
 {#snippet button(id: ButtonId, captions = prefs.captions)}
   {const a = $derived(act(id))}
-  <button class={{ on: a.on, main: id === 'speak', star: id === 'star' }} aria-label={a.label ?? t(buttons[id][1])} aria-current={sections.includes(id) && a.on ? 'page' : undefined}
+  <button class={{ on: a.on, main: id === 'speak', star: id === 'star', any: id === 'prev' || id === 'next' }} aria-label={a.label ?? t(buttons[id][1])} aria-current={sections.includes(id) && a.on ? 'page' : undefined}
     aria-pressed={id === 'star' ? !!a.on : undefined} disabled={a.off} onclick={a.run}><i>{@render picture(id)}</i>{#if captions}<span data-cap={id === 'prev' || id === 'next' ? 'any' : ''}>{a.caption ?? t(buttons[id][2])}</span>{/if}</button>
 {/snippet}
 {#snippet groupName()}
@@ -1351,7 +1351,6 @@
     height: 28px;
     border-radius: 14px;
   }
-  .terse i,
   .bold i {
     height: 40px;
     border-radius: 20px;
@@ -1377,12 +1376,23 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: inherit;
-    line-height: 14px;
+    line-height: 1.3;
     font-weight: 500;
   }
-  /* All have captions or none has. */
-  .terse [data-cap] {
-    display: none;
+  /* Every button is as wide as its caption needs, and what is left is shared. */
+  .snug button {
+    flex: 1 1 auto;
+    padding: 0 3px;
+  }
+  .snug .any {
+    flex-basis: 40px;
+    width: 40px;
+  }
+  .snug button i {
+    width: 34px;
+  }
+  .snug span {
+    max-width: 100%;
   }
   .tools .on:not(.main),
   .sections .on {

@@ -98,7 +98,7 @@
 
 {#snippet piece(place: Place, id: ButtonId)}
   {const mine = $derived(held?.place === place && held.id === id && !!shift)}
-  <button class={['piece', edge(place, id), { chosen: chosen?.place === place && chosen.id === id, held: mine, idle: id === 'groups' && place === 'top' && !prefs.groups.length }]}
+  <button class={['piece', edge(place, id), { chosen: chosen?.place === place && chosen.id === id, held: mine, any: id === 'prev' || id === 'next', idle: id === 'groups' && place === 'top' && !prefs.groups.length }]}
     data-id={id} aria-label={name(id)} aria-pressed={chosen?.place === place && chosen.id === id} style:transform={mine ? `translate(${shift!.x}px, ${shift!.y}px)` : null}
     onpointerdown={(e) => down(e, place, id)} onpointermove={move} onpointerup={up} onpointercancel={up}
     onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(place, id); } }}>
@@ -252,7 +252,6 @@
     height: 40px;
     border-radius: 20px;
   }
-  .terse i,
   .bold i {
     height: 40px;
     border-radius: 20px;
@@ -264,11 +263,23 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: inherit;
-    line-height: 14px;
+    line-height: 1.3;
     font-weight: 500;
   }
-  .terse small {
-    display: none;
+  /* Every button is as wide as its caption needs, and what is left is shared. */
+  .snug .piece {
+    flex: 1 1 auto;
+    padding: 0 3px;
+  }
+  .snug .any {
+    flex-basis: 40px;
+    width: 40px;
+  }
+  .snug .piece i {
+    width: 34px;
+  }
+  .snug .piece small {
+    max-width: 100%;
   }
   .idle {
     opacity: 0.45;
