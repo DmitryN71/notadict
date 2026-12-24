@@ -88,7 +88,7 @@
     color: var(--accent);
   }
   select {
-    max-width: 62%;
+    max-width: 100%;
   }
   :global(.nogap) section :global(.option > * + *) {
     margin-left: 12px;

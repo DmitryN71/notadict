@@ -26,7 +26,7 @@
 <div class={['strip', { wide }]} bind:this={strip} role="tablist">
   {#each tabs as item (item.id)}
     <div class={['tab', { on: item.id === tab }]} data-tab={item.id}>
-      <button class="open" role="tab" aria-selected={item.id === tab} onclick={() => onopen(item)}
+      <button class="open" dir="auto" role="tab" aria-selected={item.id === tab} onclick={() => onopen(item)}
         onauxclick={(e) => e.button === 1 && onclose(item)}>{item.word}</button>
       {#if wide || item.id === tab}<button class="x" aria-label={t('tabClose', item.word)} onclick={() => onclose(item)}><Icon name="close" /></button>{/if}
     </div>

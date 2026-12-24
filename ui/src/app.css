@@ -182,3 +182,8 @@ select {
 .nogap footer.tools > * {
   margin: 0;
 }
+
+/* Names of dictionaries and words read their own way, but stand where the rest does. */
+[dir='auto'] {
+  text-align: left;
+}

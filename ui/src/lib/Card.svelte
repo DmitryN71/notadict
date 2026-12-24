@@ -137,7 +137,7 @@
     style:color={colored ? `hsl(${hue}, ${dark ? '50%, 80%' : '60%, 25%'})` : null}>
     <button class="fold" onclick={() => (open = !open)} aria-expanded={open}>
       <DictIcon {id} {name} {dark} size={22} />
-      <b>{name}</b>
+      <b dir="auto">{name}</b>
       <i class={{ open }}><Icon name="down" /></i>
     </button>
     <button class="menu" aria-label={t('articleMenu', name)} aria-haspopup="dialog" onclick={onmenu}><Icon name="more" /></button>

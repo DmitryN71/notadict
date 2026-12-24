@@ -7,7 +7,7 @@
 
 <div class="shade" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()}>
   <div class="sheet" bind:this={sheet} role="dialog" aria-modal="true" aria-label={title} tabindex="-1">
-    {#if title}<h2>{title}</h2>{/if}
+    {#if title}<h2 dir="auto">{title}</h2>{/if}
     {@render children()}
   </div>
 </div>

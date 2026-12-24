@@ -17,6 +17,7 @@
   import { group, muted, within } from './lib/groups.svelte';
   import Headwords from './lib/Headwords.svelte';
   import { count, t } from './lib/i18n';
+  import { language } from './lib/language.svelte';
   import Help from './lib/Help.svelte';
   import Icon from './lib/Icon.svelte';
   import { learnNames } from './lib/lang';
@@ -751,7 +752,7 @@
   }
   function fitted(el: HTMLElement) {
     // Whatever changes the room for captions.
-    void [width, bar('main'), bar('bottom'), prefs.captions, prefs.reader];
+    void [width, bar('main'), bar('bottom'), prefs.captions, prefs.reader, language.code];
     fit(el);
   }
   let helped = $state(load('helped', false));
@@ -838,7 +839,7 @@
       </form>
     {:else if head === 'title'}
       <div class="title">
-        {@render leave()}<h1>{title}</h1>
+        {@render leave()}<h1 dir="auto">{title}</h1>
         {#if screen.at === 'tabs' && tabs.length > 1}<button onclick={() => { tabs = []; tab = 0; pages = []; section('home'); }}>{t('tabsCloseAll')}</button>{/if}
       </div>
     {:else}
@@ -1299,6 +1300,9 @@
   }
   .terse button:not(.on) [data-cap] {
     display: none;
+  }
+  .terse .on {
+    flex-grow: 1.6;
   }
   .tools .on:not(.main),
   .sections .on {
