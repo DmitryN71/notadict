@@ -23,7 +23,7 @@ pub fn fold(s: &str) -> String {
 }
 
 /// Base forms an inflected English word may come from, most likely first.
-/// A stopgap until real morphology dictionaries are supported.
+/// Only for the list of similar words: articles are found by Hunspell dictionaries.
 pub fn base_forms(word: &str) -> Vec<String> {
     let w = fold(word);
     let mut out: Vec<String> = Vec::new();

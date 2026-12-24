@@ -1,4 +1,6 @@
 // What the reader has chosen. Kept in the browser storage of the app itself.
+import type { ButtonId, Place } from './bars.svelte';
+
 export const load = <T,>(key: string, or: T): T => {
   try {
     return JSON.parse(localStorage.getItem(key) ?? '') ?? or;
@@ -16,6 +18,12 @@ export interface Group {
   /** Where new favourites go while the group is in use. */
   folder?: string;
 }
+/** A bar arranged by the reader. */
+export interface Bar {
+  list: ButtonId[];
+  /** Which arrows the settings asked for when it was arranged. */
+  arrows: string;
+}
 export interface Site {
   name: string;
   url: string;
@@ -24,6 +32,13 @@ export interface Palette {
   bg?: string;
   card?: string;
   accent?: string;
+}
+/** How articles of one dictionary differ from the rest. What is missing is as for all. */
+export interface View {
+  colors?: number;
+  /** In percent of the common size. */
+  scale?: number;
+  css?: string;
 }
 const defaults = {
   /** Of the interface, see languages.ts; empty for the language of the system. */
@@ -51,6 +66,10 @@ const defaults = {
   stats: true,
   hideBars: false,
   popupFull: false,
+  /** Bars the reader has arranged; the others are as they come. */
+  bars: {} as Partial<Record<Place, Bar>>,
+  /** Words under the buttons of an article. */
+  captions: true,
   historySize: 500,
   matches: 50,
   /** How many words may stand before the query in a phrase. */
@@ -67,6 +86,8 @@ const defaults = {
   tabsBehind: true,
   /** Web pages about a word; its place in the address is %GDWORD%, as in GoldenDict. */
   sites: [] as Site[],
+  /** By ids of dictionaries. */
+  views: {} as Record<string, View>,
   cssLight: '',
   cssDark: '',
   light: {} as Palette,
@@ -121,7 +142,12 @@ export function look(dark: boolean) {
     colors: prefs.colors,
     tap: prefs.tapWord,
     hold: prefs.holdTab,
-    css: (prefs.reader ? `:root{--fg:${dark ? '#fff' : '#000'}!important;--dim:${dark ? '#ccc' : '#333'}!important}*{transition:none!important;animation:none!important}` : '') + (accent ? `:root{--link:${accent}!important}` : '') + (dark ? prefs.cssDark : prefs.cssLight),
+    css: (prefs.reader ? `:root{--lutra-fg:${dark ? '#fff' : '#000'}!important;--lutra-dim:${dark ? '#ccc' : '#333'}!important}*{transition:none!important;animation:none!important}` : '') + (accent ? `:root{--lutra-link:${accent}!important}` : '') + (dark ? prefs.cssDark : prefs.cssLight),
   };
+}
+/** The common look with what was chosen for one dictionary. */
+export function lookOf<T extends Omit<Look, 'scale'>>(id: string, all: T): T {
+  const v = prefs.views[id];
+  return v ? { ...all, colors: v.colors ?? all.colors, css: v.css ? `${all.css}\n${v.css}` : all.css } : all;
 }
 export type Look = ReturnType<typeof look> & { scale: number };

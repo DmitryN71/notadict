@@ -271,6 +271,9 @@
  "findShort": "Găsește",
  "copyShort": "Copiază",
  "copyWordAny": "Copiază cuvântul",
+ "noteAdd": "Adaugă traducerea ta sau o notă",
+ "copyArticleShort": "Articol",
+ "shareShort": "Trimite",
  "groupShort": "Grup",
  "tabNewShort": "Filă",
  "tabsAll": "Toate filele",
@@ -368,6 +371,5 @@
  "speakFrom": "Înregistrare din „{0}”",
  "noteAddTo": "Adaugă o notă la „{0}”",
  "noteEditTo": "Modifică nota la „{0}”",
- "saveAnkiAbout": "Pe cardurile Anki ajunge articolul din primul dicționar care conține cuvântul, în ordinea căutării.",
- "noteAdd": "Adaugă traducerea ta sau o notă"
+ "saveAnkiAbout": "Pe cardurile Anki ajunge articolul din primul dicționar care conține cuvântul, în ordinea căutării."
 }

@@ -271,6 +271,9 @@
  "findShort": "איתור",
  "copyShort": "העתקה",
  "copyWordAny": "העתקת המילה",
+ "noteAdd": "הוספת תרגום או הערה משלך",
+ "copyArticleShort": "ערך",
+ "shareShort": "שליחה",
  "groupShort": "קבוצה",
  "tabNewShort": "חדשה",
  "tabsAll": "כל הכרטיסיות",
@@ -368,6 +371,5 @@
  "speakFrom": "הקלטה מתוך “{0}”",
  "noteAddTo": "הוספת הערה אל “{0}”",
  "noteEditTo": "עריכת ההערה של “{0}”",
- "saveAnkiAbout": "הערך בכרטיס Anki נלקח מהמילון הראשון שיש בו המילה, לפי סדר החיפוש.",
- "noteAdd": "הוספת תרגום או הערה משלך"
+ "saveAnkiAbout": "הערך בכרטיס Anki נלקח מהמילון הראשון שיש בו המילה, לפי סדר החיפוש."
 }

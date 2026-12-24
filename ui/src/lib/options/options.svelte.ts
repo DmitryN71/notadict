@@ -8,10 +8,12 @@ import { languages } from '../languages';
 import type { IconName } from '../Icon.svelte';
 import { prefs, type Prefs } from '../settings.svelte';
 import SiteList from '../SiteList.svelte';
+import BarsLink from './BarsLink.svelte';
 import Backup from './Backup.svelte';
 import Colors from './Colors.svelte';
 import Css from './Css.svelte';
 import DictsLink from './DictsLink.svelte';
+import HelpLink from './HelpLink.svelte';
 import History from './History.svelte';
 import Scale from './Scale.svelte';
 
@@ -23,6 +25,8 @@ export interface Host {
   onclear: () => void;
   onsay: (text: string) => void;
   ondicts: () => void;
+  onbars: () => void;
+  onhelp: () => void;
 }
 type Of<T> = { [K in keyof Prefs]: Prefs[K] extends T ? K : never }[keyof Prefs];
 type Choice = string | number;
@@ -77,8 +81,10 @@ export const options: Option[] = [
 
   { part: 'touch', name: 'setTap', about: 'setTapAbout', find: 'findTap', kind: 'toggle', key: 'tapWord' },
   { part: 'touch', name: 'setHoldTab', about: () => (prefs.holdTab ? 'setHoldTabOn' : 'setHoldTabOff'), find: 'findHold', kind: 'toggle', key: 'holdTab' },
+  { part: 'touch', name: 'help', find: 'findHelp', kind: 'view', view: HelpLink },
   { part: 'touch', name: 'setVolume', when: android, kind: 'toggle', key: 'volumeKeys' },
 
+  { part: 'bars', name: 'bars', about: 'barsAbout', find: 'findBars', kind: 'view', view: BarsLink },
   { part: 'bars', name: 'setTabs', about: 'setTabsAbout', kind: 'choose', key: 'tabs', choices: () => [['strip', t('tabsStrip')], ['cards', t('tabsCards')]] },
   { part: 'bars', name: 'setBehind', about: 'setBehindAbout', kind: 'toggle', key: 'tabsBehind' },
   {

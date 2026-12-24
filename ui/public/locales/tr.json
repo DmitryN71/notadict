@@ -271,6 +271,9 @@
  "findShort": "Bul",
  "copyShort": "Kopyala",
  "copyWordAny": "Sözcüğü kopyala",
+ "noteAdd": "Kendi çevirinizi veya notunuzu ekleyin",
+ "copyArticleShort": "Madde",
+ "shareShort": "Gönder",
  "groupShort": "Grup",
  "tabNewShort": "Yeni sekme",
  "tabsAll": "Tüm sekmeler",
@@ -368,6 +371,5 @@
  "speakFrom": "“{0}” sözlüğünden kayıt",
  "noteAddTo": "“{0}” için not ekle",
  "noteEditTo": "“{0}” notunu düzenle",
- "saveAnkiAbout": "Anki kartlarına, arama sırasına göre sözcüğün bulunduğu ilk sözlüğün maddesi girer.",
- "noteAdd": "Kendi çevirinizi veya notunuzu ekleyin"
+ "saveAnkiAbout": "Anki kartlarına, arama sırasına göre sözcüğün bulunduğu ilk sözlüğün maddesi girer."
 }

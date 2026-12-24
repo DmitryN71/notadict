@@ -271,6 +271,9 @@
  "findShort": "尋找",
  "copyShort": "複製",
  "copyWordAny": "複製單字",
+ "noteAdd": "加入自己的翻譯或筆記",
+ "copyArticleShort": "詞條",
+ "shareShort": "傳送",
  "groupShort": "群組",
  "tabNewShort": "新分頁",
  "tabsAll": "所有分頁",
@@ -368,6 +371,5 @@
  "speakFrom": "「{0}」的錄音",
  "noteAddTo": "為「{0}」加入筆記",
  "noteEditTo": "編輯「{0}」的筆記",
- "saveAnkiAbout": "Anki 卡片採用第一部收錄該字的辭典中的詞條，辭典順序與搜尋時相同。",
- "noteAdd": "加入自己的翻譯或筆記"
+ "saveAnkiAbout": "Anki 卡片採用第一部收錄該字的辭典中的詞條，辭典順序與搜尋時相同。"
 }

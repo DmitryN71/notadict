@@ -271,6 +271,9 @@
  "findShort": "Hitta",
  "copyShort": "Kopiera",
  "copyWordAny": "Kopiera ordet",
+ "noteAdd": "Lägg till egen översättning eller anteckning",
+ "copyArticleShort": "Artikel",
+ "shareShort": "Skicka",
  "groupShort": "Grupp",
  "tabNewShort": "Ny flik",
  "tabsAll": "Alla flikar",
@@ -368,6 +371,5 @@
  "speakFrom": "Inspelning från ”{0}”",
  "noteAddTo": "Lägg till anteckning till ”{0}”",
  "noteEditTo": "Ändra anteckningen till ”{0}”",
- "saveAnkiAbout": "Anki-korten får artikeln från den första ordboken som har ordet, i sökordningen.",
- "noteAdd": "Lägg till egen översättning eller anteckning"
+ "saveAnkiAbout": "Anki-korten får artikeln från den första ordboken som har ordet, i sökordningen."
 }

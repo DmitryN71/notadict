@@ -271,6 +271,9 @@
  "findShort": "Temukan",
  "copyShort": "Salin",
  "copyWordAny": "Salin kata",
+ "noteAdd": "Tambahkan terjemahan atau catatan sendiri",
+ "copyArticleShort": "Artikel",
+ "shareShort": "Kirim",
  "groupShort": "Grup",
  "tabNewShort": "Tab baru",
  "tabsAll": "Semua tab",
@@ -368,6 +371,5 @@
  "speakFrom": "Rekaman dari “{0}”",
  "noteAddTo": "Tambah catatan untuk “{0}”",
  "noteEditTo": "Ubah catatan untuk “{0}”",
- "saveAnkiAbout": "Kartu Anki berisi artikel dari kamus pertama yang memuat kata itu, sesuai urutan pencarian.",
- "noteAdd": "Tambahkan terjemahan atau catatan sendiri"
+ "saveAnkiAbout": "Kartu Anki berisi artikel dari kamus pertama yang memuat kata itu, sesuai urutan pencarian."
 }

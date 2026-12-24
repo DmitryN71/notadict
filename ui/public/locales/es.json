@@ -271,6 +271,9 @@
  "findShort": "Buscar",
  "copyShort": "Copiar",
  "copyWordAny": "Copiar la palabra",
+ "noteAdd": "Añadir su traducción o una nota",
+ "copyArticleShort": "Artículo",
+ "shareShort": "Enviar",
  "groupShort": "Grupo",
  "tabNewShort": "Pestaña",
  "tabsAll": "Todas las pestañas",
@@ -368,6 +371,5 @@
  "speakFrom": "Grabación de «{0}»",
  "noteAddTo": "Añadir una nota a «{0}»",
  "noteEditTo": "Editar la nota de «{0}»",
- "saveAnkiAbout": "Las tarjetas de Anki llevan el artículo del primer diccionario que tiene la palabra, en el orden de búsqueda.",
- "noteAdd": "Añadir su traducción o una nota"
+ "saveAnkiAbout": "Las tarjetas de Anki llevan el artículo del primer diccionario que tiene la palabra, en el orden de búsqueda."
 }

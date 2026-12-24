@@ -271,6 +271,9 @@
  "findShort": "Keresés",
  "copyShort": "Másolás",
  "copyWordAny": "Szó másolása",
+ "noteAdd": "Saját fordítás vagy jegyzet hozzáadása",
+ "copyArticleShort": "Szócikk",
+ "shareShort": "Küldés",
  "groupShort": "Csoport",
  "tabNewShort": "Új lap",
  "tabsAll": "Minden lap",
@@ -368,6 +371,5 @@
  "speakFrom": "Hangfelvétel innen: „{0}”",
  "noteAddTo": "Jegyzet hozzáadása: „{0}”",
  "noteEditTo": "Jegyzet szerkesztése: „{0}”",
- "saveAnkiAbout": "Az Anki-kártyákra az első olyan szótár szócikke kerül, amelyben megvan a szó, a keresés sorrendjében.",
- "noteAdd": "Saját fordítás vagy jegyzet hozzáadása"
+ "saveAnkiAbout": "Az Anki-kártyákra az első olyan szótár szócikke kerül, amelyben megvan a szó, a keresés sorrendjében."
 }

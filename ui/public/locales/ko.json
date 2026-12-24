@@ -271,6 +271,9 @@
  "findShort": "찾기",
  "copyShort": "복사",
  "copyWordAny": "단어 복사",
+ "noteAdd": "내 번역이나 메모 추가",
+ "copyArticleShort": "항목",
+ "shareShort": "보내기",
  "groupShort": "그룹",
  "tabNewShort": "새 탭",
  "tabsAll": "모든 탭",
@@ -368,6 +371,5 @@
  "speakFrom": "“{0}”의 녹음",
  "noteAddTo": "“{0}”에 메모 추가",
  "noteEditTo": "“{0}” 메모 편집",
- "saveAnkiAbout": "Anki 카드에는 검색 순서대로 그 단어가 있는 첫 번째 사전의 항목이 들어갑니다.",
- "noteAdd": "내 번역이나 메모 추가"
+ "saveAnkiAbout": "Anki 카드에는 검색 순서대로 그 단어가 있는 첫 번째 사전의 항목이 들어갑니다."
 }

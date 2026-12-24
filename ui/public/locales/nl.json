@@ -271,6 +271,9 @@
  "findShort": "Zoek",
  "copyShort": "Kopieer",
  "copyWordAny": "Woord kopiëren",
+ "noteAdd": "Eigen vertaling of notitie toevoegen",
+ "copyArticleShort": "Artikel",
+ "shareShort": "Delen",
  "groupShort": "Groep",
  "tabNewShort": "Tabblad",
  "tabsAll": "Alle tabbladen",
@@ -368,6 +371,5 @@
  "speakFrom": "Opname uit ‘{0}’",
  "noteAddTo": "Notitie bij ‘{0}’ toevoegen",
  "noteEditTo": "Notitie bij ‘{0}’ bewerken",
- "saveAnkiAbout": "Op Anki-kaarten komt het artikel uit het eerste woordenboek met het woord, in de volgorde van het zoeken.",
- "noteAdd": "Eigen vertaling of notitie toevoegen"
+ "saveAnkiAbout": "Op Anki-kaarten komt het artikel uit het eerste woordenboek met het woord, in de volgorde van het zoeken."
 }

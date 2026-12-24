@@ -271,6 +271,9 @@
  "findShort": "Najít",
  "copyShort": "Kopírovat",
  "copyWordAny": "Kopírovat slovo",
+ "noteAdd": "Přidat vlastní překlad nebo poznámku",
+ "copyArticleShort": "Heslo",
+ "shareShort": "Odeslat",
  "groupShort": "Skupina",
  "tabNewShort": "Karta",
  "tabsAll": "Všechny karty",
@@ -368,6 +371,5 @@
  "speakFrom": "Nahrávka z „{0}“",
  "noteAddTo": "Přidat poznámku k „{0}“",
  "noteEditTo": "Upravit poznámku k „{0}“",
- "saveAnkiAbout": "Na kartičky pro Anki se dostane heslo z prvního slovníku, který slovo obsahuje, v pořadí hledání.",
- "noteAdd": "Přidat vlastní překlad nebo poznámku"
+ "saveAnkiAbout": "Na kartičky pro Anki se dostane heslo z prvního slovníku, který slovo obsahuje, v pořadí hledání."
 }

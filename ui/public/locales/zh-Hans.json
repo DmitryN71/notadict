@@ -271,6 +271,9 @@
  "findShort": "查找",
  "copyShort": "复制",
  "copyWordAny": "复制单词",
+ "noteAdd": "添加自己的翻译或笔记",
+ "copyArticleShort": "词条",
+ "shareShort": "发送",
  "groupShort": "分组",
  "tabNewShort": "新标签",
  "tabsAll": "所有标签页",
@@ -368,6 +371,5 @@
  "speakFrom": "“{0}”的录音",
  "noteAddTo": "为“{0}”添加笔记",
  "noteEditTo": "编辑“{0}”的笔记",
- "saveAnkiAbout": "Anki 卡片采用第一部收录该词的词典中的词条，词典顺序与搜索时相同。",
- "noteAdd": "添加自己的翻译或笔记"
+ "saveAnkiAbout": "Anki 卡片采用第一部收录该词的词典中的词条，词典顺序与搜索时相同。"
 }

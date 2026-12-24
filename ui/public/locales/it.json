@@ -271,6 +271,9 @@
  "findShort": "Trova",
  "copyShort": "Copia",
  "copyWordAny": "Copia la parola",
+ "noteAdd": "Aggiungi una tua traduzione o nota",
+ "copyArticleShort": "Voce",
+ "shareShort": "Invia",
  "groupShort": "Gruppo",
  "tabNewShort": "Scheda",
  "tabsAll": "Tutte le schede",
@@ -368,6 +371,5 @@
  "speakFrom": "Registrazione da «{0}»",
  "noteAddTo": "Aggiungi una nota a «{0}»",
  "noteEditTo": "Modifica la nota di «{0}»",
- "saveAnkiAbout": "Le schede di Anki ricevono la voce dal primo dizionario che contiene la parola, nell’ordine di ricerca.",
- "noteAdd": "Aggiungi una tua traduzione o nota"
+ "saveAnkiAbout": "Le schede di Anki ricevono la voce dal primo dizionario che contiene la parola, nell’ordine di ricerca."
 }

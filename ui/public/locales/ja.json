@@ -271,6 +271,9 @@
  "findShort": "検索",
  "copyShort": "コピー",
  "copyWordAny": "単語をコピー",
+ "noteAdd": "自分の訳やメモを追加",
+ "copyArticleShort": "記事",
+ "shareShort": "送信",
  "groupShort": "グループ",
  "tabNewShort": "新規タブ",
  "tabsAll": "すべてのタブ",
@@ -368,6 +371,5 @@
  "speakFrom": "「{0}」の録音",
  "noteAddTo": "「{0}」にメモを追加",
  "noteEditTo": "「{0}」のメモを編集",
- "saveAnkiAbout": "Anki カードには、検索と同じ順番で、その単語が載っている最初の辞書の記事が入ります。",
- "noteAdd": "自分の訳やメモを追加"
+ "saveAnkiAbout": "Anki カードには、検索と同じ順番で、その単語が載っている最初の辞書の記事が入ります。"
 }

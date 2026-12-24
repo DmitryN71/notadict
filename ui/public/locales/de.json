@@ -271,6 +271,9 @@
  "findShort": "Finden",
  "copyShort": "Kopieren",
  "copyWordAny": "Wort kopieren",
+ "noteAdd": "Eigene Übersetzung oder Notiz hinzufügen",
+ "copyArticleShort": "Artikel",
+ "shareShort": "Senden",
  "groupShort": "Gruppe",
  "tabNewShort": "Neuer Tab",
  "tabsAll": "Alle Tabs",
@@ -368,6 +371,5 @@
  "speakFrom": "Aufnahme aus „{0}“",
  "noteAddTo": "Notiz zu „{0}“ hinzufügen",
  "noteEditTo": "Notiz zu „{0}“ bearbeiten",
- "saveAnkiAbout": "Auf die Anki-Karten kommt der Artikel aus dem ersten Wörterbuch, das das Wort enthält, in der Reihenfolge der Suche.",
- "noteAdd": "Eigene Übersetzung oder Notiz hinzufügen"
+ "saveAnkiAbout": "Auf die Anki-Karten kommt der Artikel aus dem ersten Wörterbuch, das das Wort enthält, in der Reihenfolge der Suche."
 }

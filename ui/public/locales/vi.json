@@ -271,6 +271,9 @@
  "findShort": "Tìm",
  "copyShort": "Sao chép",
  "copyWordAny": "Sao chép từ",
+ "noteAdd": "Thêm bản dịch hoặc ghi chú của bạn",
+ "copyArticleShort": "Mục từ",
+ "shareShort": "Gửi",
  "groupShort": "Nhóm",
  "tabNewShort": "Thẻ mới",
  "tabsAll": "Mọi thẻ",
@@ -368,6 +371,5 @@
  "speakFrom": "Bản ghi âm của “{0}”",
  "noteAddTo": "Thêm ghi chú cho “{0}”",
  "noteEditTo": "Sửa ghi chú của “{0}”",
- "saveAnkiAbout": "Thẻ Anki lấy mục từ của từ điển đầu tiên có từ đó, theo thứ tự tìm kiếm.",
- "noteAdd": "Thêm bản dịch hoặc ghi chú của bạn"
+ "saveAnkiAbout": "Thẻ Anki lấy mục từ của từ điển đầu tiên có từ đó, theo thứ tự tìm kiếm."
 }

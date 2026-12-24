@@ -47,7 +47,7 @@
         <p role="status">{t('setNothing')}</p>
       {/each}
     {:else if open}
-      <h1>{t(open.name)}</h1>
+      {#if wide}<h1>{t(open.name)}</h1>{/if}
       {#key open.id}<Options options={shownIn(open.id)} {host} />{/key}
     {/if}
   </div>

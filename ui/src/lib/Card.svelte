@@ -18,13 +18,16 @@
     | { type: 'found'; id: string; count: number }
     | { type: 'voice'; id: string; name: string };
 
-  let { id, name, word, dark, look, scale, colored, eager, finding, mark, open = $bindable(), onmessage, onsize }: {
+  let { id, name, word, dark, look, scale: common, zoom = 100, colored, eager, finding, mark, open = $bindable(), onmessage, onsize, onmenu }: {
     id: string;
     name: string;
+    /** Several are on lines of their own. */
     word: string;
     dark: boolean;
     look: Omit<Look, 'scale'>;
     scale: number;
+    /** Size of its text in percent of the common one. */
+    zoom?: number;
     /** A colour of its own for the heading. */
     colored: boolean;
     eager: boolean;
@@ -35,7 +38,10 @@
     open: boolean;
     onmessage: (m: FrameMessage) => void;
     onsize: () => void;
+    onmenu: () => void;
   } = $props();
+
+  let scale = $derived(Math.round((common * zoom) / 100));
 
   let card: HTMLElement;
   let frame = $state<HTMLIFrameElement>();
@@ -108,9 +114,10 @@
       if (m.text === finding || !m.count) onmessage({ type: 'found', id, count: m.count });
       if (mark >= 0) send({ type: 'mark', index: mark });
     }
+    else if (m.type === 'scale') onmessage({ type: 'scale', value: Math.min(300, Math.max(50, Math.round((m.value * 20) / zoom) * 5)) });
     else if (m.type === 'failed') error = m.text;
     else if (m.type === 'sound') void sound(m.name);
-    else if (m.type === 'lookup' || m.type === 'open' || m.type === 'select' || m.type === 'scale' || m.type === 'touch') onmessage(m);
+    else if (m.type === 'lookup' || m.type === 'open' || m.type === 'select' || m.type === 'touch') onmessage(m);
   }
 
   async function sound(file: string) {
@@ -126,12 +133,15 @@
 <svelte:window onmessage={receive} />
 
 <section bind:this={card} data-dict={id}>
-  <button class="head" style:background={colored ? `hsl(${hue}, ${dark ? '32%, 22%' : '62%, 88%'})` : null}
-    style:color={colored ? `hsl(${hue}, ${dark ? '50%, 80%' : '60%, 25%'})` : null} onclick={() => (open = !open)} aria-expanded={open}>
-    <DictIcon {id} {name} {dark} size={22} />
-    <b>{name}</b>
-    <i class={{ open }}><Icon name="down" /></i>
-  </button>
+  <div class="head" style:background={colored ? `hsl(${hue}, ${dark ? '32%, 22%' : '62%, 88%'})` : null}
+    style:color={colored ? `hsl(${hue}, ${dark ? '50%, 80%' : '60%, 25%'})` : null}>
+    <button class="fold" onclick={() => (open = !open)} aria-expanded={open}>
+      <DictIcon {id} {name} {dark} size={22} />
+      <b>{name}</b>
+      <i class={{ open }}><Icon name="down" /></i>
+    </button>
+    <button class="menu" aria-label={t('articleMenu', name)} aria-haspopup="dialog" onclick={onmenu}><Icon name="more" /></button>
+  </div>
   {#if error}<p class="error">{error}</p>{/if}
   {#if loaded}
     <div class={['body', { open }]} style:height={open ? `${height || 96}px` : '0'}>
@@ -155,17 +165,33 @@
   }
   .head {
     display: flex;
+    color: var(--accent);
+  }
+  .fold {
+    display: flex;
     align-items: center;
-    gap: 10px;
-    width: 100%;
-    min-height: 42px;
-    padding: 0 10px 0 14px;
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 4px 0 14px;
     text-align: left;
     font-size: 13px;
     font-weight: 600;
-    color: var(--accent);
+    color: inherit;
   }
-  .head b {
+  .menu {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 44px;
+    color: var(--dim);
+  }
+  .menu:active {
+    background: var(--soft);
+  }
+  .fold b {
+    margin-left: 10px;
     font-weight: inherit;
     flex: 1;
     overflow: hidden;

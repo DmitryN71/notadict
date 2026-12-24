@@ -39,7 +39,10 @@ export interface Folder {
 }
 export interface Found {
   word: string;
-  dicts: { id: string; name: string; format: string; word: string }[];
+  /** `words` have articles there: the word itself, then its base forms. `word` is the first of them. */
+  dicts: { id: string; name: string; format: string; word: string; words: string[] }[];
+  /** What this word is a form of, and which Hunspell dictionary says so. */
+  bases: { word: string; form: string }[];
   /** The phrase cut into pieces when it is in no dictionary. */
   parts: { text: string; word: string | null }[];
 }
@@ -71,7 +74,8 @@ interface Methods {
   text: [{ id: string; word: string }, string];
   headwords: [{ id: string; filter?: string; from?: number; limit?: number }, { words: string[]; next: number | null }];
   codes: [{}, string[]];
-  morphology: [{}, string[]];
+  /** Hunspell dictionaries; one without words could not be read. */
+  morphology: [{}, { path: string; words: number }[]];
   languages: [{ id: string; from?: string; to?: string }, Dict[]];
   files: [{ id: string }, string[]];
   warm: [{}, null];
