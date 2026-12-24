@@ -52,7 +52,6 @@
   e.preventDefault();
 }} />
 
-<h1>{t('review')}</h1>
 {#if word}
   <i class="bar"><i style:width={`${(at / queue.length) * 100}%`}></i></i>
   <section>
@@ -80,10 +79,6 @@
 {/if}
 
 <style>
-  h1 {
-    font-size: 26px;
-    margin: 10px 24px 14px;
-  }
   .bar {
     display: block;
     height: 4px;

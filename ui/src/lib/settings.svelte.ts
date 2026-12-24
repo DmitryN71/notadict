@@ -1,4 +1,6 @@
 // What the reader has chosen. Kept in the browser storage of the app itself.
+import type { ButtonId, Place } from './bars.svelte';
+
 export const load = <T,>(key: string, or: T): T => {
   try {
     return JSON.parse(localStorage.getItem(key) ?? '') ?? or;
@@ -15,6 +17,12 @@ export interface Group {
   dicts: string[];
   /** Where new favourites go while the group is in use. */
   folder?: string;
+}
+/** A bar arranged by the reader. */
+export interface Bar {
+  list: ButtonId[];
+  /** Which arrows the settings asked for when it was arranged. */
+  arrows: string;
 }
 export interface Site {
   name: string;
@@ -49,6 +57,10 @@ const defaults = {
   stats: true,
   hideBars: false,
   popupFull: false,
+  /** Bars the reader has arranged; the others are as they come. */
+  bars: {} as Partial<Record<Place, Bar>>,
+  /** Words under the buttons of an article. */
+  captions: true,
   historySize: 500,
   matches: 50,
   /** How many words may stand before the query in a phrase. */
