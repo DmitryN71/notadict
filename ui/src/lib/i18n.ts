@@ -3,7 +3,7 @@
 // not have yet is shown in English. See docs/TRANSLATING.md.
 import { follow, language } from './language.svelte';
 import { languages, system } from './languages';
-import { prefs } from './settings.svelte';
+import { prefs } from './settings.svelte.ts';
 
 const ru = {
   search: 'Поиск слова',

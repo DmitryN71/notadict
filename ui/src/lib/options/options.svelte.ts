@@ -6,7 +6,7 @@ import { native } from '../backend';
 import { t, type Key } from '../i18n';
 import { languages } from '../languages';
 import type { IconName } from '../Icon.svelte';
-import { prefs, type Prefs } from '../settings.svelte';
+import { prefs, type Prefs } from '../settings.svelte.ts';
 import SiteList from '../SiteList.svelte';
 import BarsLink from './BarsLink.svelte';
 import Backup from './Backup.svelte';

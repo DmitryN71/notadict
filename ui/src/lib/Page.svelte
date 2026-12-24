@@ -6,8 +6,8 @@
   import { muted } from './groups.svelte';
   import { arrow, t } from './i18n';
   import NoteCard from './NoteCard.svelte';
-  import type { WordPage } from './page.svelte';
-  import { closed, lookOf, prefs, store, type Look } from './settings.svelte';
+  import type { WordPage } from './page.svelte.ts';
+  import { closed, lookOf, prefs, store, type Look } from './settings.svelte.ts';
   import Sites from './Sites.svelte';
 
   let { page, active, dark, looks, finding, mark, onmessage, onmove, onopen, onall, onnote, onmenu, similar }: {

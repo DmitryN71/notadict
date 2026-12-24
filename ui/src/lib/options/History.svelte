@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../i18n';
-  import type { Host } from './options.svelte';
+  import type { Host } from './options.svelte.ts';
   let { host }: { host: Host } = $props();
 </script>
 

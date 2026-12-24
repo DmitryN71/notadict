@@ -3,7 +3,7 @@
   import { backend } from './backend';
   import { t } from './i18n';
   import Icon from './Icon.svelte';
-  import { prefs } from './settings.svelte';
+  import { prefs } from './settings.svelte.ts';
 
   let { word }: { word: string } = $props();
 </script>

@@ -1,7 +1,7 @@
 // The reader's own sets of dictionaries, and dictionaries silenced for a while.
 import type { Dict, Within } from './backend';
 import { languageName } from './lang';
-import { prefs, type Group } from './settings.svelte';
+import { prefs, type Group } from './settings.svelte.ts';
 
 /** Forgotten when the app is closed. */
 export const muted = $state({ ids: [] as string[] });

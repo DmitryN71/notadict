@@ -1,6 +1,6 @@
 <script lang="ts">
   // A text from another app or the clipboard: every word opens with a touch.
-  import { kept } from './favorites.svelte';
+  import { kept } from './favorites.svelte.ts';
   import { t } from './i18n';
   import { noteOf } from './notes.svelte';
 

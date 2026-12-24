@@ -4,7 +4,7 @@
   import { fit } from './fit';
   import { t } from './i18n';
   import Icon from './Icon.svelte';
-  import { prefs } from './settings.svelte';
+  import { prefs } from './settings.svelte.ts';
   import Sortable from './Sortable.svelte';
 
   let { place = $bindable() }: { place: Place } = $props();

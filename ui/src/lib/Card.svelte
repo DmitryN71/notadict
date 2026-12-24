@@ -5,7 +5,7 @@
   import DictIcon from './DictIcon.svelte';
   import { t } from './i18n';
   import Icon from './Icon.svelte';
-  import type { Look } from './settings.svelte';
+  import type { Look } from './settings.svelte.ts';
   import { play } from './sound';
 
   export type FrameMessage =

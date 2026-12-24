@@ -4,7 +4,7 @@
   import Icon from './Icon.svelte';
   import type { Tab } from './tabs';
 
-  import { prefs } from './settings.svelte';
+  import { prefs } from './settings.svelte.ts';
 
   let { tabs, tab, wide, onopen, onclose, onnew }: {
     tabs: Tab[];

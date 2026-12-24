@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { prefs } from './settings.svelte';
+  import { prefs } from './settings.svelte.ts';
   let { title = '', onclose, children }: { title?: string; onclose: () => void; children: Snippet } = $props();
   let sheet: HTMLElement;
   $effect(() => sheet.focus());

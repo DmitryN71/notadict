@@ -2,7 +2,7 @@
   import { t } from './i18n';
   import { language } from './language.svelte';
   import Icon from './Icon.svelte';
-  import { prefs, type Site } from './settings.svelte';
+  import { prefs, type Site } from './settings.svelte.ts';
 
   // Each language has its own, both Chinese scripts share one.
   let wiki = $derived(language.code.split('-')[0]);

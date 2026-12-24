@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../i18n';
-  import { prefs } from '../settings.svelte';
+  import { prefs } from '../settings.svelte.ts';
   import ThemeSwitch from './ThemeSwitch.svelte';
 
   let theme = $state<'light' | 'dark'>(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');

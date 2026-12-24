@@ -1,10 +1,10 @@
 <script lang="ts">
   import { backend, type Dict } from './backend';
-  import { addFolder, drop, favorites, take, toXml, type Folder } from './favorites.svelte';
+  import { addFolder, drop, favorites, take, toXml, type Folder } from './favorites.svelte.ts';
   import { count, t } from './i18n';
   import Icon from './Icon.svelte';
   import { within } from './groups.svelte';
-  import { prefs } from './settings.svelte';
+  import { prefs } from './settings.svelte.ts';
 
   import { newest, notes, takeTable, toTable } from './notes.svelte';
 

@@ -3,7 +3,7 @@
   import type { Dict } from './backend';
   import { t } from './i18n';
   import Icon from './Icon.svelte';
-  import { prefs, type Group } from './settings.svelte';
+  import { prefs, type Group } from './settings.svelte.ts';
 
   let { dicts, onchoose, onmanage }: { dicts: Dict[]; onchoose: (id: string) => void; onmanage: () => void } = $props();
   const size = (g: Group) => dicts.filter((d) => d.enabled && g.dicts.includes(d.id)).length;

@@ -10,7 +10,7 @@
   import DictIcon from './lib/DictIcon.svelte';
   import DictInfo from './lib/DictInfo.svelte';
   import Dicts from './lib/Dicts.svelte';
-  import { drop, favorites, keep, kept } from './lib/favorites.svelte';
+  import { drop, favorites, keep, kept } from './lib/favorites.svelte.ts';
   import Favorites from './lib/Favorites.svelte';
   import { fit } from './lib/fit';
   import Grip from './lib/Grip.svelte';
@@ -24,16 +24,16 @@
   import { learnNames } from './lib/lang';
   import NoteEdit from './lib/NoteEdit.svelte';
   import { noted, noteOf } from './lib/notes.svelte';
-  import { asked, parts, type PartId } from './lib/options/options.svelte';
+  import { asked, parts, type PartId } from './lib/options/options.svelte.ts';
   import Page from './lib/Page.svelte';
-  import { WordPage } from './lib/page.svelte';
+  import { WordPage } from './lib/page.svelte.ts';
   import Progress from './lib/Progress.svelte';
   import Reading from './lib/Reading.svelte';
   import Review from './lib/Review.svelte';
   import { due } from './lib/learn.svelte';
   import Settings from './lib/Settings.svelte';
   import Sheet from './lib/Sheet.svelte';
-  import { load, look, paint, prefs, store } from './lib/settings.svelte';
+  import { load, look, paint, prefs, store } from './lib/settings.svelte.ts';
   import { play } from './lib/sound';
   import { countDict, countWord } from './lib/stats.svelte';
   import TabCards from './lib/TabCards.svelte';

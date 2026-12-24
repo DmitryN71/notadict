@@ -2,7 +2,7 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 // Left out of app builds, see vite.config.ts.
 import { browser } from '#browser';
-import type { Look } from './settings.svelte';
+import type { Look } from './settings.svelte.ts';
 
 export interface Dict {
   id: string;

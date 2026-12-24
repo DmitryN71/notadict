@@ -2,7 +2,7 @@
   import { backend } from '../backend';
   import { pack, unpack } from '../backup';
   import { t } from '../i18n';
-  import type { Host } from './options.svelte';
+  import type { Host } from './options.svelte.ts';
   let { host }: { host: Host } = $props();
 
   let picker: HTMLInputElement;
