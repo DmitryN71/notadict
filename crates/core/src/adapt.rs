@@ -532,7 +532,7 @@ mod tests {
         let line = "<svg fill=\"none\" stroke=\"currentColor\"><path/></svg>";
         assert_eq!(svg(line, false), line);
         assert_eq!(svg(line, true), "<svg color=\"#dedede\" fill=\"none\" stroke=\"currentColor\"><path/></svg>");
-        assert_eq!(data_svg("data:image/svg+xml,%3Csvg%3E%3C/svg%3E").unwrap(), format!("data:image/svg+xml;base64,{}", STANDARD.encode("<svg fill=\"#dedede\"></svg>")));
+        assert_eq!(data_picture("data:image/svg+xml,%3Csvg%3E%3C/svg%3E").unwrap(), format!("data:image/svg+xml;base64,{}", STANDARD.encode("<svg fill=\"#dedede\"></svg>")));
     }
     #[test]
     fn themes_and_encodings() {

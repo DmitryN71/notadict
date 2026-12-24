@@ -41,8 +41,10 @@ fn png(data: &[u8]) -> Option<Picture> {
     let mut reader = decoder.read_info().ok()?;
     let info = reader.info();
     let (width, height) = (info.width as usize, info.height as usize);
-    // Only the first picture of an animation would be left.
-    if info.animation_control.is_some() {
+    // Only the first picture of an animation would be left. Without
+    // transparency it is no drawing on a clear background, and need not be read.
+    let clear = info.trns.is_some() || matches!(info.color_type, png::ColorType::Rgba | png::ColorType::GrayscaleAlpha);
+    if info.animation_control.is_some() || !clear {
         return None;
     }
     sane(width, height)?;
