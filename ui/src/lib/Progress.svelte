@@ -3,12 +3,13 @@
   import { backend, type Dict } from './backend';
   import { keep, kept } from './favorites.svelte';
   import { count, locale, t } from './i18n';
+  import DictIcon from './DictIcon.svelte';
   import Icon from './Icon.svelte';
   import { prefs } from './settings.svelte';
   import { due } from './learn.svelte';
   import { clearStats, dayOf, daysAgo, stats, statsCsv, streak } from './stats.svelte';
 
-  let { dicts, onopen, onreview, onsay }: { dicts: Dict[]; onreview: () => void; onopen: (word: string, e?: Event) => void; onsay: (text: string) => void } = $props();
+  let { dicts, dark, onopen, onreview, onsay }: { dicts: Dict[]; dark: boolean; onreview: () => void; onopen: (word: string, e?: Event) => void; onsay: (text: string) => void } = $props();
 
   const WEEKS = 16;
   let s = $derived(stats.now);
@@ -80,7 +81,13 @@
     <h2>{t('progressDicts')}</h2>
     <section class="used">
       {#each used as d (d.id)}
-        <p><span>{d.name}</span><small>{s.dicts[d.id].toLocaleString()}</small><i style:width={`${(s.dicts[d.id] / s.dicts[used[0].id]) * 100}%`}></i></p>
+        <div class="dict">
+          <DictIcon id={d.id} name={d.name} {dark} ready={d.state === 'ready'} />
+          <div>
+            <p><span>{d.name}</span><small>{count('times', s.dicts[d.id])}</small></p>
+            <div class="track"><i style:width={`${(s.dicts[d.id] / s.dicts[used[0].id]) * 100}%`}></i></div>
+          </div>
+        </div>
       {/each}
     </section>
   {/if}
@@ -172,7 +179,7 @@
   }
   .months {
     position: relative;
-    height: 18px;
+    height: 1.5em;
     font-size: 12px;
     color: var(--dim);
   }
@@ -278,32 +285,48 @@
     opacity: 1;
   }
   .used {
-    padding: 6px 16px 14px;
+    padding: 4px 16px;
+  }
+  .dict {
+    display: flex;
+    align-items: center;
+    padding: 10px 0;
+  }
+  .dict > div {
+    flex: 1;
+    min-width: 0;
+    margin-left: 12px;
   }
   .used p {
     display: flex;
-    flex-wrap: wrap;
-    margin: 10px 0 0;
-    font-size: 14px;
+    align-items: baseline;
+    margin: 0 0 6px;
+    font-size: 15px;
+    line-height: 1.3;
   }
+  /* Long names take up to three lines, the rest is cut. */
   .used span {
     flex: 1;
     min-width: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    word-break: break-word;
   }
-  .used i {
-    flex: none;
+  .track {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--soft);
+    overflow: hidden;
+  }
+  .track i {
     display: block;
-    height: 5px;
-    margin-top: 5px;
+    height: 100%;
+    min-width: 6px;
     border-radius: 3px;
     background: var(--accent);
-  }
-  .used p::after {
-    content: '';
-    flex: 1 0 0;
   }
   .tools {
     display: flex;

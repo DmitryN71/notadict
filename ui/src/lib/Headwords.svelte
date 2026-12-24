@@ -52,7 +52,6 @@
   }
 </script>
 
-<h1>{dict.name}</h1>
 <div class="tools">
   <input bind:value={filter} type="text" placeholder={t('filter')} aria-label={t('filter')} autocomplete="off" autocapitalize="off" spellcheck="false" />
   <button class="plain" disabled={saving || !words.length} onclick={save}>{t('save')}</button>
@@ -62,11 +61,6 @@
 <div bind:this={end}></div>
 
 <style>
-  h1 {
-    font-size: 22px;
-    margin: 10px 24px 12px;
-    overflow-wrap: anywhere;
-  }
   .tools {
     position: sticky;
     top: 0;
