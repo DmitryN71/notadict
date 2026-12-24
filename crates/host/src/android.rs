@@ -114,7 +114,7 @@ impl<R: Runtime> Host<R> {
         Ok(self.run_in::<Picked>(w, "save", json!({ "name": name, "text": text }))?.picked)
     }
 
-    /// `{ query?, popup }`
+    /// `{ query?, popup, side? }`
     pub fn take_query(&self, w: &WebviewWindow<R>) -> Result<Value, String> {
         self.run_in(w, "takeQuery", json!({}))
     }
@@ -126,6 +126,11 @@ impl<R: Runtime> Host<R> {
     /// Whether words from other apps open on the whole screen.
     pub fn popup_full(&self, full: bool) -> Result<(), String> {
         self.run::<Value>("popupFull", json!({ "full": full })).map(drop)
+    }
+
+    /// Moves the popup to the top or to the bottom of the screen.
+    pub fn dock(&self, w: &WebviewWindow<R>, top: bool, smooth: bool) -> Result<(), String> {
+        self.run_in::<Value>(w, "dock", json!({ "top": top, "smooth": smooth })).map(drop)
     }
 
     /// Whether the volume keys turn pages.
