@@ -331,7 +331,7 @@ class HostPlugin(private val first: Activity) : Plugin(first) {
     fun languageNames(invoke: Invoke) {
         val args = invoke.parseArgs(NamesArgs::class.java)
         val names = JSObject()
-        for (code in args.codes) names.put(code, Locale(code).getDisplayLanguage(Locale(args.lang)))
+        for (code in args.codes) names.put(code, Locale(code).getDisplayLanguage(Locale.forLanguageTag(args.lang)))
         invoke.resolve(names)
     }
 

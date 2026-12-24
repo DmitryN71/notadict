@@ -1,7 +1,7 @@
 <script lang="ts">
   // Everything about one dictionary.
   import { backend, type Dict } from './backend';
-  import { formatName, t } from './i18n';
+  import { formatName, number, t } from './i18n';
   import { languageName } from './lang';
 
   let { dict, onchange, onreindex, onremove, onwords, onbuild, building }: {
@@ -26,7 +26,7 @@
 
 <dl>
   <dt>{t('infoFormat')}</dt><dd>{formatName(dict.format) || '?'}, {size(dict.size)}</dd>
-  {#if dict.state === 'ready'}<dt>{t('infoWords')}</dt><dd>{dict.words.toLocaleString()}</dd>{/if}
+  {#if dict.state === 'ready'}<dt>{t('infoWords')}</dt><dd>{number(dict.words)}</dd>{/if}
   <dt>{t('infoFile')}</dt><dd>{dict.path}</dd>
   {#if dict.error}<dt>{t('infoError')}</dt><dd class="bad">{dict.error}</dd>{/if}
 </dl>

@@ -2,7 +2,7 @@
   // What was looked up, by days, words and dictionaries.
   import { backend, type Dict } from './backend';
   import { keep, kept } from './favorites.svelte';
-  import { count, locale, t } from './i18n';
+  import { count, date, number, t } from './i18n';
   import Icon from './Icon.svelte';
   import { prefs } from './settings.svelte';
   import { due } from './learn.svelte';
@@ -22,8 +22,8 @@
   const looked = (d: Date) => s.days[dayOf(d)]?.[0] ?? 0;
   let most = $derived(Math.max(4, ...grid.map(looked)));
   const shade = (n: number) => (n ? 0.25 + 0.75 * Math.sqrt(n / most) : 0);
-  const long = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' });
-  const months = new Intl.DateTimeFormat(locale, { month: 'short' });
+  const long = (d: Date) => date(d, { day: 'numeric', month: 'long' });
+  const month = (d: Date) => date(d, { month: 'short' });
   let ofDay = $derived(Object.keys(s.words).filter((w) => s.words[w][1] === chosen || s.words[w][2] === chosen).reverse());
   let hard = $derived(Object.entries(s.words).filter((w) => w[1][0] >= 3).sort((a, b) => b[1][0] - a[1][0] || b[1][2] - a[1][2]).slice(0, 12));
   let used = $derived(dicts.filter((d) => s.dicts[d.id]).sort((a, b) => s.dicts[b.id] - s.dicts[a.id]).slice(0, 8));
@@ -44,24 +44,24 @@
   <p class="empty">{t(prefs.stats ? 'progressEmpty' : 'progressOff')}</p>
 {:else}
   <div class="numbers">
-    <p><b>{(s.days[today]?.[0] ?? 0).toLocaleString()}</b>{t('progressToday')}</p>
-    <p><b>{sum(7, 0).toLocaleString()}</b>{t('progressWeek')}</p>
-    <p><b>{streak(s).toLocaleString()}</b>{t('progressStreak')}</p>
-    <p><b>{Object.keys(s.words).length.toLocaleString()}</b>{t('progressAll')}</p>
+    <p><b>{number(s.days[today]?.[0] ?? 0)}</b>{t('progressToday')}</p>
+    <p><b>{number(sum(7, 0))}</b>{t('progressWeek')}</p>
+    <p><b>{number(streak(s))}</b>{t('progressStreak')}</p>
+    <p><b>{number(Object.keys(s.words).length)}</b>{t('progressAll')}</p>
   </div>
 
   <section class="calendar">
-    <div class="months">{#each grid as d, i (i)}{#if i % 7 === 0 && d.getDate() <= 7}<span style:left={`${(i / 7 / WEEKS) * 100}%`}>{months.format(d)}</span>{/if}{/each}</div>
+    <div class="months">{#each grid as d, i (i)}{#if i % 7 === 0 && d.getDate() <= 7}<span style:margin-inline-start={`${(i / 7 / WEEKS) * 100}%`}>{month(d)}</span>{/if}{/each}</div>
     <div class="grid">
       {#each Array(WEEKS) as _, w (w)}
         <div class="week">
           {#each grid.slice(w * 7, w * 7 + 7) as d (dayOf(d))}
-            <button class={{ on: chosen === dayOf(d) }} disabled={dayOf(d) > today} aria-label={`${long.format(d)}: ${count('words', looked(d))}`} onclick={() => (chosen = dayOf(d))}><i style:opacity={shade(looked(d))}></i></button>
+            <button class={{ on: chosen === dayOf(d) }} disabled={dayOf(d) > today} aria-label={`${long(d)}: ${count('words', looked(d))}`} onclick={() => (chosen = dayOf(d))}><i style:opacity={shade(looked(d))}></i></button>
           {/each}
         </div>
       {/each}
     </div>
-    <p class="day"><b>{chosen === today ? t('today') : long.format(grid.find((d) => dayOf(d) === chosen))}</b> {count('words', s.days[chosen]?.[0] ?? 0)}{#if s.days[chosen]?.[1]}, {t('progressNew', s.days[chosen][1].toLocaleString())}{/if}</p>
+    <p class="day"><b>{chosen === today ? t('today') : long(grid.find((d) => dayOf(d) === chosen)!)}</b> {count('words', s.days[chosen]?.[0] ?? 0)}{#if s.days[chosen]?.[1]}, {t('progressNew', number(s.days[chosen][1]))}{/if}</p>
     {#if ofDay.length}<div class="pieces">{#each ofDay.slice(0, 40) as w (w)}<button onclick={(e) => onopen(w, e)}>{w}</button>{/each}</div>{/if}
   </section>
 
@@ -80,7 +80,7 @@
     <h2>{t('progressDicts')}</h2>
     <section class="used">
       {#each used as d (d.id)}
-        <p><span>{d.name}</span><small>{s.dicts[d.id].toLocaleString()}</small><i style:width={`${(s.dicts[d.id] / s.dicts[used[0].id]) * 100}%`}></i></p>
+        <p><span>{d.name}</span><small>{number(s.dicts[d.id])}</small><i style:width={`${(s.dicts[d.id] / s.dicts[used[0].id]) * 100}%`}></i></p>
       {/each}
     </section>
   {/if}

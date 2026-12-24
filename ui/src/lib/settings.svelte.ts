@@ -26,6 +26,8 @@ export interface Palette {
   accent?: string;
 }
 const defaults = {
+  /** Of the interface, see languages.ts; empty for the language of the system. */
+  lang: '',
   theme: '' as 'light' | 'dark' | '',
   scale: 100,
   condensed: false,

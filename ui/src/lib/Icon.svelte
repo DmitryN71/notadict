@@ -39,6 +39,8 @@
     share: 'M12 15V4M8 7.500 12 4l4 3.500M6 11.500V20h12v-8.500',
     trash: 'M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13',
   };
+  /** Arrows of a direction, which turn over where people read from right to left. */
+  const sided = ['back', 'forward', 'undo', 'redo', 'list'];
   export type IconName = keyof typeof paths;
 </script>
 
@@ -46,7 +48,7 @@
   let { name }: { name: IconName } = $props();
 </script>
 
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>
+<svg class={{ sided: sided.includes(name) }} viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>
 
 <style>
   svg {
@@ -59,5 +61,8 @@
     stroke-linejoin: round;
     display: block;
     flex: none;
+  }
+  :global([dir='rtl']) .sided {
+    transform: scaleX(-1);
   }
 </style>

@@ -1,6 +1,13 @@
+// Texts of the interface. A new one is added here, in both `ru` and `en`; the
+// other languages are files in ui/public/locales, and a text that a file does
+// not have yet is shown in English. See docs/TRANSLATING.md.
+import { follow, language } from './language.svelte';
+import { languages, system } from './languages';
+import { prefs } from './settings.svelte';
+
 const ru = {
   search: 'Поиск слова',
-  startApp: 'Введите слово или выделите его в другом приложении и выберите ' + __APP_NAME__ + ' в меню',
+  startApp: 'Введите слово или выделите его в другом приложении и выберите {app} в меню',
   startWeb: 'Введите слово. Во время чтения статьи можно выделить любое другое и найти его.',
   recent: 'Недавние',
   clear: 'Очистить',
@@ -109,6 +116,8 @@ const ru = {
   shareArticle: 'Отправить статью в Anki или другое приложение',
   saveAnki: 'Сохранить карточки для Anki',
   sites: 'Сайты',
+  wiktionary: 'Викисловарь',
+  wikipedia: 'Википедия',
   siteName: 'Название',
   siteUrl: 'Адрес',
   siteAbout: 'Вместо слова в адресе напишите %GDWORD%. Кнопки сайтов появятся под статьями, страница откроется в браузере.',
@@ -118,6 +127,8 @@ const ru = {
   langFrom: 'С какого',
   langTo: 'На какой',
   langOwn: 'Вернуть языки словаря: {0}',
+  setLanguage: 'Язык',
+  languageSystem: 'как в системе',
   setDeep: 'Искать внутри фраз',
   setDeepAbout: 'Сколько слов может стоять перед искомым. При 1 по запросу «word» найдётся «the word».',
   inPhrases: 'Внутри фраз',
@@ -260,10 +271,11 @@ const ru = {
   backupLoad: 'Загрузить',
   backupAsk: 'Заменить нынешние настройки, избранное, заметки и статистику теми, что в файле?',
   backupBad: 'Это не резервная копия',
+  oldWebView: 'Для работы нужен более новый компонент «Android System WebView». Обновите его в магазине приложений и откройте словарь снова.',
 };
 const en: typeof ru = {
   search: 'Look up a word',
-  startApp: 'Type a word, or select one in another app and choose ' + __APP_NAME__ + ' from the menu',
+  startApp: 'Type a word, or select one in another app and choose {app} from the menu',
   startWeb: 'Type a word. While reading an article, you can select any other word to look it up.',
   recent: 'Recent',
   clear: 'Clear',
@@ -372,6 +384,8 @@ const en: typeof ru = {
   shareArticle: 'Send the article to Anki or another app',
   saveAnki: 'Save cards for Anki',
   sites: 'Sites',
+  wiktionary: 'Wiktionary',
+  wikipedia: 'Wikipedia',
   siteName: 'Name',
   siteUrl: 'Address',
   siteAbout: 'Write %GDWORD% where the word goes. Buttons of sites appear under articles, pages open in the browser.',
@@ -381,6 +395,8 @@ const en: typeof ru = {
   langFrom: 'From',
   langTo: 'To',
   langOwn: 'Back to the dictionary’s own: {0}',
+  setLanguage: 'Language',
+  languageSystem: 'same as system',
   setDeep: 'Search inside phrases',
   setDeepAbout: 'How many words may come before yours. With 1, “word” also finds “the word”.',
   inPhrases: 'Inside phrases',
@@ -523,25 +539,50 @@ const en: typeof ru = {
   backupLoad: 'Load',
   backupAsk: 'Replace the present settings, favourites, notes and statistics with those in the file?',
   backupBad: 'This is not a backup',
+  // Shown by index.html, before anything else can work.
+  oldWebView: 'This app needs a newer “Android System WebView”. Update it in your app store, then open the dictionary again.',
 };
 
-const table = /^(ru|uk|be|kk)/.test(navigator.language) ? ru : en;
-export const locale = table === ru ? 'ru' : 'en';
-document.documentElement.lang = locale;
-
 export type Key = keyof typeof ru;
-export const t = (key: Key, arg = '') => table[key].replace('{0}', () => arg);
+type Table = Partial<Record<Key, string>>;
+
+let asked = '';
+/** Changes the language: texts on the screen follow at once. */
+async function use(next: string) {
+  asked = next;
+  const own: Table | undefined = { ru, en }[next];
+  // English is better than nothing when the file cannot be read.
+  const table: Table = own ?? (await fetch(`./locales/${next}.json`).then((r) => r.json()).catch(() => en));
+  // Another one may have been chosen meanwhile.
+  if (asked !== next) return;
+  language.set(next, table);
+  document.documentElement.lang = next;
+  document.documentElement.dir = language.rtl ? 'rtl' : 'ltr';
+}
+const wanted = () => (languages.some((l) => l.code === prefs.lang) ? prefs.lang : system());
+/** The app starts when its texts are there. */
+export const ready = use(wanted());
+follow(() => {
+  const next = wanted();
+  if (next !== asked) void use(next);
+});
+
+const text = (key: Key) => ((language.table as Table)[key] ?? en[key]).replace('{app}', __APP_NAME__);
+/** What is put into a text keeps its own direction: an English word in an Arabic sentence. */
+const put = (text: string, arg: string) => text.replace('{0}', () => (language.rtl && arg ? `\u2068${arg}\u2069` : arg));
+
+export const t = (key: Key, arg = '') => put(text(key), arg);
 /** A dictionary format as people call it. */
 export const formatName = (format: string) => (format === 'Sounds' || format === 'ZIP' ? t('formatSounds') : format);
 
-/** Which form goes with a number. Old WebViews have no Intl.PluralRules. */
-function form(n: number) {
-  if (locale === 'en') return n === 1 ? 0 : 1;
-  const one = n % 10, two = n % 100;
-  return one === 1 && two !== 11 ? 0 : one >= 2 && one <= 4 && (two < 12 || two > 14) ? 1 : 2;
-}
+/** A number as it is written in the language, always with the digits 0 to 9. */
+export const number = (n: number) => n.toLocaleString(`${language.code}-u-nu-latn`);
+/** A date, with the same digits. */
+export const date = (d: Date, how: Intl.DateTimeFormatOptions) => d.toLocaleDateString(`${language.code}-u-nu-latn`, how);
 /** Text with a form for each kind of number: "one|few|many". */
 export function count(key: Key, n: number) {
-  const forms = table[key].split('|');
-  return forms[Math.min(form(n), forms.length - 1)].replace('{0}', n.toLocaleString());
+  const own = (language.table as Table)[key];
+  const forms = (own ?? en[key]).split('|');
+  const form = own ? language.form(n) : +(n !== 1);
+  return put(forms[Math.min(form, forms.length - 1)], number(n));
 }

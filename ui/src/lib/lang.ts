@@ -1,19 +1,31 @@
 import { backend } from './backend';
 import { t } from './i18n';
+import { follow, language } from './language.svelte';
 
-// Came with WebView 81.
-const names = Intl.DisplayNames ? new Intl.DisplayNames([document.documentElement.lang], { type: 'language' }) : undefined;
+let names: Intl.DisplayNames | undefined;
+let namesIn = '';
+/** Came with WebView 81. */
+function browserNames() {
+  if (namesIn !== language.code && Intl.DisplayNames) names = new Intl.DisplayNames([(namesIn = language.code)], { type: 'language' });
+  return names;
+}
 
-let known: Record<string, string> = {};
+let started = false;
 /** WebViews of some systems come without names of languages. */
 export async function learnNames() {
-  if (names && names.of('en') !== 'en') return;
-  known = await backend.languageNames(await backend.call('codes', {}), document.documentElement.lang);
+  started = true;
+  const code = language.code;
+  if (browserNames() && browserNames()!.of('en') !== 'en') return;
+  const known = await backend.languageNames(await backend.call('codes', {}), code);
+  if (code === language.code) language.names = known;
 }
+follow(() => {
+  if (language.code && started) void learnNames().catch(() => {});
+});
 
 export function languageName(code: string) {
   if (!code) return t('langUnknown');
-  const n = known[code] ?? names?.of(code) ?? code;
+  const n = language.names[code] ?? browserNames()?.of(code) ?? code;
   return n[0].toUpperCase() + n.slice(1);
 }
 export const pairName = (from: string, to: string, any = t('langAny')) =>
