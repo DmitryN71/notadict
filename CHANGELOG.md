@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
 
 **Before the update**
 - The identifier of the app is now `io.github.teith.notadict`. Android takes it for another app, so it is installed next to 0.5 and starts empty. To move: in the old app "Settings → History and data → Backup → Save", in the new one choose the same folder with dictionaries and load the file there. Then the old app can be removed. Groups and the order of dictionaries stay if the folder is the same.
@@ -8,6 +8,8 @@
 **Fixed**
 - Android saved backups and tables as `.json.txt` and `.csv.txt`, and might not let such a backup be chosen for loading. The names are right now, and any file can be chosen.
 - Loading a backup or favourites did nothing on Android with an old WebView.
+- The star of favourites and the bottom bar no longer blink on the way to a tab that is not loaded yet.
+- The window over Moon+ Reader takes the place that the reader leaves for it.
 
 ## 0.5.0
 

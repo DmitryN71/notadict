@@ -193,6 +193,8 @@
   let page = $derived(now && pages.find((p) => p.tab === tab && p.word === now.word));
   let found = $derived(page?.found);
   let reading = $derived(screen.at === 'word' && !!found?.dicts.length);
+  /** Its articles are on the way: buttons look as if they were here, or the bars would blink. */
+  let coming = $derived(screen.at === 'word' && !!now && !found);
   /** Other colours or dictionaries: pages that nobody sees are not worth keeping. */
   const forgetHidden = () => (pages = pages.filter((p) => p === page));
   $effect(() => {
@@ -720,28 +722,30 @@
     caption?: string;
   }
   function act(id: ButtonId): Act {
-    const word = found?.word ?? '';
+    const word = found?.word ?? now?.word ?? '';
+    const off = !reading && !coming;
+    const then = (run: () => unknown) => () => void (reading && run());
     switch (id) {
       case 'search': return { run: type };
-      case 'toc': return { run: () => raise('toc'), off: !reading && !muted.ids.length };
-      case 'speak': return { run: speak, off: !reading };
+      case 'toc': return { run: () => (coming ? undefined : raise('toc')), off: off && !muted.ids.length };
+      case 'speak': return { run: then(speak), off };
       case 'prev': case 'next': {
         const to = (id === 'prev' ? now?.back : now?.next)?.slice(-1)[0]?.word;
         return { run: () => walk(id === 'prev' ? -1 : 1), off: !to, caption: to, label: to && t(id === 'prev' ? 'wordBackTo' : 'wordForwardTo', to) };
       }
-      case 'star': return { run: star, off: !reading, on: reading && kept(word) };
-      case 'note': return { run: () => note(word), off: !found, label: found && t(noteOf(word) ? 'noteEditTo' : 'noteAddTo', word) };
-      case 'find': return { run: () => raise('find'), off: !reading };
-      case 'copy': return { run: () => void copy(), off: !reading, label: reading ? t('copyWord', word) : undefined };
-      case 'copyArticle': return { run: () => choice(false), off: !reading || !articles.length, label: one ? t('copyArticleOf', one) : undefined };
-      case 'share': return { run: () => choice(true), off: !reading || !articles.length, label: one ? t('shareArticleOf', one) : undefined };
+      case 'star': return { run: star, off, on: !off && kept(word) };
+      case 'note': return { run: () => note(word), off: !found && !coming, label: !word ? undefined : t(noteOf(word) ? 'noteEditTo' : 'noteAddTo', word) };
+      case 'find': return { run: then(() => raise('find')), off };
+      case 'copy': return { run: then(copy), off, label: !off ? t('copyWord', word) : undefined };
+      case 'copyArticle': return { run: then(() => choice(false)), off: off || (reading && !articles.length), label: one ? t('copyArticleOf', one) : undefined };
+      case 'share': return { run: then(() => choice(true)), off: off || (reading && !articles.length), label: one ? t('shareArticleOf', one) : undefined };
       case 'groups': return { run: () => raise('groups'), on: !!prefs.group || !!muted.ids.length };
       case 'newTab': return { run: newTab };
       case 'tabs': return { run: showTabs, off: !tabs.length };
       case 'pageDown': return { run: () => leaf(1) };
       case 'pageUp': return { run: () => leaf(-1) };
-      case 'nextDict': return { run: () => page?.view?.turn(1), off: !reading };
-      case 'prevDict': return { run: () => page?.view?.turn(-1), off: !reading };
+      case 'nextDict': return { run: () => page?.view?.turn(1), off };
+      case 'prevDict': return { run: () => page?.view?.turn(-1), off };
       case 'smaller': return { run: () => (prefs.scale -= 10), off: prefs.scale <= 50 };
       case 'bigger': return { run: () => (prefs.scale += 10), off: prefs.scale >= 300 };
       case 'theme': return { run: flip };
@@ -855,7 +859,7 @@
         {#if screen.at === 'word'}
           {#each fitting('top') as id (id)}
             {#if id === 'groups'}{@render groupName()}
-            {:else if reading || id !== 'star'}
+            {:else if reading || coming || id !== 'star'}
               {const a = $derived(act(id))}
               <button type="button" class={['icon', id, { on: a.on }]} aria-label={a.label ?? t(buttons[id][1])} aria-pressed={id === 'star' ? !!a.on : undefined} disabled={a.off} onclick={a.run}>{@render picture(id)}</button>
             {/if}
@@ -863,7 +867,7 @@
         {:else if choosable}{@render groupName()}{/if}
         {#if popup && screen.at === 'word'}
           <button type="button" class="icon" aria-label={t('openApp')} onclick={() => backend.openMain(query)}><Icon name="expand" /></button>
-        {:else if screen.at === 'word' && reading && !wide}
+        {:else if screen.at === 'word' && (reading || coming) && !wide}
           <!-- A tap on the word selects it, so there is no need to clear it. -->
         {:else if query}
           <button type="button" class="icon" aria-label={t('clear')} onclick={() => { query = ''; input?.focus(); void suggest(); }}><Icon name="close" /></button>
