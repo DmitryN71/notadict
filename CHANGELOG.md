@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - Search in the text of articles is a switch under the search field, "Words" and "In articles", and has a place in the settings. The screen explains quotes and the asterisk with examples to tap.
+- Bars are arranged on a model of the screen, where each one is seen in its place.
+- Captions are under all buttons of the bars or under none.
+- Arrows for turning pages stand at the sides of the screen and have a setting of their own. The e-reader mode no longer adds buttons.
 
 ## 0.5.1
 
