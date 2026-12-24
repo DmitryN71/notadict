@@ -24,7 +24,8 @@
   <span class="about"><small>{t('backupAbout')}</small></span>
   <button class="act" onclick={saveAll}>{t('save')}</button>
   <button class="act" onclick={() => picker.click()}>{t('backupLoad')}</button>
-  <input bind:this={picker} type="file" accept=".json,application/json" hidden onchange={loadAll} />
+  <!-- Any file: Android has given such copies other types and names, like .json.txt. -->
+  <input bind:this={picker} type="file" hidden onchange={loadAll} />
 </div>
 
 <style>

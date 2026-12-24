@@ -1,4 +1,4 @@
-package io.github.teith.lutradict
+package io.github.teith.notadict
 
 import android.content.Intent
 import android.os.Bundle

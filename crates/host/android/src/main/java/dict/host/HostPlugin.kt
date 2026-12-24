@@ -13,6 +13,7 @@ import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.speech.tts.TextToSpeech
+import android.webkit.MimeTypeMap
 import androidx.activity.result.ActivityResult
 import androidx.core.view.WindowCompat
 import app.tauri.annotation.ActivityCallback
@@ -356,11 +357,13 @@ class HostPlugin(private val first: Activity) : Plugin(first) {
 
     @Command
     fun save(invoke: Invoke) {
+        val name = invoke.parseArgs(SaveArgs::class.java).name
+        // The type has to be the one the system itself gives to the extension, or it adds another one to the name.
+        val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.').lowercase())
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
-            // Otherwise the system adds .txt to the name.
-            .setType(if (invoke.parseArgs(SaveArgs::class.java).name.endsWith(".xml")) "text/xml" else "text/plain")
-            .putExtra(Intent.EXTRA_TITLE, invoke.parseArgs(SaveArgs::class.java).name)
+            .setType(type ?: "application/octet-stream")
+            .putExtra(Intent.EXTRA_TITLE, name)
         startActivityForResult(invoke, intent, "placeChosen")
     }
 

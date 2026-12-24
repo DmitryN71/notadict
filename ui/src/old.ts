@@ -9,6 +9,12 @@ if (!String.prototype.replaceAll) {
     return typeof from === 'string' ? this.split(from).join(typeof to === 'function' ? to(from) : to) : this.replace(from, to);
   };
 }
+// Before 76. Backups and favourites are read with it.
+if (!Blob.prototype.text) {
+  Blob.prototype.text = function () {
+    return new Response(this).text();
+  };
+}
 // Before 84 `gap` works in grids only; app.css has margins for that case.
 const row = document.createElement('div');
 row.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute';
