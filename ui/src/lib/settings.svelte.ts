@@ -1,5 +1,14 @@
 // What the reader has chosen. Kept in the browser storage of the app itself.
 import type { ButtonId, Place } from './bars.svelte';
+import {
+  applySchemeToRoot,
+  applySystemFont,
+  articleThemeCss,
+  buildColorScheme,
+  buildSystemFontCss,
+  type SystemDynamicColors,
+  type SystemFontInfo,
+} from './theme';
 
 export const load = <T,>(key: string, or: T): T => {
   try {
@@ -98,6 +107,12 @@ const defaults = {
   js: '',
   light: {} as Palette,
   dark: {} as Palette,
+  /** Material 3 Expressive theme settings (APKUpdater style). */
+  useDynamicColor: true,
+  accentColor: 'indigo',
+  paletteStyle: 0,
+  amoledBlack: false,
+  highContrast: false,
 };
 export type Prefs = typeof defaults;
 
@@ -116,6 +131,23 @@ if ((kept.version ?? 0) < 6) {
 }
 
 export const prefs: Prefs & { version: number } = $state({ ...defaults, theme: load('theme', ''), ...kept, version: VERSION });
+/** Live Material You dynamic palette provided by Android 12+ host. */
+export const systemDynamic = $state<SystemDynamicColors>({ supported: false });
+export function setSystemDynamic(colors: SystemDynamicColors) {
+  systemDynamic.supported = !!colors.supported;
+  systemDynamic.seed = colors.seed;
+  systemDynamic.light = colors.light;
+  systemDynamic.dark = colors.dark;
+}
+/** Live Android 12+ system typeface state. */
+export const systemFont = $state<SystemFontInfo & { baseUrl?: string }>({ available: false });
+export function setSystemFont(info: SystemFontInfo, baseUrl?: string) {
+  systemFont.available = !!info.available;
+  systemFont.variable = info.variable;
+  systemFont.cyrFallback = info.cyrFallback;
+  systemFont.baseUrl = baseUrl;
+  applySystemFont(info, baseUrl);
+}
 /** Cards folded for good. */
 export const closed = $state<Record<string, boolean>>(load('closed', {}));
 
@@ -133,22 +165,29 @@ export function ink(color: string) {
   return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#111' : '#fff';
 }
 
+/** Computes the active Material 3 Expressive color scheme. */
+export function activeScheme(dark: boolean) {
+  return buildColorScheme(
+    {
+      dark,
+      useDynamicColor: prefs.useDynamicColor,
+      accentColor: prefs.accentColor,
+      paletteStyle: prefs.paletteStyle,
+      amoledBlack: prefs.amoledBlack,
+      highContrast: prefs.highContrast,
+    },
+    systemDynamic,
+  );
+}
+
 /** Applies the colours to the app; articles get the rest through `look`. */
 export function paint(dark: boolean) {
-  const root = document.documentElement;
-  const p = dark ? prefs.dark : prefs.light;
-  root.dataset.theme = dark ? 'dark' : 'light';
-  root.classList.toggle('reader', prefs.reader);
-  const set = (name: string, v?: string) => (v ? root.style.setProperty(name, v) : root.style.removeProperty(name));
-  set('--bg', p.bg);
-  set('--card', p.card);
-  set('--accent', p.accent);
-  set('--on-accent', p.accent && ink(p.accent));
-  return getComputedStyle(root).getPropertyValue('--bg').trim();
+  return applySchemeToRoot(document.documentElement, activeScheme(dark), dark, prefs.reader);
 }
 
 export function look(dark: boolean) {
-  const accent = (dark ? prefs.dark : prefs.light).accent;
+  const scheme = activeScheme(dark);
+  const fontCss = buildSystemFontCss(systemFont, systemFont.baseUrl);
   return {
     dark,
     condensed: prefs.condensed,
@@ -157,7 +196,7 @@ export function look(dark: boolean) {
     colors: prefs.colors,
     tap: prefs.tapWord,
     hold: prefs.holdTab,
-    css: (prefs.reader ? `:root{--notadict-fg:${dark ? '#fff' : '#000'}!important;--notadict-dim:${dark ? '#ccc' : '#333'}!important}*{transition:none!important;animation:none!important}` : '') + (accent ? `:root{--notadict-link:${accent}!important}` : '') + (dark ? prefs.cssDark : prefs.cssLight),
+    css: articleThemeCss(scheme, dark, prefs.reader, fontCss) + (dark ? prefs.cssDark : prefs.cssLight),
     js: prefs.scripts && prefs.js.trim() ? [prefs.js] : [],
   };
 }
