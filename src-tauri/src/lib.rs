@@ -1,7 +1,7 @@
 use dict_core::{Engine, Error, Result, Source, Store, Vfs};
 use dict_host::{Host, HostExt};
 use serde_json::Value;
-use std::{path::PathBuf, sync::Arc};
+use std::{collections::HashMap, path::PathBuf, sync::{Arc, RwLock}};
 use tauri::{async_runtime::spawn_blocking, http, Manager, State, WebviewWindow, Wry};
 
 struct Files(Host<Wry>);
@@ -137,19 +137,61 @@ fn answer(engine: &Engine, path: &str) -> http::Response<Vec<u8>> {
     answer.unwrap_or_default()
 }
 
+fn answer_sysfont(
+    host: &Host<Wry>,
+    cache: &RwLock<HashMap<String, (String, Vec<u8>)>>,
+    key: &str,
+) -> http::Response<Vec<u8>> {
+    let base = http::Response::builder().header("Access-Control-Allow-Origin", "*");
+    if !matches!(key, "400" | "500" | "600" | "700" | "cyr400" | "cyr700") {
+        return base.status(404).body(Vec::new()).unwrap_or_default();
+    }
+    if let Some((mime, data)) = cache.read().ok().and_then(|m| m.get(key).cloned()) {
+        return base
+            .header("Content-Type", mime)
+            .header("Cache-Control", "max-age=86400")
+            .body(data)
+            .unwrap_or_default();
+    }
+    if let Ok(Some((file_path, mime))) = host.system_font(key) {
+        if let Ok(data) = std::fs::read(&file_path) {
+            if let Ok(mut m) = cache.write() {
+                m.insert(key.to_string(), (mime.clone(), data.clone()));
+            }
+            return base
+                .header("Content-Type", mime)
+                .header("Cache-Control", "max-age=86400")
+                .body(data)
+                .unwrap_or_default();
+        }
+    }
+    base.status(404).body(Vec::new()).unwrap_or_default()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let font_cache: Arc<RwLock<HashMap<String, (String, Vec<u8>)>>> = Default::default();
     let builder = tauri::Builder::default();
     #[cfg(target_os = "android")]
     let builder = builder.invoke_system(include_str!("bridge.js"));
     builder
         .plugin(dict_host::init())
-        .register_asynchronous_uri_scheme_protocol("dict", |ctx, request, responder| {
+        .register_asynchronous_uri_scheme_protocol("dict", move |ctx, request, responder| {
+            let path = request.uri().path_and_query().map_or("", |p| p.as_str()).to_string();
+            let clean = path.split('?').next().unwrap_or("").trim_start_matches('/');
+            if let Some(key) = clean.strip_prefix("sysfont/") {
+                let key = key.to_string();
+                let host = ctx.app_handle().host().inner().clone();
+                let cache = font_cache.clone();
+                spawn_blocking(move || {
+                    responder.respond(answer_sysfont(&host, &cache, &key));
+                });
+                return;
+            }
             let Some(engine) = ctx.app_handle().try_state::<Arc<Engine>>() else { return };
             let engine = engine.inner().clone();
             spawn_blocking(move || {
-                let path = request.uri().path_and_query().map_or("", |p| p.as_str());
-                responder.respond(answer(&engine, path));
+                responder.respond(answer(&engine, &path));
             });
         })
         .setup(|app| {
