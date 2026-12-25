@@ -215,6 +215,7 @@
  "jsOn": "Exécuter mes scripts",
  "jsOnAbout": "Le script d’un seul dictionnaire se définit dans sa fenêtre, sous « Aspect des articles »",
  "jsMistake": "Erreur dans votre script : {0}",
+ "jsLeaves": "Un script envoie sans cesse cet article vers une autre adresse. S’il est à vous, corrigez-le ou désactivez-le.",
  "addMore": "Ajouter un dossier",
  "dictsFilter": "Trouver un dictionnaire",
  "groupsManage": "Gérer les groupes et les dictionnaires",

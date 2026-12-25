@@ -215,6 +215,7 @@
  "jsOn": "Uruchamiaj moje skrypty",
  "jsOnAbout": "Skrypt dla jednego słownika ustawia się w jego oknie, w części „Wygląd haseł”",
  "jsMistake": "Błąd w skrypcie: {0}",
+ "jsLeaves": "Skrypt wciąż przenosi to hasło pod inny adres. Jeśli jest Twój, popraw go lub wyłącz.",
  "addMore": "Dodaj folder",
  "dictsFilter": "Znajdź słownik",
  "groupsManage": "Zarządzaj grupami i słownikami",

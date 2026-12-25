@@ -215,6 +215,7 @@
  "jsOn": "Mijn scripts uitvoeren",
  "jsOnAbout": "Een script voor één woordenboek stelt u in het venster ervan in, onder ‘Uiterlijk van artikelen’",
  "jsMistake": "Fout in uw script: {0}",
+ "jsLeaves": "Een script brengt dit artikel steeds naar een ander adres. Is het van u, verbeter het of zet het uit.",
  "addMore": "Map toevoegen",
  "dictsFilter": "Woordenboek zoeken",
  "groupsManage": "Groepen en woordenboeken beheren",

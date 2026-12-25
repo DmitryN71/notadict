@@ -215,6 +215,7 @@
  "jsOn": "Kör mina skript",
  "jsOnAbout": "Skript för en enskild ordbok anges i dess fönster, under ”Artiklarnas utseende”",
  "jsMistake": "Fel i ditt skript: {0}",
+ "jsLeaves": "Ett skript för hela tiden den här artikeln till en annan adress. Om det är ditt, rätta det eller stäng av det.",
  "addMore": "Lägg till mapp",
  "dictsFilter": "Hitta ordbok",
  "groupsManage": "Hantera grupper och ordböcker",

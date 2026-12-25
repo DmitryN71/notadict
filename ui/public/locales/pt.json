@@ -215,6 +215,7 @@
  "jsOn": "Executar meus scripts",
  "jsOnAbout": "O script de um só dicionário é definido na janela dele, em “Aparência dos verbetes”",
  "jsMistake": "Erro no seu script: {0}",
+ "jsLeaves": "Um script fica levando este verbete para outro endereço. Se for seu, corrija-o ou desative-o.",
  "addMore": "Adicionar pasta",
  "dictsFilter": "Encontrar um dicionário",
  "groupsManage": "Gerenciar grupos e dicionários",

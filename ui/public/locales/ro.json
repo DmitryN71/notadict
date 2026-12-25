@@ -215,6 +215,7 @@
  "jsOn": "Rulează scripturile mele",
  "jsOnAbout": "Scriptul pentru un singur dicționar se stabilește în fereastra lui, la „Aspectul articolelor”",
  "jsMistake": "Eroare în scriptul dvs.: {0}",
+ "jsLeaves": "Un script duce mereu acest articol la altă adresă. Dacă este al dvs., corectați-l sau dezactivați-l.",
  "addMore": "Adaugă un dosar",
  "dictsFilter": "Găsește un dicționar",
  "groupsManage": "Gestionează grupurile și dicționarele",

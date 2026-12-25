@@ -215,6 +215,7 @@
  "jsOn": "Run my scripts",
  "jsOnAbout": "A script for one dictionary is set in its window, under “Look of articles”",
  "jsMistake": "A mistake in your script: {0}",
+ "jsLeaves": "A script keeps taking this article to another address. If it is yours, correct it or turn it off.",
  "addMore": "Add a folder",
  "dictsFilter": "Find a dictionary",
  "groupsManage": "Manage groups and dictionaries",

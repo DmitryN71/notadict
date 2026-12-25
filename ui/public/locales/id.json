@@ -215,6 +215,7 @@
  "jsOn": "Jalankan skrip saya",
  "jsOnAbout": "Skrip untuk satu kamus diatur di jendelanya, pada “Tampilan artikel”",
  "jsMistake": "Kesalahan dalam skrip Anda: {0}",
+ "jsLeaves": "Sebuah skrip terus memindahkan artikel ini ke alamat lain. Jika itu skrip Anda, perbaiki atau matikan.",
  "addMore": "Tambah folder",
  "dictsFilter": "Temukan kamus",
  "groupsManage": "Kelola grup dan kamus",

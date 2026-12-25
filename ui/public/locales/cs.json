@@ -215,6 +215,7 @@
  "jsOn": "Spouštět mé skripty",
  "jsOnAbout": "Skript pro jeden slovník se zadává v jeho okně, v části „Vzhled hesel“",
  "jsMistake": "Chyba ve vašem skriptu: {0}",
+ "jsLeaves": "Skript toto heslo stále převádí na jinou adresu. Je-li váš, opravte ho nebo vypněte.",
  "addMore": "Přidat složku",
  "dictsFilter": "Najít slovník",
  "groupsManage": "Spravovat skupiny a slovníky",

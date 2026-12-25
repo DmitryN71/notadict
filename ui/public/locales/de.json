@@ -215,6 +215,7 @@
  "jsOn": "Meine Skripte ausführen",
  "jsOnAbout": "Ein Skript für ein einzelnes Wörterbuch wird in dessen Fenster unter „Aussehen der Artikel“ eingetragen",
  "jsMistake": "Fehler in Ihrem Skript: {0}",
+ "jsLeaves": "Ein Skript leitet diesen Artikel immer wieder an eine andere Adresse. Wenn es Ihres ist, korrigieren Sie es oder schalten Sie es aus.",
  "addMore": "Ordner hinzufügen",
  "dictsFilter": "Wörterbuch finden",
  "groupsManage": "Gruppen und Wörterbücher verwalten",
