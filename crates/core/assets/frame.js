@@ -39,7 +39,8 @@
     return null;
   }
   function show(el) {
-    // What is folded has no place of its own.
+    for (let up = el; up; up = up.parentElement) if (up.tagName === 'DETAILS') up.open = true;
+    // What is hidden has no place of its own.
     while (el && !el.getClientRects().length) el = el.parentElement;
     if (el) post({ type: 'scroll', y: el.getBoundingClientRect().top });
     return !!el;
@@ -231,7 +232,7 @@
         if (!word) return;
         select('none');
         held = true;
-        post({ type: 'lookup', word, apart: true });
+        post({ type: 'lookup', word, place: a ? to.place : undefined, apart: true });
       };
       wait = setTimeout(act, 400);
     }, { passive: true });
