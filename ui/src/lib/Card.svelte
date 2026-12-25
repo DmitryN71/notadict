@@ -9,7 +9,7 @@
   import { play } from './sound';
 
   export type FrameMessage =
-    | { type: 'lookup'; word: string; apart?: boolean }
+    | { type: 'lookup'; word: string; place?: string; apart?: boolean }
     | { type: 'open'; url: string }
     | { type: 'select'; text: string }
     | { type: 'scroll'; top: number; center?: boolean }
@@ -18,11 +18,13 @@
     | { type: 'found'; id: string; count: number }
     | { type: 'voice'; id: string; name: string };
 
-  let { id, name, word, dark, look, scale: common, zoom = 100, colored, eager, finding, mark, open = $bindable(), onmessage, onsize, onmenu }: {
+  let { id, name, word, place, dark, look, scale: common, zoom = 100, colored, eager, finding, mark, open = $bindable(), onmessage, onsize, onmenu }: {
     id: string;
     name: string;
     /** Several are on lines of their own. */
     word: string;
+    /** The part of the article to show, if the reader has not been there yet. */
+    place: () => { place: string; word: string } | undefined;
     dark: boolean;
     look: Omit<Look, 'scale'>;
     scale: number;
@@ -106,6 +108,10 @@
   $effect(() => {
     // Again after every new search: the frame forgets the current match.
     if (ready && finding) send({ type: 'mark', index: mark });
+  });
+  $effect(() => {
+    const to = ready && place();
+    if (to) send({ type: 'place', ...to });
   });
   let hue = $derived(parseInt(id.slice(0, 6), 16) % 360);
 

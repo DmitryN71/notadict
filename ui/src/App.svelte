@@ -479,7 +479,13 @@
 
   function onmessage(p: WordPage, m: FrameMessage) {
     if (p !== page) return;
-    if (m.type === 'lookup') open(m.word, m.apart);
+    if (m.type === 'lookup') {
+      open(m.word, m.apart);
+      const word = m.word.trim();
+      const to = page?.word === word ? page : pages.find((q) => q.word === word);
+      // The word may be open already: then only its place is new.
+      if (to && (m.place || to === p)) to.place = { name: m.place ?? '', times: to.place.times + 1 };
+    }
     else if (m.type === 'open') backend.open(m.url);
     else if (m.type === 'select') selection = m.text;
     else if (m.type === 'scale') prefs.scale = m.value;

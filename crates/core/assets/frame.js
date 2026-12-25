@@ -28,6 +28,31 @@
     const m = /^(?:(?:entry|bword|d):(?:\/\/)?)?([^#]*)(?:#(.*))?$/i.exec(href);
     return { word: text(m[1]).replace(/\/$/, ''), place: text(m[2] || '') };
   }
+  const named = (name) => document.getElementById(name) || document.getElementsByName(name)[0];
+  /** The part of the article with this name, or with its end: links may add words in front. */
+  function partOf(name, link) {
+    if (!/-.*\d/.test(name)) return null;
+    for (let rest = name; rest.includes('-'); rest = rest.slice(rest.indexOf('-') + 1)) {
+      const el = named(rest);
+      if (el && !(el.tagName === 'A' && el.getAttribute('href') && (!link || el.getAttribute('href').trim() === link))) return el;
+    }
+    return null;
+  }
+  function show(el) {
+    // What is folded has no place of its own.
+    while (el && !el.getClientRects().length) el = el.parentElement;
+    if (el) post({ type: 'scroll', y: el.getBoundingClientRect().top });
+    return !!el;
+  }
+  /** Where the app asked to go. An article may be ready before it has a size. */
+  let going = null;
+  function arrive() {
+    if (!going || !(last > 0)) return;
+    const mark = document.querySelector('[data-notadict-place]');
+    const place = going.place || (mark && mark.getAttribute('data-notadict-place'));
+    show((place && named(place)) || partOf(going.word));
+    going = null;
+  }
   function follow(e) {
     const a = e.target.closest && e.target.closest('a[href], area[href]');
     if (!a || (e.type === 'auxclick' && e.button !== 1)) return;
@@ -42,11 +67,11 @@
     if (held || (href === went && Date.now() - when < 700)) return;
     [went, when] = [href, Date.now()];
     const to = target(href);
-    if (to && to.word) post({ type: 'lookup', word: to.word, apart });
-    else if (to) {
-      const t = to.place && (document.getElementById(to.place) || document.getElementsByName(to.place)[0]);
-      if (t) post({ type: 'scroll', y: t.getBoundingClientRect().top });
-    } else if (/^sound:/i.test(href)) post({ type: 'sound', name: href });
+    if (to && to.word) {
+      // A name such as `x-ab-123` is not a word but a part of an article, maybe of this one.
+      if (apart || !show(partOf(to.word, href))) post({ type: 'lookup', word: to.word, place: to.place, apart });
+    } else if (to) show(to.place && named(to.place));
+    else if (/^sound:/i.test(href)) post({ type: 'sound', name: href });
     else if (/^(https?|mailto):/i.test(href)) post({ type: 'open', url: href });
   }
   // Capture phase, so that dictionary scripts cannot swallow them.
@@ -278,7 +303,10 @@
   addEventListener('message', (e) => {
     if (e.source !== parent) return;
     const m = e.data;
-    if (m.type === 'there') post({ type: 'here' });
+    if (m.type === 'place') {
+      going = m;
+      arrive();
+    } else if (m.type === 'there') post({ type: 'here' });
     else if (m.type === 'scale') {
       document.body.style.zoom = `${m.value}%`;
       pinching = m.pinch !== false;
@@ -317,6 +345,7 @@
   const size = () => {
     const h = Math.ceil(root.getBoundingClientRect().height);
     if (h !== last) post({ type: 'size', height: (last = h) });
+    arrive();
   };
 
   addEventListener('DOMContentLoaded', () => {
