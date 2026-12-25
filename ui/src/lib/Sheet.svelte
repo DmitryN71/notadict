@@ -90,7 +90,7 @@
     background-clip: content-box;
     padding-bottom: 14px;
     border-radius: 2px;
-    background: var(--off);
+    background-color: var(--off);
   }
   h2 {
     margin: 0;
