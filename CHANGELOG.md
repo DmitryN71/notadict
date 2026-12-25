@@ -4,6 +4,7 @@
 
 - With your own JavaScript, or with scripts of a dictionary that follow links by themselves (`location.href = 'entry://word'`), "Web page not available" could appear in place of an article. Such addresses go through the app now.
 - Links to a part of an article, as in Oxford, lead to that part and not to the beginning.
+- Words found by the search inside an Oxford article open. Before, the article came back from memory with that search still over it.
 - "More" on the main bar: whatever is not on the bar is in its menu, with statistics and repetition. A bar you have arranged keeps its buttons and gets "More" as the last one.
 - Titles of MDict dictionaries no longer show codes like `&#x27;`.
 - Dark theme: signs, formulas and diagrams in dark ink on a transparent background (PNG and GIF) get light, so they can be seen.
