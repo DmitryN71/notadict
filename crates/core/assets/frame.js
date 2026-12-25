@@ -30,11 +30,11 @@
   }
   const named = (name) => document.getElementById(name) || document.getElementsByName(name)[0];
   /** The part of the article with this name, or with its end: links may add words in front. */
-  function partOf(name, link) {
+  function partOf(name) {
     if (!/-.*\d/.test(name)) return null;
     for (let rest = name; rest.includes('-'); rest = rest.slice(rest.indexOf('-') + 1)) {
       const el = named(rest);
-      if (el && !(el.tagName === 'A' && el.getAttribute('href') && (!link || el.getAttribute('href').trim() === link))) return el;
+      if (el && !(el.tagName === 'A' && el.getAttribute('href'))) return el;
     }
     return null;
   }
@@ -67,10 +67,8 @@
     if (held || (href === went && Date.now() - when < 700)) return;
     [went, when] = [href, Date.now()];
     const to = target(href);
-    if (to && to.word) {
-      // A name such as `x-ab-123` is not a word but a part of an article, maybe of this one.
-      if (apart || !show(partOf(to.word, href))) post({ type: 'lookup', word: to.word, place: to.place, apart });
-    } else if (to) show(to.place && named(to.place));
+    if (to && to.word) post({ type: 'lookup', word: to.word, place: to.place, apart });
+    else if (to) show(to.place && named(to.place));
     else if (/^sound:/i.test(href)) post({ type: 'sound', name: href });
     else if (/^(https?|mailto):/i.test(href)) post({ type: 'open', url: href });
   }
