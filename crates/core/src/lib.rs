@@ -11,6 +11,7 @@ pub mod formats;
 mod fulltext;
 mod guess;
 mod index;
+mod ink;
 mod io;
 mod lang;
 mod mask;

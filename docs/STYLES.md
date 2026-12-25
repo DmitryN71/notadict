@@ -13,7 +13,7 @@ DSL, LSD, StarDict and the other formats have no CSS. Their markup is turned int
 
 ## Dark theme
 
-Most dictionaries are drawn for white paper. In the dark theme the app keeps the hues of their colours and changes the lightness until the text can be read. This includes CSS variables, inline styles and SVG. Black pictures with a transparent background stay black.
+Most dictionaries are drawn for white paper. In the dark theme the app keeps the hues of their colours and changes the lightness until the text can be read. This includes CSS variables, inline styles and SVG. PNG and GIF drawings in dark ink on a transparent background, such as signs and formulas, get light. Photos, pictures in several colours and animations stay as they are.
 
 "Adapt text colours" in the settings of articles chooses where this happens: nowhere, in the dark theme, or in both.
 

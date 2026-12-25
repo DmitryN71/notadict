@@ -133,13 +133,19 @@ impl Color {
     /// Raises lightness until the colour is bright to the eye, not just by
     /// number: blue needs far more than yellow.
     fn readable(self) -> String {
+        let (s, l) = self.bright();
+        self.css(s, l)
+    }
+
+    /// Saturation and lightness of the readable colour.
+    fn bright(self) -> (f32, f32) {
         let s = self.s.min(0.75);
         let mut l = 0.6 + (1.0 - s) * 0.27;
         let seen = |l| 0.299 * Color::channel(self.h, s, l, 0.0) + 0.587 * Color::channel(self.h, s, l, 8.0) + 0.114 * Color::channel(self.h, s, l, 4.0);
         while l < 0.88 && seen(l) < 0.68 {
             l += 0.02;
         }
-        self.css(s, l)
+        (s, l)
     }
 }
 
@@ -452,8 +458,25 @@ pub fn svg(s: &str, file: bool) -> Cow<'_, str> {
     out.into()
 }
 
-/// The same for `data:image/svg+xml` addresses. None for others.
-pub fn data_svg(url: &str) -> Option<String> {
+/// A pixel of a drawing in dark ink for the dark theme. Paler ones, where the
+/// ink meets the paper, get darker instead.
+pub fn lit([r, g, b]: [u8; 3]) -> [u8; 3] {
+    let c = Color::rgb(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0);
+    let (s, l) = c.bright();
+    let paper = c.y * c.y;
+    let l = l * (1.0 - paper) + 0.12 * paper;
+    [0.0, 8.0, 4.0].map(|n| (Color::channel(c.h, s, l, n) * 255.0).round() as u8)
+}
+
+/// The same for pictures inside `data:` addresses. None for those that stay.
+pub fn data_picture(url: &str) -> Option<String> {
+    if let Some(data) = ["png", "gif"].iter().find_map(|k| url.strip_prefix("data:image/")?.strip_prefix(k)?.strip_prefix(";base64,")) {
+        let data = STANDARD.decode(data.trim()).ok()?;
+        return match crate::ink::light(&data) {
+            Cow::Owned(new) => Some(format!("data:image/png;base64,{}", STANDARD.encode(new))),
+            Cow::Borrowed(_) => None,
+        };
+    }
     let rest = url.strip_prefix("data:image/svg+xml")?;
     let (kind, data) = rest.split_once(',')?;
     let text = if kind.ends_with(";base64") {
@@ -509,7 +532,7 @@ mod tests {
         let line = "<svg fill=\"none\" stroke=\"currentColor\"><path/></svg>";
         assert_eq!(svg(line, false), line);
         assert_eq!(svg(line, true), "<svg color=\"#dedede\" fill=\"none\" stroke=\"currentColor\"><path/></svg>");
-        assert_eq!(data_svg("data:image/svg+xml,%3Csvg%3E%3C/svg%3E").unwrap(), format!("data:image/svg+xml;base64,{}", STANDARD.encode("<svg fill=\"#dedede\"></svg>")));
+        assert_eq!(data_picture("data:image/svg+xml,%3Csvg%3E%3C/svg%3E").unwrap(), format!("data:image/svg+xml;base64,{}", STANDARD.encode("<svg fill=\"#dedede\"></svg>")));
     }
     #[test]
     fn themes_and_encodings() {
