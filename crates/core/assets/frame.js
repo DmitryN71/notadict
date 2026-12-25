@@ -44,6 +44,15 @@
     if (el) post({ type: 'scroll', y: el.getBoundingClientRect().top });
     return !!el;
   }
+  /** Where the app asked to go. An article may be ready before it has a size. */
+  let going = null;
+  function arrive() {
+    if (!going || !(last > 0)) return;
+    const mark = document.querySelector('[data-notadict-place]');
+    const place = going.place || (mark && mark.getAttribute('data-notadict-place'));
+    show((place && named(place)) || partOf(going.word));
+    going = null;
+  }
   function follow(e) {
     const a = e.target.closest && e.target.closest('a[href], area[href]');
     if (!a || (e.type === 'auxclick' && e.button !== 1)) return;
@@ -295,9 +304,8 @@
     if (e.source !== parent) return;
     const m = e.data;
     if (m.type === 'place') {
-      const mark = document.querySelector('[data-notadict-place]');
-      const place = m.place || (mark && mark.getAttribute('data-notadict-place'));
-      show((place && named(place)) || partOf(m.word));
+      going = m;
+      arrive();
     } else if (m.type === 'there') post({ type: 'here' });
     else if (m.type === 'scale') {
       document.body.style.zoom = `${m.value}%`;
@@ -337,6 +345,7 @@
   const size = () => {
     const h = Math.ceil(root.getBoundingClientRect().height);
     if (h !== last) post({ type: 'size', height: (last = h) });
+    arrive();
   };
 
   addEventListener('DOMContentLoaded', () => {
